@@ -1,0 +1,8 @@
+{
+  "name": "VESQUEX — Монгол Гудамжны Хувцасны Дэлгүүр",
+  "description": "Монголын бие даасан гудамжны хувцасны VESQUEX брэнд. Хэмжээ тооцоолуур, дансаар шилжүүлэх захиалга, захиалга хянах болон админ удирдлагын систем.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

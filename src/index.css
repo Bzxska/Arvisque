@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-obsidian: #090A0E;
+  --color-surface: #111319;
+  --color-alabaster: #F3F4F6;
+  --color-muted: #A1A6B3;
+  --color-hairline: #272A34;
+  --color-cobalt: #2E90FA;
+  --color-ice: #38BDF8;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #090A0E;
+    color: #F3F4F6;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+    letter-spacing: -0.025em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Deep-space Y2K ambient animations (respecting reduced motion) */
+@keyframes y2k-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes y2k-star-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+
+.y2k-orbit-slow {
+  animation: y2k-orbit-spin 110s linear infinite;
+}
+
+.y2k-orbit-reverse {
+  animation: y2k-orbit-spin 85s linear infinite reverse;
+}
+
+.y2k-star-pulse {
+  animation: y2k-star-twinkle 4.5s ease-in-out infinite;
+}
+
+/* Liquid silver-platinum Y2K headline gradient */
+.y2k-chrome-text {
+  background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 48%, #9ca3af 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Fine editorial stipple / film grain texture */
+.y2k-stipple-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .y2k-orbit-slow,
+  .y2k-orbit-reverse,
+  .y2k-star-pulse {
+    animation: none !important;
+  }
+}
+
+/* Custom minimal carbon-cobalt scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #090A0E;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #272A34;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2E90FA;
+}
+
+/* Print packing slip formatting */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #090A0E !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
