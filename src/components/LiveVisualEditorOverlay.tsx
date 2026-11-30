@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -21,6 +21,15 @@ const FONT_OPTIONS: { key: FontStyleKey; label: string }[] = [
   { key: 'sans', label: 'Manrope (Үндсэн)' },
   { key: 'display', label: 'Manrope (Том гарчиг)' },
   { key: 'mono', label: 'JetBrains Mono (Техник)' },
+];
+
+const TEXT_COLOR_SWATCHES = [
+  { label: 'Цагаан', value: '#F3F4F6' },
+  { label: 'Саарал', value: '#A1A6B3' },
+  { label: 'Цэнхэр', value: '#38BDF8' },
+  { label: 'Кобальт', value: '#2E90FA' },
+  { label: 'Алтлаг', value: '#FBBF24' },
+  { label: 'Ногоон', value: '#34D399' },
 ];
 
 export function CustomTextBlocksLayer({
@@ -58,6 +67,7 @@ export function CustomTextBlocksLayer({
           }
           onSelect={() => setSelectedEdit({ kind: 'customBlock', id: block.id })}
           onMove={(x, y) => updateCustomTextBlock(block.id, { x, y })}
+          onUpdateText={(text) => updateCustomTextBlock(block.id, { text })}
           snapEnabled={snapEnabled}
           setActiveGuides={setActiveGuides}
         />
@@ -72,6 +82,7 @@ function DraggableCustomBlock({
   isSelected,
   onSelect,
   onMove,
+  onUpdateText,
   snapEnabled,
   setActiveGuides,
 }: {
@@ -80,13 +91,28 @@ function DraggableCustomBlock({
   isSelected: boolean;
   onSelect: () => void;
   onMove: (x: number, y: number) => void;
+  onUpdateText: (text: string) => void;
   snapEnabled: boolean;
   setActiveGuides: (g: ReturnType<typeof computeSnapAlignment>['guides']) => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const [inlineEditing, setInlineEditing] = useState(false);
+  const [inlineVal, setInlineVal] = useState(block.text);
+
+  useEffect(() => {
+    if (!visualEditMode) setInlineEditing(false);
+  }, [visualEditMode]);
+
+  useEffect(() => {
+    if (inlineEditing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [inlineEditing]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (!visualEditMode) return;
+    if (!visualEditMode || inlineEditing) return;
     e.preventDefault();
     e.stopPropagation();
     onSelect();
@@ -153,6 +179,11 @@ function DraggableCustomBlock({
     window.addEventListener('pointerup', handleUp);
   };
 
+  const commitInline = () => {
+    setInlineEditing(false);
+    onUpdateText(inlineVal);
+  };
+
   return (
     <div
       ref={ref}
@@ -164,6 +195,15 @@ function DraggableCustomBlock({
         e.stopPropagation();
         onSelect();
       }}
+      onDoubleClick={(e) => {
+        if (!visualEditMode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onSelect();
+        setInlineVal(block.text);
+        setInlineEditing(true);
+      }}
+      title={visualEditMode ? 'Чирж зөөнө үү · Хоёр товшиж засна уу' : undefined}
       style={{
         left: `${block.x}px`,
         top: `${block.y}px`,
@@ -175,13 +215,33 @@ function DraggableCustomBlock({
         visualEditMode
           ? `pointer-events-auto cursor-move px-2 py-1 ${
               isSelected
-                ? 'ring-2 ring-[#2E90FA] bg-black/50'
+                ? 'ring-2 ring-[#2E90FA] bg-black/60 z-40'
                 : 'hover:ring-1 hover:ring-white/60 bg-black/25'
             }`
           : 'pointer-events-none'
       }`}
     >
-      {block.text}
+      {visualEditMode && inlineEditing ? (
+        <textarea
+          ref={inputRef}
+          rows={2}
+          value={inlineVal}
+          onChange={(e) => setInlineVal(e.target.value)}
+          onBlur={commitInline}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setInlineEditing(false);
+            } else if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              commitInline();
+            }
+          }}
+          className="min-w-[180px] bg-[#090A0E] text-[#F3F4F6] border border-[#2E90FA] px-2 py-1 text-inherit font-inherit focus:outline-none"
+        />
+      ) : (
+        block.text
+      )}
     </div>
   );
 }
@@ -247,6 +307,10 @@ export function LiveVisualEditorOverlay() {
     }
   };
 
+  const activeColor = selectedCopyKey
+    ? selectedCopyStyle.color || '#F3F4F6'
+    : selectedBlock?.color || '#F3F4F6';
+
   return (
     <>
       {/* Live Alignment Guides Overlay */}
@@ -281,8 +345,8 @@ export function LiveVisualEditorOverlay() {
       )}
 
       {/* Top Live Visual Editor Control Bar */}
-      <div className="fixed top-0 left-0 right-0 z-[80] bg-[#111319]/95 backdrop-blur-md border-b border-[#272A34] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-3">
+      <div className="fixed top-0 left-0 right-0 z-[80] bg-[#111319]/95 backdrop-blur-md border-b border-[#272A34] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="font-mono font-semibold text-[#F4F4F6] uppercase tracking-wider whitespace-nowrap">
             Шууд Текст Засварлагч
           </span>
@@ -311,6 +375,9 @@ export function LiveVisualEditorOverlay() {
               </button>
             ))}
           </div>
+          <span className="hidden xl:inline text-[11px] text-[#A1A6B3]">
+            Аливаа текстийг чирж зөөнө үү · Хоёр товшиж шууд засна уу
+          </span>
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
@@ -370,7 +437,7 @@ export function LiveVisualEditorOverlay() {
 
       {/* Floating Inspector Drawer for Selected Text / Custom Block */}
       {(selectedCopyKey || selectedBlock) && (
-        <div className="fixed bottom-5 right-5 z-[80] w-[350px] max-w-[calc(100vw-2rem)] bg-[#111319] border border-[#272A34] p-5 space-y-4 text-xs">
+        <div className="fixed bottom-5 right-5 z-[80] w-[360px] max-w-[calc(100vw-2rem)] bg-[#111319] border border-[#272A34] p-5 space-y-4 text-xs shadow-2xl">
           <div className="flex items-center justify-between border-b border-[#272A34] pb-3">
             <div>
               <p className="text-[11px] font-mono text-zinc-400">
@@ -470,6 +537,62 @@ export function LiveVisualEditorOverlay() {
             </div>
           </div>
 
+          {/* Text Color Picker */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[#A1A1AA]">
+              <span>Текстийн өнгө</span>
+              {selectedCopyKey && selectedCopyStyle.color && (
+                <button
+                  type="button"
+                  onClick={() => updateDraftVisualStyle(selectedCopyKey, { color: undefined })}
+                  className="text-[11px] text-[#38BDF8] hover:underline cursor-pointer"
+                >
+                  Үндсэн өнгө
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {TEXT_COLOR_SWATCHES.map((sw) => (
+                <button
+                  key={sw.value}
+                  type="button"
+                  title={sw.label}
+                  aria-label={`${sw.label} өнгө`}
+                  onClick={() => {
+                    if (selectedCopyKey) {
+                      updateDraftVisualStyle(selectedCopyKey, { color: sw.value });
+                    } else if (selectedBlock) {
+                      updateCustomTextBlock(selectedBlock.id, { color: sw.value });
+                    }
+                  }}
+                  style={{ backgroundColor: sw.value }}
+                  className={`w-6 h-6 border cursor-pointer ${
+                    activeColor.toLowerCase() === sw.value.toLowerCase()
+                      ? 'border-[#2E90FA] ring-1 ring-[#2E90FA]'
+                      : 'border-[#272A34]'
+                  }`}
+                />
+              ))}
+              <label className="inline-flex items-center gap-1.5 ml-auto px-2 py-1 bg-[#090A0E] border border-[#272A34] text-[11px] text-[#A1A6B3] cursor-pointer">
+                <input
+                  type="color"
+                  aria-label="Өөр өнгө сонгох"
+                  value={activeColor}
+                  onChange={(e) => {
+                    const c = e.target.value;
+                    if (selectedCopyKey) {
+                      updateDraftVisualStyle(selectedCopyKey, { color: c });
+                    } else if (selectedBlock) {
+                      updateCustomTextBlock(selectedBlock.id, { color: c });
+                    }
+                  }}
+                  className="w-4 h-4 bg-transparent border-0 p-0 cursor-pointer"
+                />
+                <span>Өөр өнгө</span>
+              </label>
+            </div>
+          </div>
+
           {/* Position Nudge Controls */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[#A1A1AA]">
@@ -480,7 +603,7 @@ export function LiveVisualEditorOverlay() {
                 {selectedCopyKey ? selectedCopyStyle.offsetY ?? 0 : selectedBlock?.y ?? 0}px
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-5 gap-1.5">
               <button
                 type="button"
                 aria-label="Зүүн тийш шилжүүлэх"
@@ -512,6 +635,21 @@ export function LiveVisualEditorOverlay() {
                 className="flex items-center justify-center py-2 bg-[#090A0E] border border-[#272A34] hover:border-[#F4F4F6]/40 text-[#F4F4F6] cursor-pointer"
               >
                 <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                title="Анхны байрлал руу буцаах"
+                aria-label="Байрлал тэглэх"
+                onClick={() => {
+                  if (selectedCopyKey) {
+                    updateDraftVisualStyle(selectedCopyKey, { offsetX: 0, offsetY: 0 });
+                  } else if (selectedBlock) {
+                    updateCustomTextBlock(selectedBlock.id, { x: 40, y: 160 });
+                  }
+                }}
+                className="flex items-center justify-center py-2 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#A1A6B3] hover:text-[#F4F4F6] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

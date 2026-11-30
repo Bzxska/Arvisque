@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { LogIn, Package, Search, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { fetchUserOrders } from '../lib/firestoreService';
-import { formatMnt, sanitizePhoneInput } from '../utils/storeLogic';
+import { formatMnt, isNoSizeKey, sanitizePhoneInput } from '../utils/storeLogic';
 import type { Order, OrderStatus } from '../types/store';
 
 export const ORDER_STATUS_META: Record<
@@ -217,7 +217,9 @@ export function OrderTrackingModal() {
                       {order.items.map((it, idx) => (
                         <div key={`${it.sku}-${idx}`} className="flex justify-between">
                           <span>
-                            {it.name} ({it.size}) × {it.quantity}
+                            {isNoSizeKey(it.size)
+                              ? `${it.name} × ${it.quantity}`
+                              : `${it.name} (${it.size}) × ${it.quantity}`}
                           </span>
                           <span className="font-mono tabular-nums">
                             {formatMnt(it.unitPrice * it.quantity, storeConfig.currency)}

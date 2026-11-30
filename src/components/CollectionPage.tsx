@@ -80,7 +80,7 @@ export function CollectionPage() {
                       : 'bg-[#111319]/85 backdrop-blur-sm text-[#A1A1AA] border-[#272A34] hover:border-[#38BDF8]/60 hover:text-[#F4F4F6]'
                   }`}
                 >
-                  {cat}
+                  {cat === 'Бүгд' ? <EditableText copyKey="collection_all_label" as="span" /> : cat}
                 </button>
               );
             })}
@@ -116,12 +116,16 @@ export function CollectionPage() {
         {/* Symmetrical 3-Column Desktop / 2-Column Mobile Product Grid */}
         {filteredProducts.length === 0 ? (
           <div className="bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-14 text-center space-y-4">
-            <p className="text-base font-medium text-[#F4F4F6]">
-              Таны шүүлтүүрт тохирох бүтээгдэхүүн олдсонгүй.
-            </p>
-            <p className="text-sm text-[#A1A1AA]">
-              Өөр ангилал сонгох эсвэл хайлтын түлхүүр үгээ өөрчлөөд дахин оролдоно уу.
-            </p>
+            <EditableText
+              copyKey="collection_empty_title"
+              as="p"
+              className="text-base font-medium text-[#F4F4F6]"
+            />
+            <EditableText
+              copyKey="collection_empty_desc"
+              as="p"
+              className="text-sm text-[#A1A1AA]"
+            />
             <button
               type="button"
               onClick={() => {
@@ -130,7 +134,7 @@ export function CollectionPage() {
               }}
               className="px-6 py-2.5 bg-[#F4F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer"
             >
-              Бүх шүүлтүүр цэвэрлэх
+              <EditableText copyKey="collection_clear_btn" as="span" />
             </button>
           </div>
         ) : (

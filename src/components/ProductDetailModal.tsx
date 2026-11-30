@@ -5,6 +5,9 @@ import {
   formatMnt,
   getEffectiveSizeChart,
   getFirstInStockSize,
+  isApparelMeasurementEligible,
+  isNoSizeProduct,
+  NO_SIZE_KEY,
   recommendSizeForGarment,
 } from '../utils/storeLogic';
 
@@ -69,13 +72,16 @@ export function ProductDetailModal() {
 
   if (!selectedProduct) return null;
 
+  const noSize = isNoSizeProduct(selectedProduct);
+  const apparelEligible = isApparelMeasurementEligible(selectedProduct);
+  const effectiveSize = noSize ? (selectedProduct.sizes[0] || NO_SIZE_KEY) : selectedSize;
   const selectedSizeRow =
-    effectiveChart?.rows.find((r) => r.size === selectedSize) || null;
-  const selectedSizeStock = selectedProduct.sizeStock?.[selectedSize] ?? 0;
+    apparelEligible && effectiveChart ? effectiveChart.rows.find((r) => r.size === effectiveSize) || null : null;
+  const selectedSizeStock = selectedProduct.sizeStock?.[effectiveSize] ?? 0;
 
   const handleAddToBag = () => {
-    if (!selectedSize || selectedSizeStock <= 0) return;
-    const res = addToCart(selectedProduct, selectedSize, 1);
+    if (!effectiveSize || selectedSizeStock <= 0) return;
+    const res = addToCart(selectedProduct, effectiveSize, 1);
     setFeedback(res.message);
     if (res.ok) {
       setSelectedProduct(null);
@@ -191,78 +197,82 @@ export function ProductDetailModal() {
                 )}
               </div>
 
-              {/* Center-Aligned Size / Variant Pills */}
-              <div className="space-y-2.5 border-t border-[#272A34] pt-3.5">
-                <div className="flex flex-col items-center gap-0.5 text-xs">
-                  <span className="font-medium text-[#F4F4F6]">Хэмжээ сонгох</span>
-                  <span className="font-mono text-[#A1A1AA] tabular-nums">
-                    {selectedSize
-                      ? `${selectedSize} · ${selectedSizeStock} ширхэг бэлэн`
-                      : 'Хэмжээ сонгоно уу'}
-                  </span>
-                </div>
+              {/* Center-Aligned Size / Variant Pills (Hidden for No-Size Products like Earphones/Accessories) */}
+              {!noSize && (
+                <div className="space-y-2.5 border-t border-[#272A34] pt-3.5">
+                  <div className="flex flex-col items-center gap-0.5 text-xs">
+                    <span className="font-medium text-[#F4F4F6]">Хэмжээ сонгох</span>
+                    <span className="font-mono text-[#A1A1AA] tabular-nums">
+                      {selectedSize
+                        ? `${selectedSize} · ${selectedSizeStock} ширхэг бэлэн`
+                        : 'Хэмжээ сонгоно уу'}
+                    </span>
+                  </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {selectedProduct.sizes.map((size) => {
-                    const qty = selectedProduct.sizeStock?.[size] ?? 0;
-                    const soldOut = qty <= 0;
-                    const active = selectedSize === size;
-                    const isRecommended = recommendation?.recommendedSize === size;
-                    return (
-                      <button
-                        key={size}
-                        type="button"
-                        disabled={soldOut}
-                        onClick={() => {
-                          setSelectedSize(size);
-                          setFeedback(null);
-                        }}
-                        className={`px-3.5 py-1.5 rounded-full border text-xs font-mono transition-all cursor-pointer disabled:cursor-not-allowed ${
-                          soldOut
-                            ? 'bg-[#090A0E] border-[#272A34] text-[#A1A1AA]/40 line-through'
-                            : active
-                            ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold shadow-[0_0_16px_rgba(46,144,250,0.38)]'
-                            : 'bg-[#090A0E] text-[#F4F4F6] border-[#272A34] hover:border-[#38BDF8]/60'
-                        }`}
-                      >
-                        <span>{size}</span>
-                        <span
-                          className={`ml-1.5 text-[10px] tabular-nums ${
-                            active ? 'text-white/80' : 'text-[#A1A1AA]'
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {selectedProduct.sizes.map((size) => {
+                      const qty = selectedProduct.sizeStock?.[size] ?? 0;
+                      const soldOut = qty <= 0;
+                      const active = selectedSize === size;
+                      const isRecommended = apparelEligible && recommendation?.recommendedSize === size;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          disabled={soldOut}
+                          onClick={() => {
+                            setSelectedSize(size);
+                            setFeedback(null);
+                          }}
+                          className={`px-3.5 py-1.5 rounded-full border text-xs font-mono transition-all cursor-pointer disabled:cursor-not-allowed ${
+                            soldOut
+                              ? 'bg-[#090A0E] border-[#272A34] text-[#A1A1AA]/40 line-through'
+                              : active
+                              ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold shadow-[0_0_16px_rgba(46,144,250,0.38)]'
+                              : 'bg-[#090A0E] text-[#F4F4F6] border-[#272A34] hover:border-[#38BDF8]/60'
                           }`}
                         >
-                          {soldOut ? '0' : `${qty}ш${isRecommended ? ' ★' : ''}`}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span>{size}</span>
+                          <span
+                            className={`ml-1.5 text-[10px] tabular-nums ${
+                              active ? 'text-white/80' : 'text-[#A1A1AA]'
+                            }`}
+                          >
+                            {soldOut ? '0' : `${qty}ш${isRecommended ? ' ★' : ''}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Synced Personalized Size Recommendation */}
-              <div className="bg-[#090A0E] border border-[#272A34] p-3 flex flex-col items-center gap-2 text-center">
-                <p className="text-xs text-[#A1A1AA] font-mono tabular-nums">
-                  Таны хэмжилт ({customerHeight} см · {customerWeight} кг)
-                </p>
-                <p className="text-xs font-medium text-[#F4F4F6]">
-                  {recommendation?.outOfRange
-                    ? 'Тусгай захиалга шаардлагатай'
-                    : recommendation?.recommendedSize
-                    ? `Танд санал болгох хэмжээ: ${recommendation.recommendedSize}`
-                    : 'Хэмжээгээ тооцоолоорой'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedProduct(null);
-                    navigate('sizing');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 text-xs text-[#F4F4F6] border border-[#272A34] hover:border-[#F4F4F6] transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Ruler className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                  <span>Хэмжээ тооцоолуур</span>
-                </button>
-              </div>
+              {/* Synced Personalized Size Recommendation (Apparel Only) */}
+              {apparelEligible && (
+                <div className="bg-[#090A0E] border border-[#272A34] p-3 flex flex-col items-center gap-2 text-center">
+                  <p className="text-xs text-[#A1A1AA] font-mono tabular-nums">
+                    Таны хэмжилт ({customerHeight} см · {customerWeight} кг)
+                  </p>
+                  <p className="text-xs font-medium text-[#F4F4F6]">
+                    {recommendation?.outOfRange
+                      ? 'Тусгай захиалга шаардлагатай'
+                      : recommendation?.recommendedSize
+                      ? `Танд санал болгох хэмжээ: ${recommendation.recommendedSize}`
+                      : 'Хэмжээгээ тооцоолоорой'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedProduct(null);
+                      navigate('sizing');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 text-xs text-[#F4F4F6] border border-[#272A34] hover:border-[#F4F4F6] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Ruler className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                    <span>Хэмжээ тооцоолуур</span>
+                  </button>
+                </div>
+              )}
 
               {/* Exact Measurements for Currently Selected Size */}
               {selectedSizeRow && (
@@ -306,14 +316,18 @@ export function ProductDetailModal() {
               {feedback && <p className="text-xs text-amber-400">{feedback}</p>}
               <button
                 type="button"
-                disabled={!selectedSize || selectedSizeStock <= 0}
+                disabled={!effectiveSize || selectedSizeStock <= 0}
                 onClick={handleAddToBag}
                 className="w-full max-w-xs inline-flex items-center justify-center gap-2 py-3 px-7 bg-[#F4F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A1AA] disabled:cursor-not-allowed text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>
                   {selectedSizeStock > 0
-                    ? `Сагсанд нэмэх — ${selectedSize}`
+                    ? noSize
+                      ? 'Сагсанд нэмэх'
+                      : `Сагсанд нэмэх — ${selectedSize}`
+                    : noSize
+                    ? 'Бараа дууссан'
                     : 'Сонгосон хэмжээ дууссан'}
                 </span>
               </button>

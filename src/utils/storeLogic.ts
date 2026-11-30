@@ -11,6 +11,39 @@ import type {
   SizeChartRow,
 } from '../types/store';
 
+export const NO_SIZE_KEY = 'STANDARD';
+
+export function isNoSizeKey(size: string | null | undefined): boolean {
+  const s = (size || '').trim();
+  return !s || s === NO_SIZE_KEY;
+}
+
+export function isNoSizeProduct(
+  product: Pick<Product, 'sizes'> | null | undefined
+): boolean {
+  if (!product || !Array.isArray(product.sizes) || product.sizes.length === 0) {
+    return true;
+  }
+  return product.sizes.length === 1 && isNoSizeKey(product.sizes[0]);
+}
+
+export function formatSizeDisplay(size: string | null | undefined, fallback = ''): string {
+  if (isNoSizeKey(size)) return fallback;
+  return String(size);
+}
+
+const APPAREL_CHART_SIZE_SET = new Set(['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '2XL', '3XL']);
+
+export function isApparelMeasurementEligible(product: Product | null | undefined): boolean {
+  if (!product || isNoSizeProduct(product)) return false;
+  if (product.customSizeChart && product.customSizeChart.rows.length > 0) {
+    return true;
+  }
+  const mode = inferCategoryChartMode(product.category);
+  if (mode === 'accessories') return false;
+  return product.sizes.some((s) => APPAREL_CHART_SIZE_SET.has(s.trim().toUpperCase()));
+}
+
 export function formatMnt(amount: number, currency = '₮'): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
   return `${safe.toLocaleString('en-US')}${currency}`;
@@ -546,7 +579,7 @@ export function computeAnalytics(
       .map(([category, val]) => ({ category, ...val }))
       .sort((a, b) => b.revenue - a.revenue),
     sizeDemand: allSizes.map((size) => ({
-      size,
+      size: isNoSizeKey(size) ? 'Хэмжээгүй' : size,
       soldUnits: sizeSoldMap.get(size) || 0,
       currentStock: sizeStockMap.get(size) || 0,
     })),
@@ -730,7 +763,13 @@ export function buildOrdersCsv(orders: Order[]): string {
   ];
   const rows = orders.map((o) => {
     const dateStr = new Date(extractOrderTimestampMs(o) || Date.now()).toISOString();
-    const itemsStr = o.items.map((i) => `${i.name} (${i.size}) x${i.quantity}`).join('; ');
+    const itemsStr = o.items
+      .map((i) =>
+        isNoSizeKey(i.size)
+          ? `${i.name} x${i.quantity}`
+          : `${i.name} (${i.size}) x${i.quantity}`
+      )
+      .join('; ');
     return [
       o.orderNumber,
       o.status,
@@ -759,6 +798,13 @@ export function buildOrdersCsv(orders: Order[]): string {
   return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\n');
 }
 
+export function emailToAdminDocId(email: string): string {
+  return email
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '_');
+}
+
 export function replaceLegacyBrandText(value: string): string {
   if (!value) return value;
   return value
@@ -770,4 +816,5 @@ export function replaceLegacyBrandText(value: string): string {
       return 'arvisque';
     });
 }
+
 

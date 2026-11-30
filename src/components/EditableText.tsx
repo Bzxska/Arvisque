@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { fontStyleToCss, useStore } from '../context/StoreContext';
 import { computeSnapAlignment, type RectBox } from '../utils/storeLogic';
 
@@ -26,8 +26,10 @@ interface EditableTextProps {
 /**
  * Renders an editable storefront copy field.
  * - If deleted / empty, returns null immediately (even in visualEditMode).
- * - In visualEditMode, clicking selects the field and suppresses parent button/link navigation.
- * - Supports drag-to-reposition with live snap alignment guides.
+ * - In visualEditMode:
+ *   - Single click / drag selects and moves the text freely with live snap alignment guides.
+ *   - Double-click opens direct inline text editing right on the page.
+ *   - Supports custom font family, font size, and color overrides.
  */
 export function EditableText({ copyKey, as = 'span', className = '' }: EditableTextProps) {
   const {
@@ -36,16 +38,34 @@ export function EditableText({ copyKey, as = 'span', className = '' }: EditableT
     visualEditMode,
     selectedEdit,
     setSelectedEdit,
+    updateDraftCopy,
     updateDraftVisualStyle,
     snapEnabled,
     setActiveGuides,
   } = useStore();
 
   const elRef = useRef<HTMLElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const [inlineEditing, setInlineEditing] = useState(false);
+  const [inlineValue, setInlineValue] = useState('');
+
   const text = activeCopy[copyKey] ?? '';
 
+  useEffect(() => {
+    if (!visualEditMode) {
+      setInlineEditing(false);
+    }
+  }, [visualEditMode]);
+
+  useEffect(() => {
+    if (inlineEditing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [inlineEditing]);
+
   // Complete removal when deleted / empty (even in edit mode)
-  if (text.trim() === '') {
+  if (text.trim() === '' && !inlineEditing) {
     return null;
   }
 
@@ -55,17 +75,34 @@ export function EditableText({ copyKey, as = 'span', className = '' }: EditableT
 
   const offsetX = styleOverride?.offsetX ?? 0;
   const offsetY = styleOverride?.offsetY ?? 0;
+  const hasOffset = offsetX !== 0 || offsetY !== 0;
+
+  const customColorStyles: React.CSSProperties = styleOverride?.color
+    ? {
+        color: styleOverride.color,
+        WebkitTextFillColor: styleOverride.color,
+        backgroundImage: 'none',
+        background: 'none',
+      }
+    : {};
 
   const inlineStyle: React.CSSProperties = {
     fontFamily: fontStyleToCss(styleOverride?.fontFamily),
     fontSize: styleOverride?.fontSize ? `${styleOverride.fontSize}px` : undefined,
-    transform:
-      offsetX !== 0 || offsetY !== 0 ? `translate(${offsetX}px, ${offsetY}px)` : undefined,
-    display: offsetX !== 0 || offsetY !== 0 || visualEditMode ? 'inline-block' : undefined,
+    transform: hasOffset ? `translate(${offsetX}px, ${offsetY}px)` : undefined,
+    display: hasOffset || visualEditMode ? 'inline-block' : undefined,
+    position: hasOffset || visualEditMode ? 'relative' : undefined,
+    zIndex: isSelected ? 35 : hasOffset ? 15 : undefined,
+    ...customColorStyles,
+  };
+
+  const commitInline = () => {
+    setInlineEditing(false);
+    updateDraftCopy(copyKey, inlineValue);
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (!visualEditMode) return;
+    if (!visualEditMode || inlineEditing) return;
     e.preventDefault();
     e.stopPropagation();
     setSelectedEdit({ kind: 'copy', key: copyKey });
@@ -79,7 +116,6 @@ export function EditableText({ copyKey, as = 'span', className = '' }: EditableT
     const startOffsetY = styleOverride?.offsetY ?? 0;
 
     const rect = el.getBoundingClientRect();
-    // Recover base (untransformed) rect for origin axis snapping
     const baseRect: RectBox = {
       left: rect.left - startOffsetX,
       right: rect.right - startOffsetX,
@@ -140,6 +176,15 @@ export function EditableText({ copyKey, as = 'span', className = '' }: EditableT
     setSelectedEdit({ kind: 'copy', key: copyKey });
   };
 
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    if (!visualEditMode) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedEdit({ kind: 'copy', key: copyKey });
+    setInlineValue(text);
+    setInlineEditing(true);
+  };
+
   const editClasses = visualEditMode
     ? `cursor-move transition-shadow ${
         isSelected
@@ -150,6 +195,38 @@ export function EditableText({ copyKey, as = 'span', className = '' }: EditableT
 
   const Tag = as;
 
+  if (visualEditMode && inlineEditing) {
+    return (
+      <Tag
+        ref={elRef as React.RefObject<never>}
+        style={inlineStyle}
+        onClick={(e: React.MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        className={`${className} ring-2 ring-[#38BDF8] bg-[#090A0E]/95 rounded-xs`.trim()}
+      >
+        <textarea
+          ref={inputRef}
+          rows={text.length > 45 ? 3 : 1}
+          value={inlineValue}
+          onChange={(e) => setInlineValue(e.target.value)}
+          onBlur={commitInline}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setInlineEditing(false);
+            } else if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              commitInline();
+            }
+          }}
+          className="min-w-[160px] w-full bg-[#090A0E] text-[#F3F4F6] border border-[#2E90FA] px-2 py-1 text-inherit font-inherit leading-inherit focus:outline-none resize-y"
+        />
+      </Tag>
+    );
+  }
+
   return (
     <Tag
       ref={elRef as React.RefObject<never>}
@@ -157,6 +234,8 @@ export function EditableText({ copyKey, as = 'span', className = '' }: EditableT
       style={inlineStyle}
       onPointerDown={handlePointerDown}
       onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
+      title={visualEditMode ? 'Чирж зөөнө үү · Хоёр товшиж засна уу' : undefined}
       className={`${className} ${editClasses}`.trim()}
     >
       {text}

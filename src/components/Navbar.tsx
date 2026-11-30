@@ -2,6 +2,7 @@ import React from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BRAND_ASSETS } from '../data/defaults';
+import { EditableText } from './EditableText';
 import type { StorefrontView } from '../types/store';
 
 export function Navbar() {
@@ -11,12 +12,12 @@ export function Navbar() {
     navigate(target);
   };
 
-  const navItems: { label: string; active: boolean; onClick: () => void }[] = [
-    { label: 'Нүүр', active: view === 'home', onClick: () => go('home') },
-    { label: 'Цуглуулга', active: view === 'collection', onClick: () => go('collection') },
-    { label: 'Хэмжээ', active: view === 'sizing', onClick: () => go('sizing') },
+  const navItems: { copyKey: string; active: boolean; onClick: () => void }[] = [
+    { copyKey: 'nav_home', active: view === 'home', onClick: () => go('home') },
+    { copyKey: 'nav_collection', active: view === 'collection', onClick: () => go('collection') },
+    { copyKey: 'nav_sizing', active: view === 'sizing', onClick: () => go('sizing') },
     {
-      label: 'Захиалга хянах',
+      copyKey: 'nav_tracking',
       active: false,
       onClick: () => setIsTrackingOpen(true),
     },
@@ -41,7 +42,7 @@ export function Navbar() {
 
           <button
             type="button"
-            onClick={() => go('home')}
+            onClick={() => !visualEditMode && go('home')}
             aria-label="ARVISQUE Нүүр хуудас"
             className="justify-self-center flex items-center justify-center h-11 sm:h-12 w-auto whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
           >
@@ -78,20 +79,33 @@ export function Navbar() {
           aria-label="Үндсэн цэс"
           className="flex items-center justify-center gap-5 sm:gap-8"
         >
-          {navItems.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.onClick}
-              className={`text-xs font-medium tracking-wide whitespace-nowrap shrink-0 transition-colors cursor-pointer pb-1 border-b ${
-                item.active
-                  ? 'text-[#F3F4F6] border-[#2E90FA]'
-                  : 'text-[#A1A6B3] border-transparent hover:text-[#F3F4F6]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          {navItems.map((item) =>
+            visualEditMode ? (
+              <div
+                key={item.copyKey}
+                className={`text-xs font-medium tracking-wide whitespace-nowrap shrink-0 pb-1 border-b ${
+                  item.active
+                    ? 'text-[#F3F4F6] border-[#2E90FA]'
+                    : 'text-[#A1A6B3] border-transparent'
+                }`}
+              >
+                <EditableText copyKey={item.copyKey} as="span" />
+              </div>
+            ) : (
+              <button
+                key={item.copyKey}
+                type="button"
+                onClick={item.onClick}
+                className={`text-xs font-medium tracking-wide whitespace-nowrap shrink-0 transition-colors cursor-pointer pb-1 border-b ${
+                  item.active
+                    ? 'text-[#F3F4F6] border-[#2E90FA]'
+                    : 'text-[#A1A6B3] border-transparent hover:text-[#F3F4F6]'
+                }`}
+              >
+                <EditableText copyKey={item.copyKey} as="span" />
+              </button>
+            )
+          )}
         </nav>
       </div>
     </header>

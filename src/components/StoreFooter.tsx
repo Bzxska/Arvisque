@@ -45,51 +45,54 @@ export function StoreFooter() {
             onClick={() => !visualEditMode && navigate('home')}
             className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
           >
-            Нүүр
+            <EditableText copyKey="footer_nav_home" as="span" />
           </button>
           <button
             type="button"
             onClick={() => !visualEditMode && navigate('collection')}
             className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
           >
-            Цуглуулга
+            <EditableText copyKey="footer_nav_collection" as="span" />
           </button>
           <button
             type="button"
             onClick={() => !visualEditMode && navigate('sizing')}
             className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
           >
-            Хэмжээ тооцоолуур
+            <EditableText copyKey="footer_nav_sizing" as="span" />
           </button>
           <button
             type="button"
             onClick={() => !visualEditMode && setIsTrackingOpen(true)}
             className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
           >
-            Захиалга хянах
+            <EditableText copyKey="footer_nav_tracking" as="span" />
           </button>
           <button
             type="button"
             onClick={() => !visualEditMode && navigate('admin')}
             className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
           >
-            Админ
+            <EditableText copyKey="footer_nav_admin" as="span" />
           </button>
           {storeConfig.instagramUrl && (
             <a
               href={storeConfig.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => visualEditMode && e.preventDefault()}
               className="hover:text-[#38BDF8] transition-colors whitespace-nowrap"
             >
-              Instagram
+              <EditableText copyKey="footer_nav_instagram" as="span" />
             </a>
           )}
         </nav>
 
-        <p className="text-[11px] text-[#A1A6B3]/70 font-mono tabular-nums">
-          © {new Date().getFullYear()} ARVISQUE
-        </p>
+        <EditableText
+          copyKey="footer_copyright"
+          as="p"
+          className="text-[11px] text-[#A1A6B3]/70 font-mono tabular-nums"
+        />
       </div>
     </footer>
   );

@@ -11,6 +11,7 @@ import { DEFAULT_STORE_CONFIG, OWNER_EMAIL, SAMPLE_PRODUCTS } from '../data/defa
 import {
   calculateBagTotals,
   consumeSingleDeletedText,
+  isNoSizeKey,
   recordSingleDeletedText,
   validateAndCalculatePromo,
   type AlignmentGuideLine,
@@ -45,6 +46,7 @@ interface StoreContextValue {
   authReady: boolean;
   isAdmin: boolean;
   signInWithGoogle: () => Promise<void>;
+  switchAccount: () => Promise<void>;
   signOutUser: () => Promise<void>;
 
   // Data
@@ -242,7 +244,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (u.email?.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
           setIsDelegatedAdmin(true);
         } else {
-          const delegated = await checkIsDelegatedAdmin(u.uid);
+          const delegated = await checkIsDelegatedAdmin(u.uid, u.email);
           setIsDelegatedAdmin(delegated);
         }
       } else {
@@ -340,6 +342,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [showToast]);
 
+  const switchAccount = useCallback(async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Өөр хаягаар нэвтрэх үед алдаа гарлаа.';
+      showToast(msg);
+    }
+  }, [showToast]);
+
   const signOutUser = useCallback(async () => {
     await signOut(auth);
     setVisualEditMode(false);
@@ -349,14 +360,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const addToCart = useCallback(
     (product: Product, size: string, qty = 1): { ok: boolean; message: string } => {
       const available = Math.max(0, product.sizeStock?.[size] ?? 0);
+      const itemLabel = isNoSizeKey(size) ? product.name : `${product.name} (${size})`;
       if (available <= 0) {
-        const msg = `${product.name} (${size}) үлдэгдэл дууссан байна.`;
+        const msg = `${itemLabel} үлдэгдэл дууссан байна.`;
         showToast(msg);
         return { ok: false, message: msg };
       }
 
       let addedOk = true;
-      let feedback = `${product.name} (${size}) сагсанд нэмэгдлээ.`;
+      let feedback = `${itemLabel} сагсанд нэмэгдлээ.`;
 
       setCart((prev) => {
         const existingIdx = prev.findIndex(
@@ -367,7 +379,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const nextQty = current.quantity + qty;
           if (nextQty > available) {
             addedOk = false;
-            feedback = `${size} хэмжээний хамгийн их боломжит үлдэгдэл ${available} ширхэг байна.`;
+            feedback = isNoSizeKey(size)
+              ? `${product.name} барааны хамгийн их боломжит үлдэгдэл ${available} ширхэг байна.`
+              : `${size} хэмжээний хамгийн их боломжит үлдэгдэл ${available} ширхэг байна.`;
             const capped = [...prev];
             capped[existingIdx] = { ...current, quantity: available };
             return capped;
@@ -695,6 +709,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     authReady,
     isAdmin,
     signInWithGoogle,
+    switchAccount,
     signOutUser,
     products,
     firestoreProducts,

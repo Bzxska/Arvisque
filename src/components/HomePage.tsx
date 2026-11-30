@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Check, Copy, Mail, Phone, Ruler } from 'lucide-react';
+import { ArrowRight, Check, Copy, Mail, Phone } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BRAND_ASSETS } from '../data/defaults';
 import { EditableActionButton, EditableText, useHasAnyCopy, useHasCopy } from './EditableText';
@@ -15,13 +15,14 @@ import {
 import { formatMnt } from '../utils/storeLogic';
 
 export function HomePage() {
-  const { products, storeConfig, navigate } = useStore();
+  const { products, storeConfig, navigate, visualEditMode, setSelectedEdit } = useStore();
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const activeProducts = products.filter((p) => p.active);
-  const featuredProducts = activeProducts.filter((p) => p.featured).slice(0, 3);
+  const featuredProducts = activeProducts.filter((p) => p.featured);
   const showcaseProducts =
-    featuredProducts.length > 0 ? featuredProducts : activeProducts.slice(0, 3);
+    featuredProducts.length > 0 ? featuredProducts : activeProducts;
+  const hasPrimaryCta = useHasCopy('hero_cta_primary');
 
   const copyValue = async (label: string, val: string) => {
     try {
@@ -134,24 +135,30 @@ export function HomePage() {
 
           {/* Top-Right Three Interlocking Rings */}
           <div className="absolute top-10 right-8 flex flex-col items-end gap-2.5">
-            <span className="font-mono text-[11px] tracking-[0.2em] text-[#D4D7DF]/80 tabular-nums">
-              EST. 2026
-            </span>
+            <EditableText
+              copyKey="hero_est_badge"
+              as="span"
+              className="pointer-events-auto font-mono text-[11px] tracking-[0.2em] text-[#D4D7DF]/80 tabular-nums"
+            />
             <Y2KInterlockingRings stroke="#D4D7DF" className="opacity-75" />
           </div>
 
           {/* Bottom-Left Editorial Index + Wireframe Globe Trio */}
           <div className="absolute bottom-10 left-8 flex items-center gap-4">
-            <span className="font-mono text-[11px] text-[#A1A6B3] tabular-nums">(01)</span>
+            <EditableText
+              copyKey="hero_index_label"
+              as="span"
+              className="pointer-events-auto font-mono text-[11px] text-[#A1A6B3] tabular-nums"
+            />
             <span className="w-10 h-px bg-[#A1A6B3]/45" />
             <Y2KGlobeTrio stroke="#D4D7DF" className="opacity-70" />
           </div>
 
           {/* Bottom-Right Stacked Year & Silver Gradient Bar */}
           <div className="absolute bottom-10 right-8 flex flex-col items-end gap-2.5">
-            <div className="font-mono text-xs leading-tight text-[#D4D7DF]/85 tabular-nums text-right">
-              <div>20</div>
-              <div>26</div>
+            <div className="pointer-events-auto font-mono text-xs leading-tight text-[#D4D7DF]/85 tabular-nums text-right">
+              <EditableText copyKey="hero_year_top" as="div" />
+              <EditableText copyKey="hero_year_bottom" as="div" />
             </div>
             <div className="w-24 h-1.5 bg-gradient-to-r from-[#090A0E] via-[#2E90FA] to-[#F3F4F6] border border-[#272A34]" />
           </div>
@@ -182,25 +189,113 @@ export function HomePage() {
             className="text-sm sm:text-base text-[#E5E7EB] max-w-2xl mx-auto leading-relaxed text-center drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
           />
 
-          <div className="pt-3 flex flex-wrap items-center justify-center gap-3.5">
-            <EditableActionButton
-              type="button"
-              copyKey="hero_cta_primary"
-              onClick={() => navigate('collection')}
-              className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 bg-gradient-to-b from-white via-[#F3F4F6] to-[#D1D5DB] hover:from-white hover:to-white text-[#090A0E] border border-white/60 text-xs sm:text-sm font-semibold tracking-wide transition-all duration-200 hover:shadow-[0_0_28px_rgba(46,144,250,0.5)] whitespace-nowrap cursor-pointer"
-            >
-              <ArrowRight className="w-4 h-4 text-[#2E90FA]" />
-            </EditableActionButton>
+          {hasPrimaryCta && (
+            <div className="pt-5 flex items-center justify-center gap-4 sm:gap-6">
+              {/* Meridian Lead-In Hairline (Left) */}
+              <span
+                aria-hidden="true"
+                className="hidden sm:block w-10 md:w-14 h-px bg-gradient-to-r from-transparent via-[#272A34] to-[#38BDF8]/65"
+              />
 
-            <EditableActionButton
-              type="button"
-              copyKey="hero_cta_secondary"
-              onClick={() => navigate('sizing')}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-[#111319]/80 backdrop-blur-md border border-[#272A34] hover:border-[#38BDF8]/80 text-[#F3F4F6] text-xs sm:text-sm font-medium tracking-wide transition-all duration-200 hover:shadow-[0_0_20px_rgba(46,144,250,0.22)] whitespace-nowrap cursor-pointer"
-            >
-              <Ruler className="w-4 h-4 text-[#38BDF8]" />
-            </EditableActionButton>
-          </div>
+              {/* Niche Chamfered Y2K Archive Aperture Trigger */}
+              <div className="relative group inline-flex items-center justify-center">
+                {/* Expanding Outer Corner Registration Brackets */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-1.5 -left-1.5 w-2.5 h-2.5 border-t border-l border-[#F3F4F6]/65 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:border-[#38BDF8]"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-1.5 -right-1.5 w-2.5 h-2.5 border-t border-r border-[#38BDF8]/75 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:border-white"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 -left-1.5 w-2.5 h-2.5 border-b border-l border-[#38BDF8]/75 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-x-1 group-hover:translate-y-1 group-hover:border-white"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 -right-1.5 w-2.5 h-2.5 border-b border-r border-[#F3F4F6]/65 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1 group-hover:translate-y-1 group-hover:border-[#38BDF8]"
+                />
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    if (visualEditMode) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setSelectedEdit({ kind: 'copy', key: 'hero_cta_primary' });
+                      return;
+                    }
+                    navigate('collection');
+                  }}
+                  className="arvisque-aperture-frame relative inline-flex p-[1px] bg-gradient-to-br from-[#F3F4F6]/65 via-[#2E90FA]/55 to-[#F3F4F6]/30 transition-all duration-200 group-hover:from-white group-hover:via-[#38BDF8] group-hover:to-[#2E90FA] shadow-[0_12px_36px_rgba(0,0,0,0.65)] group-hover:shadow-[0_0_32px_rgba(46,144,250,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] cursor-pointer"
+                >
+                  <span className="arvisque-aperture-core relative inline-flex items-stretch min-h-[50px] bg-[#0B0D14]/95 backdrop-blur-md">
+                    {/* Left Optical Orbital Chamber */}
+                    <span
+                      aria-hidden="true"
+                      className="w-12 flex items-center justify-center border-r border-[#272A34] group-hover:border-[#2E90FA]/45 bg-[#111319]/65 transition-colors"
+                    >
+                      <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className="transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:rotate-45"
+                      >
+                        <ellipse
+                          cx="12"
+                          cy="12"
+                          rx="10"
+                          ry="4.2"
+                          transform="rotate(-24 12 12)"
+                          stroke="#38BDF8"
+                          strokeWidth="1.15"
+                          strokeOpacity="0.85"
+                        />
+                        <path
+                          d="M12 4.2L13.1 10.9L19.8 12L13.1 13.1L12 19.8L10.9 13.1L4.2 12L10.9 10.9L12 4.2Z"
+                          fill="#F3F4F6"
+                        />
+                      </svg>
+                    </span>
+
+                    {/* Center Editorial Collection Label + Metallic Light Sweep */}
+                    <span className="relative overflow-hidden px-6 sm:px-8 flex items-center justify-center">
+                      <span
+                        aria-hidden="true"
+                        className="arvisque-aperture-sheen pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.13] to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                      />
+                      <EditableText
+                        copyKey="hero_cta_primary"
+                        as="span"
+                        className="relative font-display text-xs sm:text-sm font-semibold tracking-[0.08em] text-[#F3F4F6] group-hover:text-white whitespace-nowrap transition-colors"
+                      />
+                    </span>
+
+                    {/* Right Archive Count & Precision Directional Vector */}
+                    <span className="px-4 border-l border-[#272A34] group-hover:border-[#2E90FA]/45 flex items-center gap-2.5 bg-[#111319]/75 group-hover:bg-[#2E90FA]/15 transition-colors">
+                      {activeProducts.length > 0 && (
+                        <span className="font-mono text-[11px] font-medium tabular-nums text-[#38BDF8]">
+                          {String(activeProducts.length).padStart(2, '0')}
+                        </span>
+                      )}
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="w-4 h-4 text-[#F3F4F6] group-hover:text-[#38BDF8] group-hover:translate-x-0.5 transition-all duration-200"
+                      />
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              {/* Meridian Lead-In Hairline (Right) */}
+              <span
+                aria-hidden="true"
+                className="hidden sm:block w-10 md:w-14 h-px bg-gradient-to-l from-transparent via-[#272A34] to-[#38BDF8]/65"
+              />
+            </div>
+          )}
         </div>
       </section>
 
@@ -288,7 +383,7 @@ export function HomePage() {
           />
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 lg:gap-10">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-5 sm:gap-6 lg:gap-8">
           {showcaseProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
@@ -322,7 +417,11 @@ export function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 text-center">
             {hasStep1 && (
               <div className="relative bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-8 flex flex-col items-center space-y-3">
-                <span className="font-mono text-xs text-[#38BDF8] tabular-nums">01</span>
+                <EditableText
+                  copyKey="guide_step_1_num"
+                  as="span"
+                  className="font-mono text-xs text-[#38BDF8] tabular-nums"
+                />
                 <EditableText
                   copyKey="guide_step_1_title"
                   as="h3"
@@ -338,7 +437,11 @@ export function HomePage() {
 
             {hasStep2 && (
               <div className="relative bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-8 flex flex-col items-center space-y-3">
-                <span className="font-mono text-xs text-[#38BDF8] tabular-nums">02</span>
+                <EditableText
+                  copyKey="guide_step_2_num"
+                  as="span"
+                  className="font-mono text-xs text-[#38BDF8] tabular-nums"
+                />
                 <EditableText
                   copyKey="guide_step_2_title"
                   as="h3"
@@ -354,7 +457,11 @@ export function HomePage() {
 
             {hasStep3 && (
               <div className="relative bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-8 flex flex-col items-center space-y-3">
-                <span className="font-mono text-xs text-[#38BDF8] tabular-nums">03</span>
+                <EditableText
+                  copyKey="guide_step_3_num"
+                  as="span"
+                  className="font-mono text-xs text-[#38BDF8] tabular-nums"
+                />
                 <EditableText
                   copyKey="guide_step_3_title"
                   as="h3"
@@ -388,7 +495,11 @@ export function HomePage() {
             <span aria-hidden="true" className="absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[#F3F4F6]/65" />
 
             <div className="text-center space-y-1.5">
-              <p className="text-xs text-[#A1A6B3]">Төлбөр хүлээн авах данс</p>
+              <EditableText
+                copyKey="bank_card_kicker"
+                as="p"
+                className="text-xs text-[#A1A6B3]"
+              />
               <h3 className="font-display text-xl font-semibold text-[#F3F4F6]">
                 {storeConfig.bankName}
               </h3>
@@ -397,7 +508,11 @@ export function HomePage() {
             <div className="space-y-4 text-sm border-t border-[#272A34] pt-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs text-[#A1A6B3]">Дансны дугаар</p>
+                  <EditableText
+                    copyKey="bank_acc_label"
+                    as="p"
+                    className="text-xs text-[#A1A6B3]"
+                  />
                   <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                     {storeConfig.bankAccountNumber}
                   </p>
@@ -423,7 +538,11 @@ export function HomePage() {
 
               <div className="flex items-center justify-between gap-4 pt-3 border-t border-[#272A34]">
                 <div>
-                  <p className="text-xs text-[#A1A6B3]">Хүлээн авагч</p>
+                  <EditableText
+                    copyKey="bank_holder_label"
+                    as="p"
+                    className="text-xs text-[#A1A6B3]"
+                  />
                   <p className="font-medium text-[#F3F4F6] mt-0.5">
                     {storeConfig.bankAccountHolder}
                   </p>
@@ -448,10 +567,16 @@ export function HomePage() {
               </div>
 
               <div className="pt-3 border-t border-[#272A34] text-center space-y-1">
-                <p className="text-xs text-[#A1A6B3]">Гүйлгээний утгын загвар</p>
-                <p className="font-mono text-sm text-[#F3F4F6]">
-                  Нэр + 8 оронтой утас (Жишээ: Бат-Эрдэнэ 88114090)
-                </p>
+                <EditableText
+                  copyKey="bank_memo_label"
+                  as="p"
+                  className="text-xs text-[#A1A6B3]"
+                />
+                <EditableText
+                  copyKey="bank_memo_example"
+                  as="p"
+                  className="font-mono text-sm text-[#F3F4F6]"
+                />
               </div>
 
               <p className="text-xs text-[#A1A6B3] leading-relaxed pt-3 border-t border-[#272A34] text-center">

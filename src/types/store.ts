@@ -122,6 +122,7 @@ export type FontStyleKey = 'sans' | 'display' | 'mono';
 export interface VisualStyleOverride {
   fontFamily?: FontStyleKey;
   fontSize?: number;
+  color?: string;
   offsetX?: number;
   offsetY?: number;
 }
@@ -163,6 +164,21 @@ export interface AdminUser {
   role: 'admin' | 'owner';
   addedBy: string;
   createdAt?: unknown;
+}
+
+export interface AdminEmailInvite {
+  id: string;
+  email: string;
+  role: 'admin' | 'owner';
+  addedBy: string;
+  createdAt?: unknown;
+}
+
+export interface EditableCopyMeta {
+  key: string;
+  section: string;
+  label: string;
+  multiline?: boolean;
 }
 
 export interface LastDeletedTextMemory {

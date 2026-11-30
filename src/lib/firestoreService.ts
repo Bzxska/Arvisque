@@ -20,10 +20,13 @@ import {
   applyStockDeltaToProduct,
   computeStockTransition,
   computeTotalStock,
+  emailToAdminDocId,
   extractOrderTimestampMs,
+  NO_SIZE_KEY,
   replaceLegacyBrandText,
 } from '../utils/storeLogic';
 import type {
+  AdminEmailInvite,
   AdminUser,
   Order,
   OrderStatus,
@@ -164,7 +167,7 @@ export async function createOrUpdateProduct(
 ): Promise<void> {
   const safeId = product.id.replace(/[^a-zA-Z0-9_-]/g, '') || `vx-${Date.now()}`;
   const ref = doc(db, 'products', safeId);
-  const sizes = product.sizes.length ? product.sizes.slice(0, 12) : ['M'];
+  const sizes = product.sizes.length ? product.sizes.slice(0, 12) : [NO_SIZE_KEY];
   const cleanSizeStock: Record<string, number> = {};
   for (const s of sizes) {
     cleanSizeStock[s] = Math.max(0, Math.floor(Number(product.sizeStock[s] ?? 0)));
@@ -433,13 +436,23 @@ export async function deleteOrderById(orderId: string): Promise<void> {
   }
 }
 
-export async function checkIsDelegatedAdmin(uid: string): Promise<boolean> {
+export async function checkIsDelegatedAdmin(uid: string, email?: string | null): Promise<boolean> {
   try {
-    const snap = await getDoc(doc(db, 'admins', uid));
-    return snap.exists();
+    const uidSnap = await getDoc(doc(db, 'admins', uid));
+    if (uidSnap.exists()) return true;
   } catch {
-    return false;
+    // continue to check email-based authorization
   }
+  if (email) {
+    try {
+      const emailId = emailToAdminDocId(email);
+      const emailSnap = await getDoc(doc(db, 'adminEmails', emailId));
+      if (emailSnap.exists()) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export function subscribeAdmins(
@@ -454,6 +467,30 @@ export function subscribeAdmins(
     (error) => {
       try {
         handleFirestoreError(error, OperationType.LIST, 'admins');
+      } catch (wrapped) {
+        onError?.(wrapped as Error);
+      }
+    }
+  );
+}
+
+export function subscribeAdminEmails(
+  onData: (invites: AdminEmailInvite[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'adminEmails'),
+    (snap) => {
+      onData(
+        snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<AdminEmailInvite, 'id'>),
+        }))
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'adminEmails');
       } catch (wrapped) {
         onError?.(wrapped as Error);
       }
@@ -482,10 +519,38 @@ export async function addDelegatedAdmin(
   }
 }
 
+export async function addAdminEmail(
+  email: string,
+  role: 'admin' | 'owner',
+  addedBy: string
+): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase().slice(0, 120);
+  const docId = emailToAdminDocId(cleanEmail);
+  const ref = doc(db, 'adminEmails', docId);
+  try {
+    await setDoc(ref, {
+      email: cleanEmail,
+      role,
+      addedBy: addedBy.slice(0, 160),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `adminEmails/${docId}`);
+  }
+}
+
 export async function removeDelegatedAdmin(uid: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'admins', uid));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `admins/${uid}`);
+  }
+}
+
+export async function removeAdminEmail(docId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'adminEmails', docId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `adminEmails/${docId}`);
   }
 }

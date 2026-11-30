@@ -1,4 +1,10 @@
-import type { Product, SizeChartMode, SizeChartRow, StoreConfig } from '../types/store';
+import type {
+  EditableCopyMeta,
+  Product,
+  SizeChartMode,
+  SizeChartRow,
+  StoreConfig,
+} from '../types/store';
 
 export const OWNER_EMAIL = 'baasankhuu.ma@gmail.com';
 
@@ -41,19 +47,19 @@ export const DEFAULT_SIZE_CHARTS: Record<SizeChartMode, SizeChartRow[]> = {
   ],
 };
 
-export interface EditableCopyMeta {
-  key: string;
-  section: string;
-  label: string;
-  multiline?: boolean;
-}
-
 export const EDITABLE_COPY_FIELDS: EditableCopyMeta[] = [
+  { key: 'nav_home', section: 'Дээд цэс (Navbar)', label: 'Цэс: Нүүр' },
+  { key: 'nav_collection', section: 'Дээд цэс (Navbar)', label: 'Цэс: Цуглуулга' },
+  { key: 'nav_sizing', section: 'Дээд цэс (Navbar)', label: 'Цэс: Хэмжээ' },
+  { key: 'nav_tracking', section: 'Дээд цэс (Navbar)', label: 'Цэс: Захиалга хянах' },
   { key: 'hero_eyebrow', section: 'Нүүр — Hero', label: 'Дээд шошго' },
+  { key: 'hero_est_badge', section: 'Нүүр — Hero', label: 'Баруун дээд тэмдэглэгээ' },
+  { key: 'hero_index_label', section: 'Нүүр — Hero', label: 'Зүүн доод индекс' },
+  { key: 'hero_year_top', section: 'Нүүр — Hero', label: 'Баруун доод он (дээд мөр)' },
+  { key: 'hero_year_bottom', section: 'Нүүр — Hero', label: 'Баруун доод он (доод мөр)' },
   { key: 'hero_title', section: 'Нүүр — Hero', label: 'Гол гарчиг' },
   { key: 'hero_subtitle', section: 'Нүүр — Hero', label: 'Тайлбар текст', multiline: true },
-  { key: 'hero_cta_primary', section: 'Нүүр — Hero', label: 'Үндсэн товч' },
-  { key: 'hero_cta_secondary', section: 'Нүүр — Hero', label: 'Хоёрдогч товч' },
+  { key: 'hero_cta_primary', section: 'Нүүр — Hero', label: 'Цуглуулга үзэх товч' },
   { key: 'spec_1_value', section: 'Нүүр — Үзүүлэлт', label: 'Үзүүлэлт 1 утга' },
   { key: 'spec_1_label', section: 'Нүүр — Үзүүлэлт', label: 'Үзүүлэлт 1 тайлбар' },
   { key: 'spec_2_value', section: 'Нүүр — Үзүүлэлт', label: 'Үзүүлэлт 2 утга' },
@@ -66,26 +72,58 @@ export const EDITABLE_COPY_FIELDS: EditableCopyMeta[] = [
   { key: 'featured_subtitle', section: 'Нүүр — Онцлох', label: 'Онцлох хэсгийн тайлбар' },
   { key: 'featured_link_label', section: 'Нүүр — Онцлох', label: 'Бүх загвар харах холбоос' },
   { key: 'guide_heading', section: 'Нүүр — Захиалгын заавар', label: 'Захиалгын заавар гарчиг' },
+  { key: 'guide_step_1_num', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 1 дугаар' },
   { key: 'guide_step_1_title', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 1 гарчиг' },
   { key: 'guide_step_1_desc', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 1 тайлбар', multiline: true },
+  { key: 'guide_step_2_num', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 2 дугаар' },
   { key: 'guide_step_2_title', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 2 гарчиг' },
   { key: 'guide_step_2_desc', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 2 тайлбар', multiline: true },
+  { key: 'guide_step_3_num', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 3 дугаар' },
   { key: 'guide_step_3_title', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 3 гарчиг' },
   { key: 'guide_step_3_desc', section: 'Нүүр — Захиалгын заавар', label: 'Алхам 3 тайлбар', multiline: true },
   { key: 'rural_delivery_notice', section: 'Нүүр — Захиалгын заавар', label: 'Орон нутгийн хүргэлтийн анхааруулга', multiline: true },
+  { key: 'bank_card_kicker', section: 'Нүүр — Дансны мэдээлэл', label: 'Дансны карт гарчиг' },
+  { key: 'bank_acc_label', section: 'Нүүр — Дансны мэдээлэл', label: 'Дансны дугаар шошго' },
+  { key: 'bank_holder_label', section: 'Нүүр — Дансны мэдээлэл', label: 'Хүлээн авагч шошго' },
+  { key: 'bank_memo_label', section: 'Нүүр — Дансны мэдээлэл', label: 'Гүйлгээний утга шошго' },
+  { key: 'bank_memo_example', section: 'Нүүр — Дансны мэдээлэл', label: 'Гүйлгээний утгын жишээ' },
   { key: 'policy_heading', section: 'Нүүр — Буцаалт ба Холбоо', label: 'Буцаалтын бодлого гарчиг' },
   { key: 'policy_body', section: 'Нүүр — Буцаалт ба Холбоо', label: 'Буцаалтын нөхцөл', multiline: true },
   { key: 'contact_heading', section: 'Нүүр — Буцаалт ба Холбоо', label: 'Холбоо барих гарчиг' },
   { key: 'contact_hours', section: 'Нүүр — Буцаалт ба Холбоо', label: 'Ажиллах цаг' },
   { key: 'collection_heading', section: 'Цуглуулга', label: 'Цуглуулгын гарчиг' },
   { key: 'collection_subtitle', section: 'Цуглуулга', label: 'Цуглуулгын тайлбар' },
+  { key: 'collection_all_label', section: 'Цуглуулга', label: 'Бүх ангилал товч' },
+  { key: 'collection_empty_title', section: 'Цуглуулга', label: 'Хоосон хайлтын гарчиг' },
+  { key: 'collection_empty_desc', section: 'Цуглуулга', label: 'Хоосон хайлтын тайлбар' },
+  { key: 'collection_clear_btn', section: 'Цуглуулга', label: 'Шүүлтүүр цэвэрлэх товч' },
   { key: 'sizing_heading', section: 'Хэмжээ тооцоолуур', label: 'Хэмжээ хуудасны гарчиг' },
   { key: 'sizing_subtitle', section: 'Хэмжээ тооцоолуур', label: 'Хэмжээ хуудасны тайлбар', multiline: true },
+  { key: 'sizing_select_label', section: 'Хэмжээ тооцоолуур', label: 'Загвар сонгох шошго' },
+  { key: 'sizing_height_label', section: 'Хэмжээ тооцоолуур', label: 'Өндөр шошго' },
+  { key: 'sizing_weight_label', section: 'Хэмжээ тооцоолуур', label: 'Жин шошго' },
+  { key: 'sizing_result_kicker', section: 'Хэмжээ тооцоолуур', label: 'Үр дүнгийн гарчиг' },
+  { key: 'sizing_table_heading', section: 'Хэмжээ тооцоолуур', label: 'Хүснэгтийн гарчиг' },
   { key: 'footer_tagline', section: 'Хөл хэсэг (Footer)', label: 'Брэндийн уриа' },
+  { key: 'footer_nav_home', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Нүүр' },
+  { key: 'footer_nav_collection', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Цуглуулга' },
+  { key: 'footer_nav_sizing', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Хэмжээ тооцоолуур' },
+  { key: 'footer_nav_tracking', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Захиалга хянах' },
+  { key: 'footer_nav_admin', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Админ' },
+  { key: 'footer_nav_instagram', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Instagram' },
+  { key: 'footer_copyright', section: 'Хөл хэсэг (Footer)', label: 'Зохиогчийн эрх' },
 ];
 
 export const DEFAULT_COPY: Record<string, string> = {
+  nav_home: 'Нүүр',
+  nav_collection: 'Цуглуулга',
+  nav_sizing: 'Хэмжээ',
+  nav_tracking: 'Захиалга хянах',
   hero_eyebrow: 'Улаанбаатар · 2026',
+  hero_est_badge: 'EST. 2026',
+  hero_index_label: '(01)',
+  hero_year_top: '20',
+  hero_year_bottom: '26',
   hero_title: 'Хүнд даавуу. Цэвэр силуэт.',
   hero_subtitle:
     '480 GSM хүнд хөвөн, нарийн эсгүүр бүхий ARVISQUE-ийн хязгаарлагдмал цуглуулга.',
@@ -103,14 +141,22 @@ export const DEFAULT_COPY: Record<string, string> = {
   featured_subtitle: 'Хязгаарлагдмал тоотой гарсан үндсэн загварууд.',
   featured_link_label: 'Бүх загварыг үзэх',
   guide_heading: 'Дансаар захиалах 3 алхам',
+  guide_step_1_num: '01',
   guide_step_1_title: 'Загвар ба хэмжээгээ сонгох',
   guide_step_1_desc: 'Өөрийн өндөр, жинд тохирох хэмжээг тооцоолуураар шалгаад сагсанд нэмнэ үү.',
+  guide_step_2_num: '02',
   guide_step_2_title: 'Дансаар төлбөрөө шилжүүлэх',
   guide_step_2_desc: 'Доорх хүлээн авах данс руу гүйлгээний утга дээр НЭР + УТАСНЫ ДУГААРАА заавал бичиж шилжүүлнэ.',
+  guide_step_3_num: '03',
   guide_step_3_title: 'Баталгаажуулалт ба хүргэлт',
   guide_step_3_desc: 'Төлбөр шалгагдсаны дараа 24–48 цагийн дотор таны хаягаар хүргэлтэд гарна.',
   rural_delivery_notice:
     'Хөдөө орон нутгийн захиалгыг Улаанбаатараас тухайн аймаг, сумын хот хоорондын унаа болон шуудангийн цэгт хүргэж өгнө (унааны төлбөрийг хүлээн авагч тал хариуцна).',
+  bank_card_kicker: 'Төлбөр хүлээн авах данс',
+  bank_acc_label: 'Дансны дугаар',
+  bank_holder_label: 'Хүлээн авагч',
+  bank_memo_label: 'Гүйлгээний утгын загвар',
+  bank_memo_example: 'Нэр + 8 оронтой утас (Жишээ: Бат-Эрдэнэ 88114090)',
   policy_heading: 'Буцаалт ба солилцооны бодлого',
   policy_body:
     'Хувцсыг өмсөж хэрэглээгүй, шошго бүрэн бүтэн, угаагаагүй нөхцөлд хүлээн авснаас хойш 72 цагийн дотор өөр хэмжээгээр солих боломжтой. Үйлдвэрийн гэмтэлтэй бүтээгдэхүүнийг 100% үнэгүй сольж, эсвэл буцаан олгоно.',
@@ -118,10 +164,26 @@ export const DEFAULT_COPY: Record<string, string> = {
   contact_hours: 'Өдөр бүр 10:00 – 20:00 (УБ цагаар)',
   collection_heading: 'Бүрэн цуглуулга',
   collection_subtitle: 'Ангилал болон нэрээр шүүж өөрт тохирох загвараа олоорой.',
+  collection_all_label: 'Бүгд',
+  collection_empty_title: 'Таны шүүлтүүрт тохирох бүтээгдэхүүн олдсонгүй.',
+  collection_empty_desc: 'Өөр ангилал сонгох эсвэл хайлтын түлхүүр үгээ өөрчлөөд дахин оролдоно уу.',
+  collection_clear_btn: 'Бүх шүүлтүүр цэвэрлэх',
   sizing_heading: 'Хэмжээ тооцоолуур ба хүснэгт',
   sizing_subtitle:
     'Өөрийн өндөр болон жинг оруулаад сонгосон хувцасныхаа яг таарах хэмжээ, бодит сантиметрийн хэмжилтийг шууд хараарай.',
+  sizing_select_label: 'Загвар сонгох',
+  sizing_height_label: 'Таны өндөр (см)',
+  sizing_weight_label: 'Таны жин (кг)',
+  sizing_result_kicker: 'Санал болгох хэмжээ',
+  sizing_table_heading: 'Бүрэн хэмжилтийн хүснэгт (см)',
   footer_tagline: 'Улаанбаатарт бүтээв. Хязгаарлагдмал үйлдвэрлэл.',
+  footer_nav_home: 'Нүүр',
+  footer_nav_collection: 'Цуглуулга',
+  footer_nav_sizing: 'Хэмжээ тооцоолуур',
+  footer_nav_tracking: 'Захиалга хянах',
+  footer_nav_admin: 'Админ',
+  footer_nav_instagram: 'Instagram',
+  footer_copyright: '© 2026 ARVISQUE',
 };
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {

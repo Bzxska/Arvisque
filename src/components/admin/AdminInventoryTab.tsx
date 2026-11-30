@@ -1,16 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Database,
   Edit3,
   Eraser,
   Grid,
+  Image as ImageIcon,
   List,
   Plus,
   RotateCcw,
   Save,
   Search,
+  Sparkles,
+  Star,
   Trash2,
   Upload,
   X,
@@ -31,7 +36,11 @@ import {
   formatMnt,
   generateSku,
   getStockStatus,
+  isNoSizeKey,
+  isNoSizeProduct,
+  NO_SIZE_KEY,
 } from '../../utils/storeLogic';
+import { BackgroundRemoverModal } from './BackgroundRemoverModal';
 import type {
   CustomSizeChart,
   Product,
@@ -119,6 +128,10 @@ export function AdminInventoryTab({
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [savingProduct, setSavingProduct] = useState(false);
   const [processingBgTarget, setProcessingBgTarget] = useState<string | null>(null);
+  const [bgStudioTarget, setBgStudioTarget] = useState<{
+    target: 'primary' | number;
+    src: string;
+  } | null>(null);
   const [previousImagesUndo, setPreviousImagesUndo] = useState<Record<string, string>>({});
   const [confirmDeleteProdId, setConfirmDeleteProdId] = useState<string | null>(null);
 
@@ -324,6 +337,22 @@ export function AdminInventoryTab({
     });
   };
 
+  const handleApplyBgStudioCutout = (cutoutDataUrl: string) => {
+    if (!editingForm || !bgStudioTarget) return;
+    const key =
+      bgStudioTarget.target === 'primary' ? 'primary' : `gallery-${bgStudioTarget.target}`;
+    setPreviousImagesUndo((prev) => ({ ...prev, [key]: bgStudioTarget.src }));
+    if (bgStudioTarget.target === 'primary') {
+      setEditingForm({ ...editingForm, imageUrl: cutoutDataUrl });
+    } else {
+      const nextGallery = [...editingForm.galleryImages];
+      nextGallery[bgStudioTarget.target] = cutoutDataUrl;
+      setEditingForm({ ...editingForm, galleryImages: nextGallery });
+    }
+    setBgStudioTarget(null);
+    showToast('Дэвсгэрийг арилгаж хадгаллаа. Хэрэв буцаах бол "Буцаах" товчийг дарна уу.');
+  };
+
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingForm) return;
@@ -332,7 +361,7 @@ export function AdminInventoryTab({
       return;
     }
     if (editingForm.sizes.length === 0) {
-      showToast('Ядаж нэг хэмжээ оруулна уу.');
+      showToast('Хэмжээ эсвэл хэмжээгүй үлдэгдэл оруулна уу.');
       return;
     }
 
@@ -391,15 +420,15 @@ export function AdminInventoryTab({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Empty Database One-Click Seeding Banner */}
       {firestoreProducts.length === 0 && (
-        <div className="bg-[#111319] border border-[#272A34] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-[#F4F4F6]">
+            <p className="text-sm font-semibold text-[#F3F4F6]">
               Firestore бүтээгдэхүүний сан одоогоор хоосон байна
             </p>
-            <p className="text-xs text-[#A1A1AA]">
+            <p className="text-xs text-[#A1A6B3]">
               Нэг товчоор ARVISQUE-ийн 4 жишээ загвар болон анхдагч тохиргоог өгөгдлийн санд үүсгэж эхэлнэ үү.
             </p>
           </div>
@@ -407,7 +436,7 @@ export function AdminInventoryTab({
             type="button"
             disabled={seeding}
             onClick={handleSeed}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F4F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Database className="w-4 h-4" />
             <span>{seeding ? 'Үүсгэж байна...' : 'Жишээ барааны сан үүсгэх (4 загвар)'}</span>
@@ -415,17 +444,17 @@ export function AdminInventoryTab({
         </div>
       )}
 
-      {/* Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Unified Toolbar */}
+      <div className="bg-[#111319]/90 backdrop-blur-md border border-[#272A34] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-64">
-            <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative flex-1 min-w-[200px] sm:w-64 sm:flex-none">
+            <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Нэр, SKU хайх..."
-              className="w-full bg-[#111319] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F4F4F6] placeholder:text-[#A1A1AA]/60 focus:outline-none focus:border-[#F4F4F6]/60"
+              className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
 
@@ -433,7 +462,7 @@ export function AdminInventoryTab({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Ангиллаар шүүх"
-            className="bg-[#111319] border border-[#272A34] px-3 py-2 text-xs text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+            className="bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
           >
             <option value="all">Бүх ангилал</option>
             {storeConfig.categories.map((c) => (
@@ -447,7 +476,7 @@ export function AdminInventoryTab({
             value={stockFilter}
             onChange={(e) => setStockFilter(e.target.value as 'all' | 'low' | 'out')}
             aria-label="Үлдэгдлээр шүүх"
-            className="bg-[#111319] border border-[#272A34] px-3 py-2 text-xs text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+            className="bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
           >
             <option value="all">Бүх үлдэгдэл</option>
             <option value="low">Цөөн үлдсэн (1–5)</option>
@@ -455,13 +484,15 @@ export function AdminInventoryTab({
           </select>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center bg-[#111319] border border-[#272A34] p-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center bg-[#090A0E] border border-[#272A34] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer ${
-                viewMode === 'list' ? 'bg-[#F4F4F6] text-[#090A0E] font-semibold' : 'text-[#A1A1AA]'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-[#2E90FA] text-white font-semibold'
+                  : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
               }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -470,8 +501,10 @@ export function AdminInventoryTab({
             <button
               type="button"
               onClick={() => setViewMode('matrix')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer ${
-                viewMode === 'matrix' ? 'bg-[#F4F4F6] text-[#090A0E] font-semibold' : 'text-[#A1A1AA]'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer transition-colors ${
+                viewMode === 'matrix'
+                  ? 'bg-[#2E90FA] text-white font-semibold'
+                  : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
               }`}
             >
               <Grid className="w-3.5 h-3.5" />
@@ -489,7 +522,7 @@ export function AdminInventoryTab({
                 )
               )
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F4F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Шинэ загвар нэмэх</span>
@@ -499,100 +532,148 @@ export function AdminInventoryTab({
 
       {/* Product List OR Size-Stock Matrix */}
       {viewMode === 'list' ? (
-        <div className="bg-[#111319] border border-[#272A34] overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#272A34] text-[#A1A1AA] font-mono uppercase">
-                <th className="py-3.5 px-5">Бүтээгдэхүүн</th>
-                <th className="py-3.5 px-4">Ангилал</th>
-                <th className="py-3.5 px-4 text-right">Үнэ</th>
-                <th className="py-3.5 px-4">Хэмжээний үлдэгдэл</th>
-                <th className="py-3.5 px-4">Төлөв</th>
-                <th className="py-3.5 px-5 text-right">Үйлдэл</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#272A34]">
-              {filteredProducts.map((p) => (
-                <tr key={p.id} className="hover:bg-[#090A0E]/40 transition-colors">
-                  <td className="py-3.5 px-5">
-                    <div className="flex items-center gap-3.5">
-                      <img
-                        src={p.imageUrl}
-                        alt={p.name}
-                        referrerPolicy="no-referrer"
-                        className="w-10 h-12 object-cover bg-[#090A0E] shrink-0"
-                      />
-                      <div>
-                        <p className="text-[#F4F4F6] font-medium text-sm">{p.name}</p>
-                        <p className="font-mono text-[11px] text-[#A1A1AA]">
-                          {p.sku} · Эрэмбэ #{p.displayOrder}
-                          {p.featured ? ' · Онцлох' : ''}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-4 text-[#A1A1AA]">{p.category}</td>
-                  <td className="py-3.5 px-4 text-right font-mono text-[#F4F4F6] tabular-nums">
-                    {formatMnt(p.price, storeConfig.currency)}
-                  </td>
-                  <td className="py-3.5 px-4 font-mono text-[#A1A1AA] tabular-nums">
-                    {p.sizes.map((s) => `${s}:${p.sizeStock[s] ?? 0}`).join(' · ')} (Нийт:{' '}
-                    <strong className="text-[#F4F4F6]">{p.totalStock}</strong>)
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span className={p.active ? 'text-emerald-400' : 'text-[#A1A1AA]'}>
-                      {p.active ? 'Идэвхтэй' : 'Нуусан'}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-5 text-right">
-                    <div className="inline-flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEditProduct(p)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#F4F4F6]/40 text-[#F4F4F6] cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Засах</span>
-                      </button>
-                      {confirmDeleteProdId === p.id ? (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(p.id)}
-                          className="px-3 py-1.5 bg-red-600 text-white font-semibold cursor-pointer"
-                        >
-                          Устгах?
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={`${p.name} устгах`}
-                          onClick={() => setConfirmDeleteProdId(p.id)}
-                          className="p-1.5 text-[#A1A1AA] hover:text-red-400 border border-[#272A34] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
+        <div className="bg-[#111319]/90 border border-[#272A34] overflow-x-auto">
+          {filteredProducts.length === 0 ? (
+            <div className="py-16 px-6 text-center text-xs text-[#A1A6B3]">
+              Шүүлтүүрт тохирох бүтээгдэхүүн олдсонгүй.
+            </div>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#272A34] bg-[#090A0E]/60 text-[#A1A6B3] font-mono uppercase text-[11px]">
+                  <th className="py-3 px-5">Бүтээгдэхүүн</th>
+                  <th className="py-3 px-4">Ангилал</th>
+                  <th className="py-3 px-4 text-right">Үнэ</th>
+                  <th className="py-3 px-4">Хэмжээний үлдэгдэл</th>
+                  <th className="py-3 px-3 text-right">Нийт</th>
+                  <th className="py-3 px-4">Төлөв</th>
+                  <th className="py-3 px-5 text-right">Үйлдэл</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#272A34]">
+                {filteredProducts.map((p) => (
+                  <tr key={p.id} className="hover:bg-[#090A0E]/45 transition-colors">
+                    <td className="py-3.5 px-5">
+                      <div className="flex items-center gap-3.5">
+                        {p.imageUrl ? (
+                          <img
+                            src={p.imageUrl}
+                            alt={p.name}
+                            referrerPolicy="no-referrer"
+                            className="w-10 h-12 object-cover bg-[#090A0E] border border-[#272A34] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-12 bg-[#090A0E] border border-[#272A34] flex items-center justify-center text-[10px] font-mono text-[#A1A6B3] shrink-0">
+                            IMG
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-[#F3F4F6] font-medium text-sm truncate max-w-[260px]">
+                            {p.name}
+                          </p>
+                          <p className="font-mono text-[11px] text-[#A1A6B3] mt-0.5">
+                            {p.sku} · #{p.displayOrder}
+                            {p.featured && (
+                              <span className="ml-1.5 text-[#38BDF8]">· Онцлох</span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 text-[#A1A6B3] whitespace-nowrap">{p.category}</td>
+                    <td className="py-3.5 px-4 text-right font-mono text-[#F3F4F6] tabular-nums whitespace-nowrap">
+                      {formatMnt(p.price, storeConfig.currency)}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {p.sizes.map((s) => {
+                          const qty = p.sizeStock[s] ?? 0;
+                          const label = isNoSizeKey(s) ? 'Хэмжээгүй' : s;
+                          return (
+                            <span
+                              key={s}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 border font-mono text-[11px] tabular-nums ${
+                                qty === 0
+                                  ? 'border-red-500/30 bg-red-950/25 text-red-300'
+                                  : qty <= 2
+                                  ? 'border-amber-500/30 bg-amber-950/20 text-amber-300'
+                                  : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3]'
+                              }`}
+                            >
+                              <span className="text-[#F3F4F6]">{label}</span>
+                              <span>{qty}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-mono font-semibold text-[#F3F4F6] tabular-nums">
+                      {p.totalStock}
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs ${
+                          p.active ? 'text-emerald-400' : 'text-[#A1A6B3]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            p.active ? 'bg-emerald-400' : 'bg-[#A1A6B3]/50'
+                          }`}
+                        />
+                        {p.active ? 'Идэвхтэй' : 'Нуусан'}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditProduct(p)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Засах</span>
+                        </button>
+                        {confirmDeleteProdId === p.id ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(p.id)}
+                            className="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold cursor-pointer"
+                          >
+                            Устгах?
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`${p.name} устгах`}
+                            onClick={() => setConfirmDeleteProdId(p.id)}
+                            className="p-1.5 text-[#A1A6B3] hover:text-red-400 border border-[#272A34] bg-[#090A0E] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       ) : (
         /* Inline Size-Stock Matrix View */
-        <div className="bg-[#111319] border border-[#272A34] overflow-x-auto">
+        <div className="bg-[#111319]/90 border border-[#272A34] overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#272A34] text-[#A1A1AA] font-mono uppercase">
-                <th className="py-3.5 px-5">Бүтээгдэхүүн</th>
+              <tr className="border-b border-[#272A34] bg-[#090A0E]/60 text-[#A1A6B3] font-mono uppercase text-[11px]">
+                <th className="py-3 px-5">Бүтээгдэхүүн</th>
                 {allMatrixSizes.map((s) => (
-                  <th key={s} className="py-3.5 px-2 text-center">
-                    {s}
+                  <th key={s} className="py-3 px-2 text-center">
+                    {isNoSizeKey(s) ? 'Хэмжээгүй' : s}
                   </th>
                 ))}
-                <th className="py-3.5 px-3 text-right">Нийт</th>
-                <th className="py-3.5 px-5 text-right">Хадгалах</th>
+                <th className="py-3 px-3 text-right">Нийт</th>
+                <th className="py-3 px-5 text-right">Хадгалах</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#272A34] font-mono tabular-nums">
@@ -601,10 +682,10 @@ export function AdminInventoryTab({
                 const isDirty = Boolean(matrixEdits[p.id]);
                 const total = computeTotalStock(p.sizes, draftStock);
                 return (
-                  <tr key={p.id}>
+                  <tr key={p.id} className="hover:bg-[#090A0E]/40">
                     <td className="py-3.5 px-5 font-sans">
-                      <p className="text-[#F4F4F6] font-medium">{p.name}</p>
-                      <p className="font-mono text-[11px] text-[#A1A1AA]">{p.sku}</p>
+                      <p className="text-[#F3F4F6] font-medium">{p.name}</p>
+                      <p className="font-mono text-[11px] text-[#A1A6B3]">{p.sku}</p>
                     </td>
                     {allMatrixSizes.map((s) => {
                       const hasSize = p.sizes.includes(s);
@@ -622,21 +703,21 @@ export function AdminInventoryTab({
                                   [p.id]: { ...(prev[p.id] || p.sizeStock), [s]: val },
                                 }));
                               }}
-                              className="w-16 bg-[#090A0E] border border-[#272A34] px-2 py-1 text-center text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+                              className="w-16 bg-[#090A0E] border border-[#272A34] px-2 py-1 text-center text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
                             />
                           ) : (
-                            <span className="text-[#A1A1AA]/50">—</span>
+                            <span className="text-[#A1A6B3]/50">—</span>
                           )}
                         </td>
                       );
                     })}
-                    <td className="py-3.5 px-3 text-right font-semibold text-[#F4F4F6]">{total}</td>
+                    <td className="py-3.5 px-3 text-right font-semibold text-[#F3F4F6]">{total}</td>
                     <td className="py-3.5 px-5 text-right">
                       <button
                         type="button"
                         disabled={!isDirty || savingMatrixId === p.id}
                         onClick={() => handleSaveMatrixRow(p)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#F4F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A1AA] text-[#090A0E] font-sans font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#2E90FA] hover:bg-[#38BDF8] disabled:bg-[#272A34] disabled:text-[#A1A6B3] text-white font-sans font-semibold cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
                         <span>{savingMatrixId === p.id ? '...' : 'Хадгалах'}</span>
@@ -651,35 +732,38 @@ export function AdminInventoryTab({
       )}
 
       {/* Category Manager */}
-      <section className="bg-[#111319] border border-[#272A34] p-6 sm:p-8 space-y-5">
-        <div>
-          <h3 className="text-sm font-semibold text-[#F4F4F6]">Ангиллын удирдлага</h3>
-          <p className="text-xs text-[#A1A1AA] mt-1">
-            Шинэ ангилал нэмэх, нэр солих, дараалал өөрчлөх эсвэл устгах (өмнөх борлуулалтын түүхэд нөлөөлөхгүй).
-          </p>
+      <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#272A34] pb-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[#F3F4F6]">Ангиллын удирдлага</h3>
+            <p className="text-xs text-[#A1A6B3] mt-0.5">
+              Шинэ ангилал нэмэх, нэр солих, дараалал өөрчлөх эсвэл устгах (өмнөх борлуулалтын түүхэд нөлөөлөхгүй)
+            </p>
+          </div>
+
+          <form onSubmit={handleAddCategory} className="flex gap-2 w-full sm:w-auto sm:min-w-[300px]">
+            <input
+              type="text"
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              placeholder="Шинэ ангиллын нэр..."
+              className="flex-1 bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Нэмэх</span>
+            </button>
+          </form>
         </div>
 
-        <form onSubmit={handleAddCategory} className="flex gap-2 max-w-md">
-          <input
-            type="text"
-            value={newCategoryName}
-            onChange={(e) => setNewCategoryName(e.target.value)}
-            placeholder="Шинэ ангиллын нэр..."
-            className="flex-1 bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 bg-[#F4F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer"
-          >
-            Нэмэх
-          </button>
-        </form>
-
-        <div className="divide-y divide-[#272A34] border border-[#272A34]">
+        <div className="divide-y divide-[#272A34] border border-[#272A34] bg-[#090A0E]/50">
           {storeConfig.categories.map((cat, idx) => (
             <div
               key={`${cat}-${idx}`}
-              className="px-5 py-3 flex items-center justify-between gap-3 text-xs"
+              className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
             >
               {renamingIdx === idx ? (
                 <div className="flex items-center gap-2 flex-1">
@@ -687,25 +771,30 @@ export function AdminInventoryTab({
                     type="text"
                     value={renameValue}
                     onChange={(e) => setRenameValue(e.target.value)}
-                    className="bg-[#090A0E] border border-[#272A34] px-2.5 py-1.5 text-[#F4F4F6]"
+                    className="bg-[#090A0E] border border-[#2E90FA] px-2.5 py-1.5 text-[#F3F4F6] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => handleConfirmRename(idx)}
-                    className="px-3 py-1.5 bg-[#F4F4F6] text-[#090A0E] font-semibold cursor-pointer"
+                    className="px-3 py-1.5 bg-[#F3F4F6] text-[#090A0E] font-semibold cursor-pointer"
                   >
                     Хадгалах
                   </button>
                   <button
                     type="button"
                     onClick={() => setRenamingIdx(null)}
-                    className="px-2 py-1 text-[#A1A1AA] cursor-pointer"
+                    className="px-2 py-1 text-[#A1A6B3] cursor-pointer"
                   >
                     Болих
                   </button>
                 </div>
               ) : (
-                <span className="text-[#F4F4F6] font-medium">{cat}</span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-[11px] text-[#A1A6B3]/60 tabular-nums w-5">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="text-[#F3F4F6] font-medium">{cat}</span>
+                </div>
               )}
 
               <div className="flex items-center gap-1.5">
@@ -714,7 +803,7 @@ export function AdminInventoryTab({
                   aria-label="Дээш зөөх"
                   disabled={idx === 0}
                   onClick={() => handleMoveCategory(idx, -1)}
-                  className="p-1.5 text-[#A1A1AA] hover:text-[#F4F4F6] disabled:opacity-30 cursor-pointer"
+                  className="p-1.5 text-[#A1A6B3] hover:text-[#F3F4F6] disabled:opacity-30 cursor-pointer"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
                 </button>
@@ -723,7 +812,7 @@ export function AdminInventoryTab({
                   aria-label="Доош зөөх"
                   disabled={idx === storeConfig.categories.length - 1}
                   onClick={() => handleMoveCategory(idx, 1)}
-                  className="p-1.5 text-[#A1A1AA] hover:text-[#F4F4F6] disabled:opacity-30 cursor-pointer"
+                  className="p-1.5 text-[#A1A6B3] hover:text-[#F3F4F6] disabled:opacity-30 cursor-pointer"
                 >
                   <ArrowDown className="w-3.5 h-3.5" />
                 </button>
@@ -733,7 +822,7 @@ export function AdminInventoryTab({
                     setRenamingIdx(idx);
                     setRenameValue(cat);
                   }}
-                  className="px-2.5 py-1 border border-[#272A34] text-[#A1A1AA] hover:text-[#F4F4F6] cursor-pointer"
+                  className="px-2.5 py-1 border border-[#272A34] bg-[#111319] text-[#A1A6B3] hover:text-[#F3F4F6] hover:border-[#2E90FA] cursor-pointer"
                 >
                   Нэр засах
                 </button>
@@ -741,7 +830,7 @@ export function AdminInventoryTab({
                   type="button"
                   aria-label={`${cat} устгах`}
                   onClick={() => handleDeleteCategory(idx)}
-                  className="p-1.5 text-[#A1A1AA] hover:text-red-400 cursor-pointer"
+                  className="p-1.5 text-[#A1A6B3] hover:text-red-400 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -919,103 +1008,208 @@ export function AdminInventoryTab({
               />
             </div>
 
-            {/* Sizes & Per-Size Stock */}
+            {/* Sizes & Per-Size Stock (Supports Clothing Sizes, Shoe Sizes, OR No-Size Products) */}
             <div className="space-y-3 border-t border-[#272A34] pt-5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-[#F4F4F6]">
                   Хэмжээ ба Үлдэгдэл (Нийт:{' '}
                   {computeTotalStock(editingForm.sizes, editingForm.sizeStock)} ш)
                 </span>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={newSizeLabel}
-                    onChange={(e) => setNewSizeLabel(e.target.value.toUpperCase())}
-                    placeholder="Жишээ: XXL"
-                    className="w-24 bg-[#090A0E] border border-[#272A34] px-2.5 py-1 font-mono text-[#F4F4F6]"
-                  />
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
-                      const s = newSizeLabel.trim();
-                      if (!s || editingForm.sizes.includes(s)) return;
+                      const total = computeTotalStock(editingForm.sizes, editingForm.sizeStock);
                       setEditingForm({
                         ...editingForm,
-                        sizes: [...editingForm.sizes, s],
-                        sizeStock: { ...editingForm.sizeStock, [s]: 0 },
+                        sizes: [NO_SIZE_KEY],
+                        sizeStock: { [NO_SIZE_KEY]: total || 10 },
+                        useCustomChart: false,
                       });
-                      setNewSizeLabel('');
                     }}
-                    className="px-3 py-1 border border-[#272A34] bg-[#090A0E] hover:border-[#F4F4F6]/40 text-[#F4F4F6] cursor-pointer"
+                    className={`px-2.5 py-1 border text-[11px] cursor-pointer ${
+                      isNoSizeProduct(editingForm)
+                        ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
+                        : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3] hover:text-[#F4F4F6]'
+                    }`}
                   >
-                    + Хэмжээ
+                    Хэмжээгүй (Чихэвч / Аксессуар)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingForm({
+                        ...editingForm,
+                        sizes: ['S', 'M', 'L', 'XL'],
+                        sizeStock: {
+                          S: editingForm.sizeStock.S ?? 5,
+                          M: editingForm.sizeStock.M ?? 5,
+                          L: editingForm.sizeStock.L ?? 5,
+                          XL: editingForm.sizeStock.XL ?? 5,
+                        },
+                      })
+                    }
+                    className="px-2.5 py-1 border border-[#272A34] bg-[#090A0E] text-[11px] text-[#A1A6B3] hover:text-[#F4F4F6] cursor-pointer"
+                  >
+                    Хувцас (S–XL)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingForm({
+                        ...editingForm,
+                        sizes: ['39', '40', '41', '42', '43'],
+                        sizeStock: { '39': 2, '40': 3, '41': 4, '42': 3, '43': 2 },
+                        useCustomChart: false,
+                      })
+                    }
+                    className="px-2.5 py-1 border border-[#272A34] bg-[#090A0E] text-[11px] text-[#A1A6B3] hover:text-[#F4F4F6] cursor-pointer"
+                  >
+                    Гутал (39–43)
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {editingForm.sizes.map((size) => (
-                  <div
-                    key={size}
-                    className="bg-[#090A0E] border border-[#272A34] p-2.5 flex items-center justify-between gap-2"
-                  >
-                    <span className="font-mono font-semibold text-[#F4F4F6]">{size}</span>
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        min={0}
-                        value={editingForm.sizeStock[size] ?? 0}
-                        onChange={(e) =>
-                          setEditingForm({
-                            ...editingForm,
-                            sizeStock: {
-                              ...editingForm.sizeStock,
-                              [size]: Math.max(0, Math.floor(Number(e.target.value) || 0)),
-                            },
-                          })
-                        }
-                        className="w-14 bg-[#111319] border border-[#272A34] px-1.5 py-1 text-center font-mono text-[#F4F4F6]"
-                      />
-                      <button
-                        type="button"
-                        aria-label={`${size} хасах`}
-                        onClick={() => {
-                          const nextSizes = editingForm.sizes.filter((s) => s !== size);
-                          const nextStock = { ...editingForm.sizeStock };
-                          delete nextStock[size];
-                          setEditingForm({
-                            ...editingForm,
-                            sizes: nextSizes,
-                            sizeStock: nextStock,
-                          });
-                        }}
-                        className="text-[#A1A1AA] hover:text-red-400 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+              {isNoSizeProduct(editingForm) ? (
+                <div className="bg-[#090A0E] border border-[#272A34] p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="text-[#F4F4F6] font-medium">
+                      Энэ бараа хэмжээний сонголтгүй (Нэг стандарт загвар)
+                    </p>
+                    <p className="text-[11px] text-[#A1A6B3] mt-0.5">
+                      Чихэвч, цүнх, малгай, дагалдах хэрэгсэлд тохиромжтой — дэлгүүрт хэмжээ сонгох хэсэг харагдахгүй.
+                    </p>
                   </div>
-                ))}
-              </div>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="no-size-stock" className="text-[#A1A6B3]">
+                      Үлдэгдэл (ш):
+                    </label>
+                    <input
+                      id="no-size-stock"
+                      type="number"
+                      min={0}
+                      value={editingForm.sizeStock[editingForm.sizes[0] || NO_SIZE_KEY] ?? 0}
+                      onChange={(e) => {
+                        const key = editingForm.sizes[0] || NO_SIZE_KEY;
+                        setEditingForm({
+                          ...editingForm,
+                          sizes: [key],
+                          sizeStock: {
+                            [key]: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                          },
+                        });
+                      }}
+                      className="w-24 bg-[#111319] border border-[#272A34] px-3 py-1.5 text-center font-mono text-[#F4F4F6]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex justify-end gap-1.5">
+                    <input
+                      type="text"
+                      value={newSizeLabel}
+                      onChange={(e) => setNewSizeLabel(e.target.value.toUpperCase())}
+                      placeholder="Жишээ: XXL, 44, 58см"
+                      className="w-36 bg-[#090A0E] border border-[#272A34] px-2.5 py-1 font-mono text-[#F4F4F6]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const s = newSizeLabel.trim();
+                        if (!s || editingForm.sizes.includes(s)) return;
+                        setEditingForm({
+                          ...editingForm,
+                          sizes: [...editingForm.sizes, s],
+                          sizeStock: { ...editingForm.sizeStock, [s]: 0 },
+                        });
+                        setNewSizeLabel('');
+                      }}
+                      className="px-3 py-1 border border-[#272A34] bg-[#090A0E] hover:border-[#F4F4F6]/40 text-[#F4F4F6] cursor-pointer"
+                    >
+                      + Хэмжээ нэмэх
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {editingForm.sizes.map((size) => (
+                      <div
+                        key={size}
+                        className="bg-[#090A0E] border border-[#272A34] p-2.5 flex items-center justify-between gap-2"
+                      >
+                        <span className="font-mono font-semibold text-[#F4F4F6]">{size}</span>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={0}
+                            value={editingForm.sizeStock[size] ?? 0}
+                            onChange={(e) =>
+                              setEditingForm({
+                                ...editingForm,
+                                sizeStock: {
+                                  ...editingForm.sizeStock,
+                                  [size]: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                                },
+                              })
+                            }
+                            className="w-14 bg-[#111319] border border-[#272A34] px-1.5 py-1 text-center font-mono text-[#F4F4F6]"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`${size} хасах`}
+                            onClick={() => {
+                              const nextSizes = editingForm.sizes.filter((s) => s !== size);
+                              const nextStock = { ...editingForm.sizeStock };
+                              delete nextStock[size];
+                              setEditingForm({
+                                ...editingForm,
+                                sizes: nextSizes,
+                                sizeStock: nextStock,
+                              });
+                            }}
+                            className="text-[#A1A1AA] hover:text-red-400 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* Primary Photo + Up to 4 Gallery Photos with Upload Compression & Background Removal */}
+            {/* Primary Photo + Up to 4 Gallery Photos with Upload Compression & Interactive Background Remover */}
             <div className="space-y-4 border-t border-[#272A34] pt-5">
-              <p className="font-semibold text-[#F4F4F6]">
-                Зураг (Үндсэн зураг + 4 хүртэлх нэмэлт зураг · Автомат шахалт & Дэвсгэр арилгагч)
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-semibold text-[#F4F4F6] flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-[#38BDF8]" />
+                  <span>Зураг ба Дэвсгэр арилгагч (Үндсэн + 4 нэмэлт зураг)</span>
+                </p>
+              </div>
 
               {/* Primary Image */}
               <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-3">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-start gap-3.5">
                   {editingForm.imageUrl && (
-                    <img
-                      src={editingForm.imageUrl}
-                      alt="Үндсэн зураг"
-                      className="w-16 h-20 object-cover bg-[#111319] border border-[#272A34]"
-                    />
+                    <div
+                      className="w-20 h-24 border border-[#272A34] overflow-hidden shrink-0"
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(45deg, #1b1e28 25%, transparent 25%), linear-gradient(-45deg, #1b1e28 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1b1e28 75%), linear-gradient(-45deg, transparent 75%, #1b1e28 75%)',
+                        backgroundSize: '12px 12px',
+                        backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0',
+                        backgroundColor: '#111319',
+                      }}
+                    >
+                      <img
+                        src={editingForm.imageUrl}
+                        alt="Үндсэн зураг"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
                   )}
-                  <div className="flex-1 min-w-[200px] space-y-2">
+                  <div className="flex-1 min-w-[200px] space-y-2.5">
                     <input
                       type="text"
                       value={editingForm.imageUrl}
@@ -1028,7 +1222,7 @@ export function AdminInventoryTab({
                     <div className="flex flex-wrap gap-2">
                       <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#272A34] bg-[#111319] hover:border-[#F4F4F6]/40 text-[#F4F4F6] cursor-pointer">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>Зураг хуулах</span>
+                        <span>Зураг хуулах / солих</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -1042,19 +1236,35 @@ export function AdminInventoryTab({
                       </label>
 
                       {editingForm.imageUrl && (
-                        <button
-                          type="button"
-                          disabled={processingBgTarget === 'primary'}
-                          onClick={() => void handleRemoveBg('primary')}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#272A34] bg-[#111319] hover:border-[#F4F4F6]/40 text-[#F4F4F6] cursor-pointer"
-                        >
-                          <Eraser className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                          <span>
-                            {processingBgTarget === 'primary'
-                              ? 'Боловсруулж байна...'
-                              : 'Дэвсгэр арилгах'}
-                          </span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={processingBgTarget === 'primary'}
+                            onClick={() => void handleRemoveBg('primary')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#272A34] bg-[#111319] hover:border-[#F4F4F6]/40 text-[#F4F4F6] cursor-pointer"
+                          >
+                            <Eraser className="w-3.5 h-3.5 text-[#A1A6B3]" />
+                            <span>
+                              {processingBgTarget === 'primary'
+                                ? 'Боловсруулж байна...'
+                                : '1 товшилтоор арилгах'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBgStudioTarget({
+                                target: 'primary',
+                                src: editingForm.imageUrl,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#2E90FA]/60 bg-[#2E90FA]/15 hover:bg-[#2E90FA]/25 text-[#38BDF8] font-medium cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Дэвсгэр засах студи</span>
+                          </button>
+                        </>
                       )}
 
                       {previousImagesUndo.primary && (
@@ -1064,7 +1274,7 @@ export function AdminInventoryTab({
                           className="inline-flex items-center gap-1 px-3 py-1.5 border border-amber-500/40 text-amber-300 cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Өмнөх зураг руу буцаах</span>
+                          <span>Буцаах</span>
                         </button>
                       )}
                     </div>
@@ -1123,42 +1333,104 @@ export function AdminInventoryTab({
                         key={idx}
                         className="bg-[#090A0E] border border-[#272A34] p-2 space-y-2"
                       >
-                        <img
-                          src={img}
-                          alt={`Нэмэлт зураг ${idx + 1}`}
-                          className="w-full aspect-square object-cover bg-[#111319]"
-                        />
-                        <div className="flex items-center justify-between gap-1">
-                          <button
-                            type="button"
-                            onClick={() => void handleRemoveBg(idx)}
-                            className="text-[10px] text-[#A1A1AA] hover:text-[#F4F4F6] underline cursor-pointer"
-                          >
-                            Дэвсгэр арилгах
-                          </button>
-                          {previousImagesUndo[`gallery-${idx}`] && (
+                        <div
+                          className="w-full aspect-square overflow-hidden"
+                          style={{
+                            backgroundImage:
+                              'linear-gradient(45deg, #1b1e28 25%, transparent 25%), linear-gradient(-45deg, #1b1e28 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1b1e28 75%), linear-gradient(-45deg, transparent 75%, #1b1e28 75%)',
+                            backgroundSize: '12px 12px',
+                            backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0',
+                            backgroundColor: '#111319',
+                          }}
+                        >
+                          <img
+                            src={img}
+                            alt={`Нэмэлт зураг ${idx + 1}`}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => handleUndoBg(idx)}
-                              className="text-[10px] text-amber-300 underline cursor-pointer"
-                            >
-                              Буцаах
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setEditingForm({
-                                ...editingForm,
-                                galleryImages: editingForm.galleryImages.filter(
+                              title="Үндсэн зураг болгох"
+                              onClick={() => {
+                                const prevPrimary = editingForm.imageUrl;
+                                const nextGallery = editingForm.galleryImages.filter(
                                   (_, i) => i !== idx
-                                ),
-                              })
-                            }
-                            className="text-red-400 cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                                );
+                                if (prevPrimary) nextGallery.splice(idx, 0, prevPrimary);
+                                setEditingForm({
+                                  ...editingForm,
+                                  imageUrl: img,
+                                  galleryImages: nextGallery.slice(0, 4),
+                                });
+                              }}
+                              className="p-1 text-[#A1A6B3] hover:text-[#38BDF8] cursor-pointer"
+                            >
+                              <Star className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Зүүн тийш зөөх"
+                              disabled={idx === 0}
+                              onClick={() => {
+                                const copy = [...editingForm.galleryImages];
+                                [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                setEditingForm({ ...editingForm, galleryImages: copy });
+                              }}
+                              className="p-1 text-[#A1A6B3] hover:text-[#F4F4F6] disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Баруун тийш зөөх"
+                              disabled={idx === editingForm.galleryImages.length - 1}
+                              onClick={() => {
+                                const copy = [...editingForm.galleryImages];
+                                [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                                setEditingForm({ ...editingForm, galleryImages: copy });
+                              }}
+                              className="p-1 text-[#A1A6B3] hover:text-[#F4F4F6] disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setBgStudioTarget({ target: idx, src: img })}
+                              className="text-[10px] text-[#38BDF8] hover:underline cursor-pointer"
+                            >
+                              Дэвсгэр
+                            </button>
+                            {previousImagesUndo[`gallery-${idx}`] && (
+                              <button
+                                type="button"
+                                onClick={() => handleUndoBg(idx)}
+                                className="text-[10px] text-amber-300 underline cursor-pointer"
+                              >
+                                Буцаах
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              aria-label="Зураг устгах"
+                              onClick={() =>
+                                setEditingForm({
+                                  ...editingForm,
+                                  galleryImages: editingForm.galleryImages.filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                })
+                              }
+                              className="text-red-400 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -1167,21 +1439,22 @@ export function AdminInventoryTab({
               </div>
             </div>
 
-            {/* Optional Per-Product Custom Size Chart */}
-            <div className="space-y-3 border-t border-[#272A34] pt-5">
-              <label className="inline-flex items-center gap-2 text-[#F4F4F6] font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editingForm.useCustomChart}
-                  onChange={(e) =>
-                    setEditingForm({ ...editingForm, useCustomChart: e.target.checked })
-                  }
-                  className="accent-[#F4F4F6]"
-                />
-                <span>Энэ загварт тусгай хэмжээний хүснэгт ашиглах</span>
-              </label>
+            {/* Optional Per-Product Custom Size Chart (Shown Only for Sized Products) */}
+            {!isNoSizeProduct(editingForm) && (
+              <div className="space-y-3 border-t border-[#272A34] pt-5">
+                <label className="inline-flex items-center gap-2 text-[#F4F4F6] font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editingForm.useCustomChart}
+                    onChange={(e) =>
+                      setEditingForm({ ...editingForm, useCustomChart: e.target.checked })
+                    }
+                    className="accent-[#F4F4F6]"
+                  />
+                  <span>Энэ загварт тусгай хэмжээний хүснэгт ашиглах</span>
+                </label>
 
-              {editingForm.useCustomChart && (
+                {editingForm.useCustomChart && (
                 <div className="space-y-3 bg-[#090A0E] border border-[#272A34] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <select
@@ -1395,6 +1668,7 @@ export function AdminInventoryTab({
                 </div>
               )}
             </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-4 border-t border-[#272A34]">
               <button
@@ -1414,6 +1688,15 @@ export function AdminInventoryTab({
             </div>
           </form>
         </div>
+      )}
+
+      {/* Interactive Background Remover Studio Modal */}
+      {bgStudioTarget && (
+        <BackgroundRemoverModal
+          imageSrc={bgStudioTarget.src}
+          onApply={handleApplyBgStudioCutout}
+          onClose={() => setBgStudioTarget(null)}
+        />
       )}
     </div>
   );

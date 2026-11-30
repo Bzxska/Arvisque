@@ -10,9 +10,14 @@ import {
   computeSnapAlignment,
   computeStockTransition,
   consumeSingleDeletedText,
+  emailToAdminDocId,
   formatMnt,
+  isApparelMeasurementEligible,
+  isNoSizeKey,
+  isNoSizeProduct,
   isValidEmail,
   isValidMongolianPhone,
+  NO_SIZE_KEY,
   recommendSizeForGarment,
   recordSingleDeletedText,
   replaceLegacyBrandText,
@@ -214,4 +219,42 @@ test('replaceLegacyBrandText normalizes all Vesquex variants while preserving ca
   assert.equal(replaceLegacyBrandText('ВЕСКҮЭКС СТУДИО ХХК'), 'ARVISQUE СТУДИО ХХК');
   assert.equal(replaceLegacyBrandText('VESQUEX10'), 'ARVISQUE10');
 });
+
+test('emailToAdminDocId and non-apparel / no-size product helpers behave accurately', () => {
+  assert.equal(
+    emailToAdminDocId('  Staff.User+1@Gmail.com '),
+    'staff_user_1_gmail_com'
+  );
+
+  assert.equal(isNoSizeKey(NO_SIZE_KEY), true);
+  assert.equal(isNoSizeKey(''), true);
+  assert.equal(isNoSizeKey('M'), false);
+
+  const earphones: Product = {
+    ...(SAMPLE_PRODUCTS[0] as Product),
+    id: 'arvisque-earphones',
+    category: 'Чихэвч',
+    sizes: [NO_SIZE_KEY],
+    sizeStock: { [NO_SIZE_KEY]: 15 },
+    totalStock: 15,
+    customSizeChart: null,
+  };
+  assert.equal(isNoSizeProduct(earphones), true);
+  assert.equal(isApparelMeasurementEligible(earphones), false);
+
+  const sneakers: Product = {
+    ...(SAMPLE_PRODUCTS[0] as Product),
+    id: 'arvisque-shoes',
+    category: 'Гутал',
+    sizes: ['40', '41', '42'],
+    sizeStock: { '40': 2, '41': 4, '42': 1 },
+    totalStock: 7,
+    customSizeChart: null,
+  };
+  assert.equal(isNoSizeProduct(sneakers), false);
+  assert.equal(isApparelMeasurementEligible(sneakers), false);
+
+  assert.equal(isApparelMeasurementEligible(SAMPLE_PRODUCTS[0] as Product), true);
+});
+
 

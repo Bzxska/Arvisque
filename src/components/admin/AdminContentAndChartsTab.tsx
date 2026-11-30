@@ -24,6 +24,7 @@ export function AdminContentAndChartsTab({
     storeConfig.sizeCharts
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSection, setSelectedSection] = useState<string>('all');
   const [activeChartMode, setActiveChartMode] = useState<SizeChartMode>('tops');
   const [saving, setSaving] = useState(false);
 
@@ -32,10 +33,18 @@ export function AdminContentAndChartsTab({
     setChartsDraft(storeConfig.sizeCharts);
   }, [storeConfig.copy, storeConfig.sizeCharts]);
 
+  const allSections = useMemo(
+    () => Array.from(new Set(EDITABLE_COPY_FIELDS.map((f) => f.section))),
+    []
+  );
+
   const groupedFields = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const map = new Map<string, typeof EDITABLE_COPY_FIELDS>();
     for (const f of EDITABLE_COPY_FIELDS) {
+      if (!q && selectedSection !== 'all' && f.section !== selectedSection) {
+        continue;
+      }
       const currentVal = copyDraft[f.key] ?? '';
       if (
         q &&
@@ -50,7 +59,7 @@ export function AdminContentAndChartsTab({
       map.set(f.section, list);
     }
     return Array.from(map.entries());
-  }, [searchQuery, copyDraft]);
+  }, [searchQuery, selectedSection, copyDraft]);
 
   const handleCopyChange = (key: string, nextVal: string) => {
     const prevVal = copyDraft[key] ?? '';
@@ -155,14 +164,17 @@ export function AdminContentAndChartsTab({
   const currentRows = chartsDraft[activeChartMode] || [];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {/* Live Visual Editor Launch Banner */}
-      <div className="bg-[#111319] border border-[#272A34] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="font-display text-xl font-semibold text-[#F4F4F6]">
+          <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#38BDF8]">
+            ВИЗУАЛ ЗАСВАРЛАГЧ
+          </p>
+          <h2 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
             Шууд дэлгэц дээрх текст засварлагч
           </h2>
-          <p className="text-xs text-[#A1A1AA]">
+          <p className="text-xs text-[#A1A6B3]">
             Дэлгүүрийн бодит нүүр, цуглуулга, хэмжээ хуудсан дээр шууд дарж текст, фонт, хэмжээ, байрлал болон нэмэлт текст блок засах.
           </p>
         </div>
@@ -170,7 +182,7 @@ export function AdminContentAndChartsTab({
         <button
           type="button"
           onClick={() => enterVisualEditMode('home')}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F4F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2E90FA] hover:bg-[#38BDF8] text-white text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0"
         >
           <Eye className="w-4 h-4" />
           <span>Шууд дэлгэц дээр засах</span>
@@ -178,11 +190,16 @@ export function AdminContentAndChartsTab({
       </div>
 
       {/* Storefront Copy Editor */}
-      <section className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#F4F4F6]">
-            Дэлгүүрийн бичвэрүүд
-          </h3>
+      <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#272A34] pb-4">
+          <div>
+            <h3 className="font-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
+              Дэлгүүрийн бичвэрүүд
+            </h3>
+            <p className="text-xs text-[#A1A6B3] mt-0.5">
+              Хэсгээр шүүж эсвэл хайж засаад хадгална уу
+            </p>
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {lastDeletedText?.kind === 'copy' && (
@@ -196,14 +213,14 @@ export function AdminContentAndChartsTab({
               </button>
             )}
 
-            <div className="relative w-64">
-              <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="relative flex-1 sm:w-64 sm:flex-none">
+              <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Талбар эсвэл текст хайх..."
-                className="w-full bg-[#111319] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F4F4F6] placeholder:text-[#A1A1AA]/60 focus:outline-none focus:border-[#F4F4F6]/60"
+                className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
               />
             </div>
 
@@ -211,7 +228,7 @@ export function AdminContentAndChartsTab({
               type="button"
               disabled={saving}
               onClick={handleSaveAll}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F4F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{saving ? 'Хадгалж байна...' : 'Өөрчлөлт хадгалах'}</span>
@@ -219,13 +236,44 @@ export function AdminContentAndChartsTab({
           </div>
         </div>
 
-        <div className="space-y-6">
+        {/* Section Filter Pills */}
+        {!searchQuery.trim() && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedSection('all')}
+              className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                selectedSection === 'all'
+                  ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
+                  : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:text-[#F3F4F6]'
+              }`}
+            >
+              Бүх хэсэг ({EDITABLE_COPY_FIELDS.length})
+            </button>
+            {allSections.map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => setSelectedSection(sec)}
+                className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                  selectedSection === sec
+                    ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
+                    : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:text-[#F3F4F6]'
+                }`}
+              >
+                {sec}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="space-y-4">
           {groupedFields.map(([section, fields]) => (
             <div
               key={section}
-              className="bg-[#111319] border border-[#272A34] p-6 sm:p-7 space-y-5"
+              className="bg-[#090A0E]/70 border border-[#272A34] p-5 space-y-4"
             >
-              <h4 className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#A1A1AA]">
+              <h4 className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#38BDF8] border-b border-[#272A34] pb-2.5">
                 {section}
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -239,7 +287,7 @@ export function AdminContentAndChartsTab({
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor={`copy-${field.key}`}
-                          className="text-xs text-[#A1A1AA] font-medium"
+                          className="text-xs text-[#A1A6B3] font-medium"
                         >
                           {field.label}
                         </label>
@@ -247,7 +295,7 @@ export function AdminContentAndChartsTab({
                           <button
                             type="button"
                             onClick={() => handleDeleteField(field.key)}
-                            className="inline-flex items-center gap-1 text-[11px] text-[#A1A1AA] hover:text-red-400 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] text-[#A1A6B3] hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                             <span>Устгах</span>
@@ -261,7 +309,7 @@ export function AdminContentAndChartsTab({
                           value={val}
                           onChange={(e) => handleCopyChange(field.key, e.target.value)}
                           placeholder="Хоосон бол дэлгүүрээс хайрцагтай нь нуугдана"
-                          className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-xs text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+                          className="w-full bg-[#111319] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
                         />
                       ) : (
                         <input
@@ -270,7 +318,7 @@ export function AdminContentAndChartsTab({
                           value={val}
                           onChange={(e) => handleCopyChange(field.key, e.target.value)}
                           placeholder="Хоосон бол дэлгүүрээс хайрцагтай нь нуугдана"
-                          className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-xs text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+                          className="w-full bg-[#111319] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
                         />
                       )}
                     </div>
@@ -283,14 +331,14 @@ export function AdminContentAndChartsTab({
       </section>
 
       {/* Store-Wide Size Chart Editor */}
-      <section className="space-y-5 border-t border-[#272A34] pt-10">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#272A34] pb-4">
           <div>
-            <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#F4F4F6]">
+            <h3 className="font-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
               Ангиллын хэмжээний хүснэгтүүд
             </h3>
-            <p className="text-xs text-[#A1A1AA] mt-1">
-              Дээд хувцас, футболк, өмд, нэмэлт хэрэгслийн ерөнхий хэмжээний хүснэгтийг удирдах.
+            <p className="text-xs text-[#A1A6B3] mt-0.5">
+              Дээд хувцас, футболк, өмд, нэмэлт хэрэгслийн ерөнхий хэмжээний хүснэгтийг удирдах
             </p>
           </div>
 

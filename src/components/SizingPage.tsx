@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Ruler, ShoppingBag } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { formatMnt, recommendSizeForGarment } from '../utils/storeLogic';
+import {
+  formatMnt,
+  isApparelMeasurementEligible,
+  recommendSizeForGarment,
+} from '../utils/storeLogic';
 import { EditableText } from './EditableText';
 import { CustomTextBlocksLayer } from './LiveVisualEditorOverlay';
 import { Y2KSectionDivider, Y2KStarGlyph } from './SpaceY2KBackdrop';
@@ -21,7 +25,11 @@ export function SizingPage() {
     setIsBagOpen,
   } = useStore();
 
-  const activeProducts = useMemo(() => products.filter((p) => p.active), [products]);
+  const activeProducts = useMemo(() => {
+    const active = products.filter((p) => p.active);
+    const eligible = active.filter((p) => isApparelMeasurementEligible(p));
+    return eligible.length > 0 ? eligible : active;
+  }, [products]);
   const [selectedProductId, setSelectedProductId] = useState<string>(
     activeProducts[0]?.id || ''
   );
@@ -137,7 +145,7 @@ export function SizingPage() {
                 htmlFor="sizing-garment-select"
                 className="block text-xs font-medium text-[#A1A1AA]"
               >
-                Загвар сонгох
+                <EditableText copyKey="sizing_select_label" as="span" />
               </label>
               <select
                 id="sizing-garment-select"
@@ -157,7 +165,7 @@ export function SizingPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-4">
                 <label htmlFor="height-num" className="text-sm font-medium text-[#F4F4F6]">
-                  Таны өндөр (см)
+                  <EditableText copyKey="sizing_height_label" as="span" />
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -192,7 +200,7 @@ export function SizingPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-4">
                 <label htmlFor="weight-num" className="text-sm font-medium text-[#F4F4F6]">
-                  Таны жин (кг)
+                  <EditableText copyKey="sizing_weight_label" as="span" />
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -228,7 +236,11 @@ export function SizingPage() {
           <div className="lg:col-span-6 bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-7 sm:p-8 space-y-6">
             <div className="flex items-start justify-between gap-4 border-b border-[#272A34] pb-5">
               <div className="space-y-1">
-                <p className="text-xs font-mono text-[#A1A1AA]">Санал болгох хэмжээ</p>
+                <EditableText
+                  copyKey="sizing_result_kicker"
+                  as="p"
+                  className="text-xs font-mono text-[#A1A1AA]"
+                />
                 <p className="text-sm text-[#F4F4F6]">
                   {selectedGarment?.name || 'Сонгосон загвар'}{' '}
                   <span className="text-[#A1A1AA]">
@@ -381,9 +393,11 @@ export function SizingPage() {
         {/* Tabbed Full Measurement Tables */}
         <section className="space-y-8 pt-2">
           <div className="flex flex-col items-center text-center gap-5">
-            <h2 className="font-display text-2xl font-semibold text-[#F4F4F6] text-center">
-              Бүрэн хэмжилтийн хүснэгт (см)
-            </h2>
+            <EditableText
+              copyKey="sizing_table_heading"
+              as="h2"
+              className="font-display text-2xl font-semibold text-[#F4F4F6] text-center"
+            />
 
             <div
               role="tablist"

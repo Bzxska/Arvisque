@@ -23,6 +23,7 @@ import {
   buildTransferMemo,
   formatMnt,
   generateOrderNumber,
+  isNoSizeKey,
   isValidEmail,
   isValidMongolianPhone,
   sanitizePhoneInput,
@@ -181,8 +182,9 @@ export function BagAndCheckoutDrawer() {
       if (liveProd) {
         const available = liveProd.sizeStock?.[item.size] ?? 0;
         if (item.quantity > available) {
+          const label = isNoSizeKey(item.size) ? item.name : `${item.name} (${item.size})`;
           setFormError(
-            `${item.name} (${item.size}) барааны үлдэгдэл ${available} ширхэг болсон байна. Сагсаа шалгана уу.`
+            `${label} барааны үлдэгдэл ${available} ширхэг болсон байна. Сагсаа шалгана уу.`
           );
           return;
         }
@@ -346,7 +348,11 @@ export function BagAndCheckoutDrawer() {
                                 </p>
                                 <button
                                   type="button"
-                                  aria-label={`${item.name} (${item.size}) сагснаас устгах`}
+                                  aria-label={
+                                    isNoSizeKey(item.size)
+                                      ? `${item.name} сагснаас устгах`
+                                      : `${item.name} (${item.size}) сагснаас устгах`
+                                  }
                                   onClick={() => removeFromCart(item.productId, item.size)}
                                   className="text-[#A1A1AA] hover:text-red-400 p-1 cursor-pointer"
                                 >
@@ -354,7 +360,9 @@ export function BagAndCheckoutDrawer() {
                                 </button>
                               </div>
                               <p className="text-xs text-[#A1A1AA] font-mono mt-1 tabular-nums">
-                                Хэмжээ: {item.size} · Үлдэгдэл: {maxStock} ш
+                                {isNoSizeKey(item.size)
+                                  ? `Үлдэгдэл: ${maxStock} ш`
+                                  : `Хэмжээ: ${item.size} · Үлдэгдэл: ${maxStock} ш`}
                               </p>
                             </div>
 
