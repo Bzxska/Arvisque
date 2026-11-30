@@ -216,8 +216,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const navigate = useCallback((next: StorefrontView) => {
     setView(next);
     const targetPath = viewToPath(next);
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({ view: next }, '', targetPath);
+    try {
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ view: next }, '', targetPath);
+      }
+    } catch {
+      // Ignore history restrictions in sandboxed iframes
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);

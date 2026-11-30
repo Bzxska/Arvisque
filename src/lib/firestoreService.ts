@@ -67,7 +67,7 @@ export function subscribeStoreConfig(
         onData({
           ...DEFAULT_STORE_CONFIG,
           ...raw,
-          copy: raw.copy ?? DEFAULT_STORE_CONFIG.copy,
+          copy: raw.copy ? { ...DEFAULT_STORE_CONFIG.copy, ...raw.copy } : DEFAULT_STORE_CONFIG.copy,
           visualStyles: raw.visualStyles ?? {},
           customBlocks: Array.isArray(raw.customBlocks) ? raw.customBlocks : [],
           categories: Array.isArray(raw.categories) ? raw.categories : DEFAULT_STORE_CONFIG.categories,
