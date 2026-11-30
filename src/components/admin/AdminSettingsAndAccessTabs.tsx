@@ -445,7 +445,7 @@ export function AdminAccessTab({
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="staff@vesquex.mn"
+              placeholder="staff@arvisque.mn"
               className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 text-[#F4F4F6]"
             />
           </div>

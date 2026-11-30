@@ -31,7 +31,7 @@ export function ProductCard({ product }: ProductCardProps) {
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-[#111319] text-center">
               <span className="font-display text-lg tracking-widest text-[#A1A6B3] uppercase">
-                VESQUEX
+                ARVISQUE
               </span>
               <span className="text-xs text-[#A1A6B3] mt-2">{product.name}</span>
             </div>

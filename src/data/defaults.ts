@@ -3,7 +3,7 @@ import type { Product, SizeChartMode, SizeChartRow, StoreConfig } from '../types
 export const OWNER_EMAIL = 'baasankhuu.ma@gmail.com';
 
 export const BRAND_ASSETS = {
-  wordmark: '/assets/aistudio/image_52055ba8.png',
+  wordmark: '/assets/aistudio/image_a76cee6d.png',
   heroPlanet: '/assets/aistudio/image_21833816.png',
   orbitalStar: '/assets/aistudio/image_23cddd12.png',
   chromeEmblem: '/assets/aistudio/image_3f3dc14f.png',
@@ -88,7 +88,7 @@ export const DEFAULT_COPY: Record<string, string> = {
   hero_eyebrow: 'Улаанбаатар · 2026',
   hero_title: 'Хүнд даавуу. Цэвэр силуэт.',
   hero_subtitle:
-    '480 GSM хүнд хөвөн, нарийн эсгүүр бүхий VESQUEX-ийн хязгаарлагдмал цуглуулга.',
+    '480 GSM хүнд хөвөн, нарийн эсгүүр бүхий ARVISQUE-ийн хязгаарлагдмал цуглуулга.',
   hero_cta_primary: 'Цуглуулга үзэх',
   hero_cta_secondary: 'Хэмжээ тооцоолох',
   spec_1_value: '480 GSM',
@@ -126,21 +126,21 @@ export const DEFAULT_COPY: Record<string, string> = {
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
   bankName: 'Хаан банк',
-  bankAccountHolder: 'ВЕСКҮЭКС СТУДИО ХХК',
+  bankAccountHolder: 'ARVISQUE СТУДИО ХХК',
   bankAccountNumber: '5021 4892 10',
   transferInstructions:
     'Гүйлгээний утга дээр захиалагчийн ОВОГ НЭР болон 8 ОРОНТОЙ УТАСНЫ ДУГААРАА зай авч тодорхой бичнэ үү.',
   currency: '₮',
   shippingFee: 5000,
   freeShippingThreshold: 180000,
-  instagramUrl: 'https://instagram.com/vesquex.mn',
+  instagramUrl: 'https://instagram.com/arvisque.mn',
   contactPhone: '8811-4090',
-  contactEmail: 'hello@vesquex.mn',
+  contactEmail: 'hello@arvisque.mn',
   categories: ['Малгайтай цамц', 'Футболк', 'Өмд', 'Гадуур хувцас', 'Нэмэлт хэрэгсэл'],
   promoCodes: [
     {
-      id: 'promo-vesquex10',
-      code: 'VESQUEX10',
+      id: 'promo-arvisque10',
+      code: 'ARVISQUE10',
       type: 'percent',
       value: 10,
       minSubtotal: 100000,
@@ -202,7 +202,7 @@ export const SAMPLE_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     dropTag: 'ХЯЗГААРЛАГДМАЛ',
     fabricSpec: '14oz Зузаан хөвөн канвас · Гүн улаан сатин дотор',
     description:
-      'Хоёр талдаа онгойдог металл цахилгаантай, цээжний давхар халаастай богино эсгүүртэй ажлын загварын хүрэм. Дотор талдаа VESQUEX-ийн гүн улаан дотортой.',
+      'Хоёр талдаа онгойдог металл цахилгаантай, цээжний давхар халаастай богино эсгүүртэй ажлын загварын хүрэм. Дотор талдаа ARVISQUE-ийн гүн улаан дотортой.',
     sizes: ['S', 'M', 'L', 'XL'],
     sizeStock: { S: 2, M: 5, L: 3, XL: 0 },
     totalStock: 10,

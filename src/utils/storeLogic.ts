@@ -758,3 +758,16 @@ export function buildOrdersCsv(orders: Order[]): string {
   });
   return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\n');
 }
+
+export function replaceLegacyBrandText(value: string): string {
+  if (!value) return value;
+  return value
+    .replace(/ВЕСКҮЭКС/gi, 'ARVISQUE')
+    .replace(/vesquex/gi, (match) => {
+      if (match === match.toUpperCase()) return 'ARVISQUE';
+      if (match === match.toLowerCase()) return 'arvisque';
+      if (match[0] === match[0].toUpperCase()) return 'Arvisque';
+      return 'arvisque';
+    });
+}
+

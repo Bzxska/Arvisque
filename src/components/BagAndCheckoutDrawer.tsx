@@ -445,7 +445,7 @@ export function BagAndCheckoutDrawer() {
                           type="text"
                           value={promoInput}
                           onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                          placeholder="Жишээ: VESQUEX10"
+                          placeholder="Жишээ: ARVISQUE10"
                           className="flex-1 bg-[#111319] border border-[#272A34] px-3 py-2 text-xs font-mono text-[#F4F4F6] placeholder:text-[#A1A1AA]/60 focus:outline-none focus:border-[#F4F4F6]"
                         />
                         <button

@@ -21,6 +21,7 @@ import {
   computeStockTransition,
   computeTotalStock,
   extractOrderTimestampMs,
+  replaceLegacyBrandText,
 } from '../utils/storeLogic';
 import type {
   AdminUser,
@@ -40,7 +41,14 @@ export function subscribeProducts(
     (snap) => {
       const items: Product[] = snap.docs.map((d) => {
         const raw = d.data() as Omit<Product, 'id'>;
-        return { ...raw, id: d.id };
+        return {
+          ...raw,
+          id: d.id,
+          name: replaceLegacyBrandText(raw.name || ''),
+          description: replaceLegacyBrandText(raw.description || ''),
+          fabricSpec: replaceLegacyBrandText(raw.fabricSpec || ''),
+          dropTag: replaceLegacyBrandText(raw.dropTag || ''),
+        };
       });
       onData(items);
     },
@@ -64,14 +72,45 @@ export function subscribeStoreConfig(
     (snap) => {
       if (snap.exists()) {
         const raw = snap.data() as Partial<StoreConfig>;
+        const mergedCopy = raw.copy
+          ? { ...DEFAULT_STORE_CONFIG.copy, ...raw.copy }
+          : DEFAULT_STORE_CONFIG.copy;
+        const normalizedCopy: Record<string, string> = {};
+        for (const [k, v] of Object.entries(mergedCopy)) {
+          normalizedCopy[k] = typeof v === 'string' ? replaceLegacyBrandText(v) : v;
+        }
+        const normalizedPromos = (
+          Array.isArray(raw.promoCodes) ? raw.promoCodes : DEFAULT_STORE_CONFIG.promoCodes
+        ).map((p) => ({
+          ...p,
+          code: replaceLegacyBrandText(p.code || ''),
+        }));
+        const normalizedBlocks = (Array.isArray(raw.customBlocks) ? raw.customBlocks : []).map(
+          (b) => ({
+            ...b,
+            text: replaceLegacyBrandText(b.text || ''),
+          })
+        );
         onData({
           ...DEFAULT_STORE_CONFIG,
           ...raw,
-          copy: raw.copy ? { ...DEFAULT_STORE_CONFIG.copy, ...raw.copy } : DEFAULT_STORE_CONFIG.copy,
+          bankAccountHolder: replaceLegacyBrandText(
+            raw.bankAccountHolder ?? DEFAULT_STORE_CONFIG.bankAccountHolder
+          ),
+          transferInstructions: replaceLegacyBrandText(
+            raw.transferInstructions ?? DEFAULT_STORE_CONFIG.transferInstructions
+          ),
+          instagramUrl: replaceLegacyBrandText(
+            raw.instagramUrl ?? DEFAULT_STORE_CONFIG.instagramUrl
+          ),
+          contactEmail: replaceLegacyBrandText(
+            raw.contactEmail ?? DEFAULT_STORE_CONFIG.contactEmail
+          ),
+          copy: normalizedCopy,
           visualStyles: raw.visualStyles ?? {},
-          customBlocks: Array.isArray(raw.customBlocks) ? raw.customBlocks : [],
+          customBlocks: normalizedBlocks,
           categories: Array.isArray(raw.categories) ? raw.categories : DEFAULT_STORE_CONFIG.categories,
-          promoCodes: Array.isArray(raw.promoCodes) ? raw.promoCodes : DEFAULT_STORE_CONFIG.promoCodes,
+          promoCodes: normalizedPromos,
           sizeCharts: {
             ...DEFAULT_STORE_CONFIG.sizeCharts,
             ...(raw.sizeCharts || {}),

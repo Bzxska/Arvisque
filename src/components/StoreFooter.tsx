@@ -18,12 +18,12 @@ export function StoreFooter() {
         <div className="flex flex-col items-center gap-3">
           <div className="flex items-center justify-center gap-3">
             <Y2KStarGlyph size={11} color="#38BDF8" />
-            <div className="h-7 w-32 overflow-hidden flex items-center justify-center">
+            <div className="h-9 sm:h-10 w-auto flex items-center justify-center">
               <img
                 src={BRAND_ASSETS.wordmark}
-                alt="VESQUEX"
+                alt="ARVISQUE"
                 referrerPolicy="no-referrer"
-                className="h-10 w-full object-contain scale-[1.22] invert mix-blend-screen select-none"
+                className="h-full w-auto object-contain select-none"
               />
             </div>
             <Y2KStarGlyph size={11} color="#38BDF8" />
@@ -88,7 +88,7 @@ export function StoreFooter() {
         </nav>
 
         <p className="text-[11px] text-[#A1A6B3]/70 font-mono tabular-nums">
-          © {new Date().getFullYear()} VESQUEX
+          © {new Date().getFullYear()} ARVISQUE
         </p>
       </div>
     </footer>

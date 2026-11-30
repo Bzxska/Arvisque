@@ -115,7 +115,7 @@ export function AdminOrdersTab({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `vesquex-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `arvisque-orders-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -494,7 +494,7 @@ export function AdminOrdersTab({
       {selectedOrder && (
         <div className="hidden print-only p-8 bg-white text-black space-y-6">
           <div className="flex items-center justify-between border-b-2 border-black pb-4">
-            <img src={BRAND_ASSETS.wordmark} alt="VESQUEX" className="h-8 w-auto" />
+            <img src={BRAND_ASSETS.wordmark} alt="ARVISQUE" className="h-9 w-auto invert" />
             <div className="text-right">
               <p className="text-xs uppercase font-mono">Хүргэлтийн хуудас / Packing Slip</p>
               <p className="font-mono text-xl font-bold">{selectedOrder.orderNumber}</p>

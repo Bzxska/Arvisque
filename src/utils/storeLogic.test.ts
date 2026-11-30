@@ -15,6 +15,7 @@ import {
   isValidMongolianPhone,
   recommendSizeForGarment,
   recordSingleDeletedText,
+  replaceLegacyBrandText,
   sanitizePhoneInput,
   validateAndCalculatePromo,
 } from './storeLogic';
@@ -27,7 +28,7 @@ test('phone sanitization strips non-digits and caps at 8 digits', () => {
   assert.equal(sanitizePhoneInput('88-11-40-90'), '88114090');
   assert.equal(isValidMongolianPhone('88114090'), true);
   assert.equal(isValidMongolianPhone('8811409'), false);
-  assert.equal(isValidEmail('bold@vesquex.mn'), true);
+  assert.equal(isValidEmail('bold@arvisque.mn'), true);
   assert.equal(isValidEmail('invalid-email'), false);
 });
 
@@ -46,10 +47,10 @@ test('Mongolia locations cover Ulaanbaatar 9 districts + all 21 aimags and 12+ b
 
 test('promo validation enforces active status, min subtotal, percent and fixed caps', () => {
   const promos = DEFAULT_STORE_CONFIG.promoCodes;
-  const tooLow = validateAndCalculatePromo('VESQUEX10', 80000, promos);
+  const tooLow = validateAndCalculatePromo('ARVISQUE10', 80000, promos);
   assert.equal(tooLow.valid, false);
 
-  const okPercent = validateAndCalculatePromo('vesquex10', 200000, promos);
+  const okPercent = validateAndCalculatePromo('arvisque10', 200000, promos);
   assert.equal(okPercent.valid, true);
   assert.equal(okPercent.discountAmount, 20000);
 
@@ -205,3 +206,12 @@ test('visual editor snap alignment guides and single just-deleted text memory wo
   assert.equal(restored?.text, 'B');
   assert.equal(nextMemory, null);
 });
+
+test('replaceLegacyBrandText normalizes all Vesquex variants while preserving casing', () => {
+  assert.equal(replaceLegacyBrandText('VESQUEX-ийн цуглуулга'), 'ARVISQUE-ийн цуглуулга');
+  assert.equal(replaceLegacyBrandText('hello@vesquex.mn'), 'hello@arvisque.mn');
+  assert.equal(replaceLegacyBrandText('Vesquex Studio'), 'Arvisque Studio');
+  assert.equal(replaceLegacyBrandText('ВЕСКҮЭКС СТУДИО ХХК'), 'ARVISQUE СТУДИО ХХК');
+  assert.equal(replaceLegacyBrandText('VESQUEX10'), 'ARVISQUE10');
+});
+

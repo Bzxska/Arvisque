@@ -42,14 +42,14 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => go('home')}
-            aria-label="VESQUEX Нүүр хуудас"
-            className="justify-self-center flex items-center justify-center h-8 sm:h-9 w-40 sm:w-44 overflow-hidden whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
+            aria-label="ARVISQUE Нүүр хуудас"
+            className="justify-self-center flex items-center justify-center h-11 sm:h-12 w-auto whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
           >
             <img
               src={BRAND_ASSETS.wordmark}
-              alt="VESQUEX"
+              alt="ARVISQUE"
               referrerPolicy="no-referrer"
-              className="h-12 w-full object-contain scale-[1.22] invert mix-blend-screen select-none"
+              className="h-full w-auto object-contain select-none"
             />
           </button>
 

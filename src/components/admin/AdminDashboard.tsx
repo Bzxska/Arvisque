@@ -165,7 +165,7 @@ export function AdminDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-[#272A34] no-print">
         <div>
           <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#A1A1AA]">
-            VESQUEX Удирдлагын систем
+            ARVISQUE Удирдлагын систем
           </p>
           <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#F4F4F6] mt-1.5">
             Админ самбар
