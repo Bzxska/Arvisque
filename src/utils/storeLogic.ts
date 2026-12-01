@@ -805,6 +805,15 @@ export function emailToAdminDocId(email: string): string {
     .replace(/[^a-z0-9-]/g, '_');
 }
 
+export function isAuthorizedBootstrapEmail(
+  email: string | null | undefined,
+  allowlist: readonly string[]
+): boolean {
+  const clean = (email || '').trim().toLowerCase();
+  if (!clean) return false;
+  return allowlist.some((item) => item.trim().toLowerCase() === clean);
+}
+
 export function replaceLegacyBrandText(value: string): string {
   if (!value) return value;
   return value

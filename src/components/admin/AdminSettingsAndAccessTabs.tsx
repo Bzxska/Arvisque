@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, Mail, Plus, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
-import { OWNER_EMAIL } from '../../data/defaults';
+import { BOOTSTRAP_ADMIN_EMAILS, OWNER_EMAIL } from '../../data/defaults';
 import {
   addAdminEmail,
   addDelegatedAdmin,
@@ -454,17 +454,35 @@ export function AdminAccessTab({
           </button>
         </div>
 
-        {/* Bootstrapped Owner */}
-        <div className="bg-[#090A0E] border border-[#272A34] p-4 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[#F3F4F6] font-semibold">{OWNER_EMAIL}</p>
-            <p className="text-[#A1A6B3] font-mono text-[11px] mt-0.5">
-              Үндсэн эзэмшигч (Системийн үндсэн эрх)
-            </p>
-          </div>
-          <span className="px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/35 font-mono text-[11px] text-emerald-300 uppercase">
-            OWNER
-          </span>
+        {/* Bootstrapped Owner & Built-in Google Admins */}
+        <div className="divide-y divide-[#272A34] border border-[#272A34] bg-[#090A0E]">
+          {BOOTSTRAP_ADMIN_EMAILS.map((adminEmail) => {
+            const isPrimaryOwner = adminEmail.toLowerCase() === OWNER_EMAIL.toLowerCase();
+            return (
+              <div
+                key={adminEmail}
+                className="p-4 flex items-center justify-between gap-3"
+              >
+                <div>
+                  <p className="text-[#F3F4F6] font-semibold">{adminEmail}</p>
+                  <p className="text-[#A1A6B3] font-mono text-[11px] mt-0.5">
+                    {isPrimaryOwner
+                      ? 'Үндсэн эзэмшигч (Системийн үндсэн эрх)'
+                      : 'Google бүртгэлээр шууд нэвтрэх үндсэн админ'}
+                  </p>
+                </div>
+                <span
+                  className={`px-2.5 py-1 border font-mono text-[11px] uppercase ${
+                    isPrimaryOwner
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                      : 'bg-[#2E90FA]/15 border-[#2E90FA]/40 text-[#38BDF8]'
+                  }`}
+                >
+                  {isPrimaryOwner ? 'OWNER' : 'ADMIN'}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {/* Mode Toggle + Add Admin Form */}

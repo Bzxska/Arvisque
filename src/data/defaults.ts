@@ -7,6 +7,10 @@ import type {
 } from '../types/store';
 
 export const OWNER_EMAIL = 'baasankhuu.ma@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAILS: readonly string[] = [
+  OWNER_EMAIL,
+  'baasankhuu1470@gmail.com',
+];
 
 export const BRAND_ASSETS = {
   wordmark: '/assets/aistudio/image_a76cee6d.png',

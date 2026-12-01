@@ -32,3 +32,8 @@ test('firestore.rules prevents email spoofing, guest identity forgery, and order
 test('firestore.rules enforces PII isolation on orders list & get', () => {
   assert.match(rulesText, /allow list: if \(isVerifiedUser\(\) && existing\(\)\.userId == request\.auth\.uid\) \|\| isAdmin\(\);/);
 });
+
+test('firestore.rules includes baasankhuu1470@gmail.com as verified bootstrap admin', () => {
+  assert.match(rulesText, /function isBootstrapAdminEmail\(\)[\s\S]*?'baasankhuu1470@gmail\.com'/);
+  assert.match(rulesText, /function isAdmin\(\)[\s\S]*?isBootstrapAdminEmail\(\)/);
+});

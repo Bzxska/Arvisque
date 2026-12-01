@@ -7,10 +7,11 @@ import {
   subscribeProducts,
   subscribeStoreConfig,
 } from '../lib/firestoreService';
-import { DEFAULT_STORE_CONFIG, OWNER_EMAIL, SAMPLE_PRODUCTS } from '../data/defaults';
+import { BOOTSTRAP_ADMIN_EMAILS, DEFAULT_STORE_CONFIG, SAMPLE_PRODUCTS } from '../data/defaults';
 import {
   calculateBagTotals,
   consumeSingleDeletedText,
+  isAuthorizedBootstrapEmail,
   isNoSizeKey,
   recordSingleDeletedText,
   validateAndCalculatePromo,
@@ -45,6 +46,7 @@ interface StoreContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  authError: string | null;
   signInWithGoogle: () => Promise<void>;
   switchAccount: () => Promise<void>;
   signOutUser: () => Promise<void>;
@@ -148,6 +150,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isDelegatedAdmin, setIsDelegatedAdmin] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const [firestoreProducts, setFirestoreProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -240,8 +243,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
+      if (u) setAuthError(null);
       if (u && u.emailVerified) {
-        if (u.email?.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
+        if (isAuthorizedBootstrapEmail(u.email, BOOTSTRAP_ADMIN_EMAILS)) {
           setIsDelegatedAdmin(true);
         } else {
           const delegated = await checkIsDelegatedAdmin(u.uid, u.email);
@@ -258,7 +262,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = Boolean(
     user &&
       user.emailVerified &&
-      (user.email?.toLowerCase() === OWNER_EMAIL.toLowerCase() || isDelegatedAdmin)
+      (isAuthorizedBootstrapEmail(user.email, BOOTSTRAP_ADMIN_EMAILS) || isDelegatedAdmin)
   );
 
   // Public Firestore listeners (products + storeConfig/main)
@@ -333,25 +337,45 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [products, selectedProduct]);
 
+  const formatAuthError = (err: unknown): string => {
+    const code = (err as { code?: string })?.code || '';
+    const raw = err instanceof Error ? err.message : 'Нэвтрэх үед алдаа гарлаа.';
+    if (code === 'auth/popup-blocked') {
+      return 'Хөтчийн pop-up цонх хаагдсан байна. Pop-up зөвшөөрөөд дахин оролдоно уу.';
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return 'Google нэвтрэх цонх хаагдлаа. Дахин оролдоно уу.';
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return `Энэ домэйн (${window.location.hostname}) Firebase Auth-д зөвшөөрөгдөөгүй байна.`;
+    }
+    return raw;
+  };
+
   const signInWithGoogle = useCallback(async () => {
+    setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Нэвтрэх үед алдаа гарлаа.';
+      const msg = formatAuthError(err);
+      setAuthError(msg);
       showToast(msg);
     }
   }, [showToast]);
 
   const switchAccount = useCallback(async () => {
+    setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Өөр хаягаар нэвтрэх үед алдаа гарлаа.';
+      const msg = formatAuthError(err);
+      setAuthError(msg);
       showToast(msg);
     }
   }, [showToast]);
 
   const signOutUser = useCallback(async () => {
+    setAuthError(null);
     await signOut(auth);
     setVisualEditMode(false);
     showToast('Системээс гарлаа.');
@@ -708,6 +732,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     user,
     authReady,
     isAdmin,
+    authError,
     signInWithGoogle,
     switchAccount,
     signOutUser,

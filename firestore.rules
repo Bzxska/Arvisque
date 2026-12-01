@@ -39,6 +39,12 @@ service cloud.firestore {
       return hasVerifiedEmail() && request.auth.token.email.lower() == 'baasankhuu.ma@gmail.com';
     }
 
+    function isBootstrapAdminEmail() {
+      return hasVerifiedEmail() && request.auth.token.email.lower() in [
+        'baasankhuu1470@gmail.com'
+      ];
+    }
+
     function isEmailAdmin() {
       return hasVerifiedEmail()
         && exists(/databases/$(database)/documents/adminEmails/$(emailToDocId(request.auth.token.email)))
@@ -46,7 +52,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isOwnerEmail() || isEmailAdmin() || (
+      return isOwnerEmail() || isBootstrapAdminEmail() || isEmailAdmin() || (
         isVerifiedUser() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );

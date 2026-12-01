@@ -13,6 +13,7 @@ import {
   emailToAdminDocId,
   formatMnt,
   isApparelMeasurementEligible,
+  isAuthorizedBootstrapEmail,
   isNoSizeKey,
   isNoSizeProduct,
   isValidEmail,
@@ -24,7 +25,7 @@ import {
   sanitizePhoneInput,
   validateAndCalculatePromo,
 } from './storeLogic';
-import { DEFAULT_SIZE_CHARTS, DEFAULT_STORE_CONFIG, SAMPLE_PRODUCTS } from '../data/defaults';
+import { BOOTSTRAP_ADMIN_EMAILS, DEFAULT_SIZE_CHARTS, DEFAULT_STORE_CONFIG, SAMPLE_PRODUCTS } from '../data/defaults';
 import { MONGOLIA_LOCATIONS, MONGOLIAN_BANKS } from '../data/mongoliaLocations';
 import type { Order, Product } from '../types/store';
 
@@ -255,6 +256,13 @@ test('emailToAdminDocId and non-apparel / no-size product helpers behave accurat
   assert.equal(isApparelMeasurementEligible(sneakers), false);
 
   assert.equal(isApparelMeasurementEligible(SAMPLE_PRODUCTS[0] as Product), true);
+});
+
+test('BOOTSTRAP_ADMIN_EMAILS authorizes baasankhuu.ma@gmail.com and baasankhuu1470@gmail.com', () => {
+  assert.equal(isAuthorizedBootstrapEmail('baasankhuu.ma@gmail.com', BOOTSTRAP_ADMIN_EMAILS), true);
+  assert.equal(isAuthorizedBootstrapEmail('  Baasankhuu1470@Gmail.com ', BOOTSTRAP_ADMIN_EMAILS), true);
+  assert.equal(isAuthorizedBootstrapEmail('random@gmail.com', BOOTSTRAP_ADMIN_EMAILS), false);
+  assert.equal(isAuthorizedBootstrapEmail(null, BOOTSTRAP_ADMIN_EMAILS), false);
 });
 
 

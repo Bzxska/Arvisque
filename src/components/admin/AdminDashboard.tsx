@@ -13,6 +13,7 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { BOOTSTRAP_ADMIN_EMAILS } from '../../data/defaults';
 import {
   subscribeAdminEmails,
   subscribeAdmins,
@@ -38,6 +39,7 @@ export function AdminDashboard() {
     user,
     authReady,
     isAdmin,
+    authError,
     signInWithGoogle,
     switchAccount,
     signOutUser,
@@ -130,6 +132,15 @@ export function AdminDashboard() {
             </p>
           </div>
 
+          {authError && (
+            <div
+              role="alert"
+              className="bg-red-950/40 border border-red-500/40 px-3.5 py-2.5 text-xs text-red-200 text-left leading-relaxed"
+            >
+              {authError}
+            </div>
+          )}
+
           <div className="space-y-2.5 pt-1">
             <button
               type="button"
@@ -187,6 +198,15 @@ export function AdminDashboard() {
             </button>
           </div>
 
+          {authError && (
+            <div
+              role="alert"
+              className="bg-red-950/40 border border-red-500/40 px-3.5 py-2.5 text-xs text-red-200 text-left leading-relaxed"
+            >
+              {authError}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
@@ -238,7 +258,7 @@ export function AdminDashboard() {
       id: 'access',
       label: 'Админ эрх',
       icon: <Shield className="w-3.5 h-3.5" />,
-      badge: admins.length + adminEmails.length + 1,
+      badge: admins.length + adminEmails.length + BOOTSTRAP_ADMIN_EMAILS.length,
       badgeTone: 'neutral',
     },
   ];
