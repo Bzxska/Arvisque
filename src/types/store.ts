@@ -209,6 +209,7 @@ export interface BulkOrder {
 }
 
 export interface OrderTrackingSnapshot {
+  phoneKey?: string;
   orderNumber: string;
   orderId: string;
   status: BulkOrderStatus;

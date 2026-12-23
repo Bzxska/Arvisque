@@ -64,7 +64,7 @@
         },
         "organizationName": { "type": "string", "minLength": 1, "maxLength": 160 },
         "contactName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "contactEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
         "contactPhone": { "type": "string", "minLength": 8, "maxLength": 8, "pattern": "^[0-9]{8}$" },
         "targetDate": { "type": "string", "maxLength": 40 },
         "designNotes": { "type": "string", "maxLength": 2000 },
@@ -144,6 +144,47 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
+        "orderNumber",
+        "orderId",
+        "status",
+        "occasion",
+        "organizationName",
+        "totalPieces",
+        "totalAmount",
+        "targetDate",
+        "itemsSummary",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PhoneOrderTrackingEntry": {
+      "title": "PhoneOrderTrackingEntry",
+      "description": "PII-minimized cross-device order status tracking entry partitioned under the customer's 8-digit phone number path so customers can look up orders by phone number.",
+      "type": "object",
+      "properties": {
+        "phoneKey": { "type": "string", "minLength": 8, "maxLength": 8, "pattern": "^[0-9]{8}$" },
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": {
+          "type": "string",
+          "enum": ["quote_requested", "design_approved", "in_production", "ready_for_delivery", "cancelled"]
+        },
+        "occasion": {
+          "type": "string",
+          "enum": ["graduation", "corporate", "club_team", "event", "hospitality", "other"]
+        },
+        "organizationName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "totalPieces": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "targetDate": { "type": "string", "maxLength": 40 },
+        "itemsSummary": { "type": "array" },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "phoneKey",
         "orderNumber",
         "orderId",
         "status",
@@ -343,6 +384,10 @@
     "/orderStatusIndex/{orderNumber}": {
       "schema": { "$ref": "#/entities/OrderTrackingSnapshot" },
       "description": "PII-free cross-device order status tracking records keyed by exact orderNumber (list denied, single-doc get allowed)."
+    },
+    "/phoneOrders/{phoneDigits}/entries/{orderId}": {
+      "schema": { "$ref": "#/entities/PhoneOrderTrackingEntry" },
+      "description": "Phone-partitioned order tracking entries allowing customers to view their own orders by exact 8-digit phone number without exposing cross-customer lists or full address PII."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },

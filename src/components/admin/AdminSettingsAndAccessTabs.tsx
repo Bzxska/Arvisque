@@ -69,6 +69,8 @@ export function AdminSettingsTab({
 
       await saveStoreConfig({
         ...draft,
+        contactPhone: '',
+        contactEmail: '',
         bulkDiscountTiers: cleanedTiers,
       });
       showToast('Бөөний үнийн шатлал, банк болон холбоо барих тохиргоог хадгаллаа.');
@@ -362,29 +364,11 @@ export function AdminSettingsTab({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[#A1A6B3] mb-1.5">Instagram / Сошиал холбоос</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Instagram холбоос (Зөвхөн Instagram-аар холбогдоно)</label>
             <input
               type="url"
               value={draft.instagramUrl}
               onChange={(e) => setDraft({ ...draft, instagramUrl: e.target.value })}
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
-            />
-          </div>
-          <div>
-            <label className="block text-[#A1A6B3] mb-1.5">Бөөний зөвлөхийн утас</label>
-            <input
-              type="text"
-              value={draft.contactPhone}
-              onChange={(e) => setDraft({ ...draft, contactPhone: e.target.value })}
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
-            />
-          </div>
-          <div>
-            <label className="block text-[#A1A6B3] mb-1.5">Бөөний зөвлөхийн и-мэйл</label>
-            <input
-              type="email"
-              value={draft.contactEmail}
-              onChange={(e) => setDraft({ ...draft, contactEmail: e.target.value })}
               className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
           </div>

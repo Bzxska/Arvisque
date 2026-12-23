@@ -1,41 +1,25 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Building2,
+  ArrowUpRight,
   Check,
   Copy,
-  GraduationCap,
-  Layers,
-  Mail,
+  Images,
   MessageCircle,
-  Phone,
-  Sparkles,
-  Trophy,
+  Search,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { BRAND_ASSETS, DEFAULT_BULK_TIERS } from '../data/defaults';
-import { EditableActionButton, EditableText, useHasAnyCopy, useHasCopy } from './EditableText';
+import { BRAND_ASSETS, BULK_OCCASION_META, DEFAULT_BULK_TIERS } from '../data/defaults';
+import { resolveVolumeTier, sanitizePhoneInput } from '../utils/storeLogic';
+import { EditableActionButton, EditableText } from './EditableText';
 import { CustomTextBlocksLayer } from './LiveVisualEditorOverlay';
-import { MadeWorksCard } from './MadeWorksPage';
-import { ProductCard } from './ProductCard';
-import {
-  Y2KGlobeTrio,
-  Y2KInterlockingRings,
-  Y2KOrbitalStarSigil,
-  Y2KSectionDivider,
-  Y2KStarGlyph,
-} from './SpaceY2KBackdrop';
-import type { BulkOccasion } from '../types/store';
+import { Y2KOrbitalStarSigil } from './SpaceY2KBackdrop';
 
-const OCCASION_QUICK_ACTIONS: {
-  id: BulkOccasion;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'graduation', label: 'Төгсөлт', icon: GraduationCap },
-  { id: 'corporate', label: 'Байгууллага', icon: Building2 },
-  { id: 'club_team', label: 'Клуб · Баг', icon: Trophy },
-  { id: 'event', label: 'Арга хэмжээ', icon: Sparkles },
+const HOW_MADE_STEPS = [
+  { num: '01', title: 'Чатаар дизайн', spec: 'Лого, өнгө, хатгамал' },
+  { num: '02', title: 'Загвар нэмнэ', spec: 'Танд тусгайлан нээнэ' },
+  { num: '03', title: 'Тоо & Хэмжээ', spec: 'Нийт тоо, S–2XL өгнө' },
+  { num: '04', title: 'Оёдол & Хяналт', spec: 'Утасны дугаараар харна' },
 ];
 
 export function HomePage() {
@@ -44,35 +28,137 @@ export function HomePage() {
     pastWorks,
     storeConfig,
     navigate,
-    openProductWithQty,
     setSelectedPastWork,
+    openTrackingWithPhone,
     setIsTrackingOpen,
-    startBulkQuoteForOccasion,
     visualEditMode,
-    setSelectedEdit,
   } = useStore();
+
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [selectedTierIdx, setSelectedTierIdx] = useState(1);
+  const [trackPhone, setTrackPhone] = useState('');
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [workImgFailed, setWorkImgFailed] = useState(false);
 
-  const activeProducts = products.filter((p) => p.active);
-  const featuredProducts = activeProducts.filter((p) => p.featured);
-  const showcaseProducts = (
-    featuredProducts.length > 0 ? featuredProducts : activeProducts
-  ).slice(0, 4);
+  const hasActiveProducts = useMemo(() => products.some((p) => p.active), [products]);
 
-  const activeWorks = pastWorks
-    .filter((w) => w.active)
-    .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
-  const featuredWorks = activeWorks.filter((w) => w.featured);
-  const showcaseWorks = (featuredWorks.length > 0 ? featuredWorks : activeWorks).slice(0, 4);
-  const hasPrimaryCta = useHasCopy('hero_cta_primary');
+  const activeWorks = useMemo(
+    () =>
+      pastWorks
+        .filter((w) => w.active)
+        .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)),
+    [pastWorks]
+  );
 
-  const tiers =
-    storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
-      ? [...storeConfig.bulkDiscountTiers].sort((a, b) => a.minQty - b.minQty)
-      : DEFAULT_BULK_TIERS;
-  const safeTierIdx = Math.min(selectedTierIdx, Math.max(0, tiers.length - 1));
-  const activeTier = tiers[safeTierIdx] || tiers[0];
+  // Show ONLY ONE featured piece from previous collection on the front page
+  const spotlightWork = useMemo(
+    () => activeWorks.find((w) => w.featured) || activeWorks[0] || null,
+    [activeWorks]
+  );
+
+  const tiers = useMemo(
+    () =>
+      storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
+        ? [...storeConfig.bulkDiscountTiers].sort((a, b) => a.minQty - b.minQty)
+        : DEFAULT_BULK_TIERS,
+    [storeConfig.bulkDiscountTiers]
+  );
+
+  const minSliderQty = Math.max(1, tiers[0]?.minQty ?? 15);
+  const maxSliderQty = Math.max(140, (tiers[tiers.length - 1]?.minQty ?? 100) + 40);
+  const [simQty, setSimQty] = useState<number>(() => tiers[1]?.minQty ?? 30);
+
+  const effectiveSimQty = Math.max(minSliderQty, Math.min(maxSliderQty, simQty));
+  const tierResolution = useMemo(
+    () => resolveVolumeTier(effectiveSimQty, tiers),
+    [effectiveSimQty, tiers]
+  );
+
+  const maxTierDiscount = Math.max(25, ...tiers.map((t) => t.discountPercent));
+  const savingsMeterPct = Math.round((tierResolution.discountPercent / maxTierDiscount) * 100);
+
+  // Compute SVG step-curve coordinates for the number discount chart
+  const curveGeometry = useMemo(() => {
+    const viewW = 380;
+    const viewH = 138;
+    const padL = 18;
+    const padR = 18;
+    const padT = 26;
+    const padB = 22;
+    const plotW = viewW - padL - padR;
+    const plotH = viewH - padT - padB;
+    const maxDisc = Math.max(25, ...tiers.map((t) => t.discountPercent));
+
+    const toX = (q: number) => {
+      const clamped = Math.max(minSliderQty, Math.min(maxSliderQty, q));
+      const ratio = (clamped - minSliderQty) / Math.max(1, maxSliderQty - minSliderQty);
+      return padL + ratio * plotW;
+    };
+
+    const toY = (discPct: number) => {
+      const ratio = Math.max(0, Math.min(1, discPct / maxDisc));
+      return padT + plotH * (1 - ratio);
+    };
+
+    const segments: string[] = [];
+    const nodes: {
+      minQty: number;
+      discountPercent: number;
+      label: string;
+      x: number;
+      y: number;
+      reached: boolean;
+    }[] = [];
+
+    tiers.forEach((tier, i) => {
+      const x = toX(tier.minQty);
+      const y = toY(tier.discountPercent);
+      if (i === 0) {
+        segments.push(`M ${x.toFixed(1)} ${y.toFixed(1)}`);
+      } else {
+        const prevY = toY(tiers[i - 1].discountPercent);
+        segments.push(`L ${x.toFixed(1)} ${prevY.toFixed(1)}`);
+        segments.push(`L ${x.toFixed(1)} ${y.toFixed(1)}`);
+      }
+      nodes.push({
+        minQty: tier.minQty,
+        discountPercent: tier.discountPercent,
+        label: tier.label || `${tier.minQty}+ ш`,
+        x,
+        y,
+        reached: effectiveSimQty >= tier.minQty,
+      });
+    });
+
+    const lastY = toY(tiers[tiers.length - 1]?.discountPercent ?? 0);
+    const endX = toX(maxSliderQty);
+    segments.push(`L ${endX.toFixed(1)} ${lastY.toFixed(1)}`);
+
+    const fullPath = segments.join(' ');
+    const areaPath = `${fullPath} L ${endX.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${toX(
+      minSliderQty
+    ).toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+    const activeX = toX(effectiveSimQty);
+    const activeY = toY(tierResolution.discountPercent);
+    const midY = padT + plotH * 0.5;
+    const clampedCalloutX = Math.max(padL + 38, Math.min(viewW - padR - 38, activeX));
+
+    return {
+      viewW,
+      viewH,
+      padL,
+      padR,
+      padT,
+      plotH,
+      midY,
+      fullPath,
+      areaPath,
+      nodes,
+      activeX,
+      activeY,
+      clampedCalloutX,
+    };
+  }, [tiers, minSliderQty, maxSliderQty, effectiveSimQty, tierResolution.discountPercent]);
 
   const copyValue = async (label: string, val: string) => {
     try {
@@ -84,575 +170,527 @@ export function HomePage() {
     }
   };
 
-  const hasSpec1 = useHasAnyCopy(['spec_1_value', 'spec_1_label']);
-  const hasSpec2 = useHasAnyCopy(['spec_2_value', 'spec_2_label']);
-  const hasSpec3 = useHasAnyCopy(['spec_3_value', 'spec_3_label']);
-  const hasSpec4 = useHasAnyCopy(['spec_4_value', 'spec_4_label']);
-  const hasAnySpec = hasSpec1 || hasSpec2 || hasSpec3 || hasSpec4;
+  const handleTrackSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    openTrackingWithPhone(trackPhone);
+  };
 
-  const hasStep1 = useHasAnyCopy(['guide_step_1_title', 'guide_step_1_desc']);
-  const hasStep2 = useHasAnyCopy(['guide_step_2_title', 'guide_step_2_desc']);
-  const hasStep3 = useHasAnyCopy(['guide_step_3_title', 'guide_step_3_desc']);
-  const hasRuralNotice = useHasCopy('rural_delivery_notice');
-  const hasPolicy = useHasAnyCopy(['policy_heading', 'policy_body']);
-  const hasContact = useHasAnyCopy(['contact_heading', 'contact_hours']);
+  const spotlightOccasion = spotlightWork
+    ? BULK_OCCASION_META[spotlightWork.occasion] || BULK_OCCASION_META.other
+    : null;
 
   return (
     <div className="relative bg-transparent">
       <CustomTextBlocksLayer currentView="home" />
 
-      {/* 1. CLEAN STUDIO HERO */}
-      <section className="relative w-full min-h-[58vh] sm:min-h-[66vh] flex flex-col justify-between overflow-hidden border-b border-[#272A34]">
-        {/* Atmospheric Silver-Mist to Matte-Carbon Backdrop */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 72% 62% at 50% 34%, rgba(226, 232, 240, 0.2) 0%, rgba(113, 120, 134, 0.12) 38%, #090A0E 84%)',
-          }}
-        />
+      {/* 1. ATMOSPHERIC HERO */}
+      <section className="relative w-full min-h-[75vh] lg:min-h-[82vh] flex items-center justify-center overflow-hidden py-16 sm:py-24 bg-transparent">
 
-        {/* Editorial Multi-Garment Visual Framed Center-Back */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
-        >
-          <img
-            src={BRAND_ASSETS.editorialPoster}
-            alt=""
-            referrerPolicy="no-referrer"
-            style={{
-              maskImage:
-                'radial-gradient(ellipse 70% 64% at 50% 48%, rgba(0,0,0,0.96) 28%, rgba(0,0,0,0.56) 58%, transparent 78%)',
-              WebkitMaskImage:
-                'radial-gradient(ellipse 70% 64% at 50% 48%, rgba(0,0,0,0.96) 28%, rgba(0,0,0,0.56) 58%, transparent 78%)',
-            }}
-            className="w-full max-w-[960px] h-full object-cover object-center opacity-85 contrast-[1.08] select-none"
-          />
-        </div>
-
-        {/* Contrast Scrims */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-[#090A0E]/82 via-[#090A0E]/42 to-[#090A0E]"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 50% 42% at 50% 50%, rgba(9, 10, 14, 0.72) 0%, rgba(9, 10, 14, 0.3) 68%, transparent 100%)',
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 y2k-stipple-grain opacity-[0.08] mix-blend-screen"
-        />
-
-        {/* Y2K Editorial Frame Anchors (Desktop only) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none hidden md:block absolute inset-0 max-w-6xl mx-auto px-8 py-8"
-        >
-          <div className="absolute top-8 left-8 flex flex-col items-start gap-2">
-            <EditableText
-              copyKey="hero_eyebrow"
-              as="p"
-              className="pointer-events-auto font-mono text-[11px] tracking-[0.2em] text-[#D4D7DF]/75"
+        {/* Hero Content Layer */}
+        <div className="relative z-10 max-w-4xl mx-auto px-6 sm:px-8 text-center space-y-7 flex flex-col items-center">
+          <div className="flex items-center justify-center gap-3">
+            <Y2KOrbitalStarSigil
+              width={48}
+              height={26}
+              className="drop-shadow-[0_0_16px_rgba(56,189,248,0.55)]"
             />
           </div>
 
-          <div className="absolute top-8 right-8 flex flex-col items-end gap-2">
+          <div className="space-y-3">
             <EditableText
-              copyKey="hero_est_badge"
-              as="span"
-              className="pointer-events-auto font-mono text-[11px] tracking-[0.2em] text-[#D4D7DF]/75 tabular-nums"
+              copyKey="hero_title"
+              as="h1"
+              className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.035em] leading-[1.1] y2k-chrome-text text-center"
             />
-            <Y2KInterlockingRings stroke="#D4D7DF" className="opacity-60" />
+
+            <p className="text-xs sm:text-sm text-[#A1A6B3] max-w-xl mx-auto leading-relaxed text-center">
+              Тоо ширхгээс хамаарсан үнийн сонголтоо харж захиалгаа бүртгүүлээд, дизайнаа манай багтай чатаар тохирч, үйлдвэрлэлийн явцаа энэ вэбээр хянаарай.
+            </p>
           </div>
 
-          <div className="hidden lg:flex absolute bottom-20 left-8 items-center gap-3">
-            <EditableText
-              copyKey="hero_index_label"
-              as="span"
-              className="pointer-events-auto font-mono text-[11px] text-[#A1A6B3] tabular-nums"
-            />
-            <Y2KGlobeTrio stroke="#D4D7DF" className="opacity-55" />
-          </div>
-
-          <div className="hidden lg:flex absolute bottom-20 right-8 flex-col items-end gap-1.5">
-            <div className="pointer-events-auto font-mono text-xs leading-tight text-[#D4D7DF]/75 tabular-nums text-right">
-              <EditableText copyKey="hero_year_top" as="div" />
-              <EditableText copyKey="hero_year_bottom" as="div" />
-            </div>
-          </div>
-        </div>
-
-        {/* Centered Focal Editorial Stack */}
-        <div className="relative z-10 max-w-3xl mx-auto px-5 sm:px-8 pt-14 sm:pt-20 pb-10 sm:pb-14 flex flex-col items-center text-center gap-4 sm:gap-5">
-          <Y2KOrbitalStarSigil
-            width={58}
-            height={34}
-            className="drop-shadow-[0_0_16px_rgba(56,189,248,0.5)]"
-          />
-
-          <EditableText
-            copyKey="hero_title"
-            as="h1"
-            className="font-display text-3xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.03em] leading-[1.08] y2k-chrome-text text-center drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
-          />
-
-          <EditableText
-            copyKey="hero_subtitle"
-            as="p"
-            className="text-sm sm:text-base text-[#E5E7EB] max-w-xl mx-auto leading-relaxed text-center drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
-          />
-
-          {/* Primary + Tracking Actions */}
-          <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto">
-            {hasPrimaryCta && (
+          {/* Primary Action Buttons */}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {hasActiveProducts ? (
               <button
                 type="button"
-                onClick={(e) => {
-                  if (visualEditMode) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setSelectedEdit({ kind: 'copy', key: 'hero_cta_primary' });
-                    return;
-                  }
-                  navigate('collection');
-                }}
-                className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 sm:px-7 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold tracking-wide transition-colors whitespace-nowrap cursor-pointer shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+                onClick={() => !visualEditMode && navigate('collection')}
+                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer shadow-lg"
               >
-                <EditableText copyKey="hero_cta_primary" as="span" />
-                <ArrowRight className="w-4 h-4 text-[#090A0E]" />
+                <span>Үнийн сонголт & Загвар үзэх</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
+            ) : (
+              storeConfig.instagramUrl && (
+                <a
+                  href={storeConfig.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shadow-lg"
+                >
+                  <MessageCircle className="w-4 h-4 text-[#2E90FA]" />
+                  <span>Instagram чатаар захиалах</span>
+                </a>
+              )
             )}
 
             <button
               type="button"
-              onClick={() => setIsTrackingOpen(true)}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 sm:px-6 bg-[#111319]/90 backdrop-blur-md border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] hover:text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              onClick={() => !visualEditMode && setIsTrackingOpen(true)}
+              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-[#090A0E]/85 backdrop-blur-md border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer shadow-lg"
             >
-              <Layers className="w-4 h-4 text-[#38BDF8]" />
+              <Search className="w-4 h-4 text-[#38BDF8]" />
               <span>Захиалга хянах (Код)</span>
             </button>
           </div>
 
-          {/* Quick Occasion Shortcuts (Non-Ecommerce Group Entry) */}
-          <div className="pt-3 flex flex-wrap items-center justify-center gap-2">
-            {OCCASION_QUICK_ACTIONS.map((occ) => {
-              const Icon = occ.icon;
-              return (
-                <button
-                  key={occ.id}
-                  type="button"
-                  onClick={() => startBulkQuoteForOccasion(occ.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#090A0E]/75 border border-[#272A34] hover:border-[#38BDF8]/75 text-[11px] font-medium text-[#D4D7DF] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Icon className="w-3.5 h-3.5 text-[#38BDF8]" />
-                  <span>{occ.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Compact Bottom Spec Hairline Strip */}
-        {hasAnySpec && (
-          <div className="relative z-10 border-t border-[#272A34]/80 bg-[#090A0E]/82 backdrop-blur-sm">
-            <div className="max-w-6xl mx-auto px-5 sm:px-8 py-4 sm:py-5 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 text-center">
-              {hasSpec1 && (
-                <div className="space-y-0.5">
-                  <EditableText
-                    copyKey="spec_1_value"
-                    as="p"
-                    className="font-mono text-xs sm:text-sm font-semibold text-[#F3F4F6] tabular-nums"
-                  />
-                  <EditableText copyKey="spec_1_label" as="p" className="text-[11px] text-[#A1A6B3]" />
-                </div>
-              )}
-              {hasSpec2 && (
-                <div className="space-y-0.5">
-                  <EditableText
-                    copyKey="spec_2_value"
-                    as="p"
-                    className="font-mono text-xs sm:text-sm font-semibold text-[#F3F4F6] tabular-nums"
-                  />
-                  <EditableText copyKey="spec_2_label" as="p" className="text-[11px] text-[#A1A6B3]" />
-                </div>
-              )}
-              {hasSpec3 && (
-                <div className="space-y-0.5">
-                  <EditableText
-                    copyKey="spec_3_value"
-                    as="p"
-                    className="font-mono text-xs sm:text-sm font-semibold text-[#F3F4F6] tabular-nums"
-                  />
-                  <EditableText copyKey="spec_3_label" as="p" className="text-[11px] text-[#A1A6B3]" />
-                </div>
-              )}
-              {hasSpec4 && (
-                <div className="space-y-0.5">
-                  <EditableText
-                    copyKey="spec_4_value"
-                    as="p"
-                    className="font-mono text-xs sm:text-sm font-semibold text-[#F3F4F6] tabular-nums"
-                  />
-                  <EditableText copyKey="spec_4_label" as="p" className="text-[11px] text-[#A1A6B3]" />
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* 2. STUDIO BLANK SILHOUETTES & QUANTITY PRICE TIERS (UNIFIED) */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 space-y-8 sm:space-y-10">
-        <div className="max-w-xl mx-auto text-center space-y-2.5">
-          <EditableText
-            copyKey="featured_heading"
-            as="h2"
-            className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#F3F4F6] text-center"
-          />
-          <EditableText
-            copyKey="featured_subtitle"
-            as="p"
-            className="text-xs sm:text-sm text-[#A1A6B3] text-center leading-relaxed"
-          />
-        </div>
-
-        {/* Live Quantity Tier Switcher (Updates unit prices on cards directly) */}
-        <div className="max-w-2xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-          {tiers.map((tier, idx) => {
-            const isSelected = idx === safeTierIdx;
-            return (
+          {/* Occasion Quick Filter Pills */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-6">
+            {(
+              [
+                ['graduation', 'Төгсөлт'],
+                ['corporate', 'Байгууллага'],
+                ['club_team', 'Клуб - Баг'],
+                ['event', 'Арга хэмжээ'],
+              ] as const
+            ).map(([occKey, label]) => (
               <button
-                key={`${tier.minQty}-${idx}`}
+                key={occKey}
                 type="button"
-                onClick={() => setSelectedTierIdx(idx)}
-                className={`px-3 py-2.5 border text-center transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#2E90FA]/16 border-[#38BDF8] text-white'
-                    : 'bg-[#111319]/85 border-[#272A34] text-[#A1A6B3] hover:border-[#38BDF8]/55 hover:text-[#F3F4F6]'
-                }`}
+                onClick={() => {
+                  if (!visualEditMode) {
+                    navigate('made');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#111319]/80 backdrop-blur-sm border border-[#272A34] hover:border-[#38BDF8]/60 text-xs text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
               >
-                <p className="font-mono text-xs font-semibold tabular-nums">
-                  {tier.label || `${tier.minQty}+ ш`}
-                </p>
-                <p
-                  className={`text-[11px] font-mono tabular-nums mt-0.5 ${
-                    isSelected ? 'text-[#38BDF8]' : 'text-[#A1A6B3]'
-                  }`}
-                >
-                  {tier.discountPercent > 0 ? `-${tier.discountPercent}% хямдрал` : 'Суурь үнэ'}
-                </p>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
+                <span>{label}</span>
               </button>
-            );
-          })}
-        </div>
-
-        {/* 4 Base Garments Showing Selected Tier Price */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          {showcaseProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              selectedTierIdx={safeTierIdx}
-              onSelect={(p) => openProductWithQty(p, activeTier?.minQty ?? 15)}
-            />
-          ))}
-        </div>
-
-        <div className="text-center pt-1">
-          <EditableActionButton
-            type="button"
-            copyKey="featured_link_label"
-            onClick={() => navigate('collection')}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#111319]/85 border border-[#272A34] hover:border-[#38BDF8] text-xs font-medium text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <ArrowRight className="w-3.5 h-3.5 text-[#38BDF8]" />
-          </EditableActionButton>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* 3. MADE WORKS SHOWCASE (REAL CLIENT PRODUCTION ARCHIVE) */}
-      {showcaseWorks.length > 0 && (
-        <>
-          <Y2KSectionDivider />
-          <section className="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 space-y-8 sm:space-y-10">
-            <div className="max-w-xl mx-auto text-center space-y-2.5">
-              <div className="flex items-center justify-center gap-2">
-                <Y2KStarGlyph size={10} color="#38BDF8" />
-                <span className="h-px w-8 bg-[#272A34]" />
-                <Y2KStarGlyph size={10} color="#F3F4F6" />
-              </div>
-              <EditableText
-                copyKey="made_home_heading"
-                as="h2"
-                className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#F3F4F6] text-center"
-              />
-              <EditableText
-                copyKey="made_home_subtitle"
-                as="p"
-                className="text-xs sm:text-sm text-[#A1A6B3] text-center leading-relaxed"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
-              {showcaseWorks.map((work) => (
-                <MadeWorksCard
-                  key={work.id}
-                  work={work}
-                  onOpen={setSelectedPastWork}
-                />
-              ))}
-            </div>
-
-            <div className="text-center pt-1">
-              <EditableActionButton
-                type="button"
-                copyKey="made_home_link_label"
-                onClick={() => navigate('made')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#111319]/85 border border-[#272A34] hover:border-[#38BDF8] text-xs font-medium text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <ArrowRight className="w-3.5 h-3.5 text-[#38BDF8]" />
-              </EditableActionButton>
-            </div>
-          </section>
-        </>
-      )}
-
-      <Y2KSectionDivider />
-
-      {/* 4. SIMPLE 3-STEP WORKFLOW + CHAT DESIGN & BANK DETAILS */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-8 py-14 sm:py-20 space-y-10 sm:space-y-12">
-        <div className="max-w-xl mx-auto text-center space-y-2">
-          <EditableText
-            copyKey="guide_heading"
-            as="h2"
-            className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#F3F4F6] text-center"
+      {/* 2. SHARP BLUEPRINT 4-STEP HOW IT'S MADE RAIL */}
+      <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-8 sm:pb-10">
+        <div className="relative bg-[#111319]/88 backdrop-blur-md border border-[#272A34]">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-px -left-px w-2.5 h-2.5 border-t border-l border-[#38BDF8]/80"
           />
-          {hasRuralNotice && (
-            <EditableText
-              copyKey="rural_delivery_notice"
-              as="p"
-              className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed text-center"
-            />
-          )}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-px -right-px w-2.5 h-2.5 border-b border-r border-[#38BDF8]/80"
+          />
+          <div className="px-5 sm:px-6 py-3 border-b border-[#272A34] flex items-center justify-between gap-3">
+            <h2 className="font-display text-sm sm:text-base font-semibold text-[#F3F4F6]">
+              Хэрхэн хийгддэг вэ?
+            </h2>
+            <span className="text-[11px] font-mono text-[#A1A6B3] tabular-nums">
+              4 алхамт үйлдвэрлэл
+            </span>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#272A34]">
+            {HOW_MADE_STEPS.map((step) => (
+              <div key={step.num} className="px-5 py-4 flex items-start gap-3">
+                <span className="font-mono text-xs font-semibold text-[#38BDF8] tabular-nums shrink-0 pt-0.5">
+                  {step.num}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-medium text-[#F3F4F6] truncate">
+                    {step.title}
+                  </p>
+                  <p className="text-[11px] text-[#A1A6B3] mt-0.5 truncate">{step.spec}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
+      </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          {hasStep1 && (
-            <div className="bg-[#111319]/85 border border-[#272A34] p-5 sm:p-6 space-y-2">
-              <EditableText
-                copyKey="guide_step_1_num"
-                as="span"
-                className="font-mono text-xs text-[#38BDF8] tabular-nums"
-              />
-              <EditableText
-                copyKey="guide_step_1_title"
-                as="h3"
-                className="text-sm sm:text-base font-medium text-[#F3F4F6]"
-              />
-              <EditableText
-                copyKey="guide_step_1_desc"
-                as="p"
-                className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed"
-              />
-            </div>
-          )}
+      {/* 3. ASYMMETRIC DUO: ONE SHARP ARCHIVE SPECIMEN + SWEEPING DISCOUNT CURVE */}
+      <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-8 sm:pb-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left: ONLY ONE Example Piece from Previous Collection (Sharp Architectural Specimen) */}
+          {spotlightWork && (
+            <div className="lg:col-span-5 flex flex-col">
+              <div className="flex items-center justify-between gap-3 mb-3 px-0.5">
+                <EditableText
+                  copyKey="made_home_heading"
+                  as="h2"
+                  className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]"
+                />
+                <EditableActionButton
+                  type="button"
+                  copyKey="made_home_link_label"
+                  onClick={() => navigate('made')}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#38BDF8] hover:text-white transition-colors whitespace-nowrap cursor-pointer shrink-0"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </EditableActionButton>
+              </div>
 
-          {hasStep2 && (
-            <div className="bg-[#111319]/85 border border-[#272A34] p-5 sm:p-6 space-y-2">
-              <EditableText
-                copyKey="guide_step_2_num"
-                as="span"
-                className="font-mono text-xs text-[#38BDF8] tabular-nums"
-              />
-              <EditableText
-                copyKey="guide_step_2_title"
-                as="h3"
-                className="text-sm sm:text-base font-medium text-[#F3F4F6]"
-              />
-              <EditableText
-                copyKey="guide_step_2_desc"
-                as="p"
-                className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed"
-              />
-            </div>
-          )}
+              <button
+                type="button"
+                onClick={() => setSelectedPastWork(spotlightWork)}
+                className="group relative flex-1 text-left bg-[#111319] border border-[#272A34] hover:border-[#2E90FA]/80 transition-colors overflow-hidden flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#090A0E] border-b border-[#272A34]">
+                  {!spotlightWork.imageUrl || workImgFailed ? (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#161B26] to-[#090A0E] text-xs font-mono text-[#A1A6B3]">
+                      {spotlightWork.clientName}
+                    </div>
+                  ) : (
+                    <img
+                      src={spotlightWork.imageUrl}
+                      alt={spotlightWork.title}
+                      referrerPolicy="no-referrer"
+                      onError={() => setWorkImgFailed(true)}
+                      className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    />
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#111319] via-transparent to-transparent"
+                  />
+                  {/* Contrasting Circular Trigger Inside Sharp Frame */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#090A0E]/85 border border-white/15 flex items-center justify-center text-[#F3F4F6] group-hover:bg-[#2E90FA] group-hover:border-[#38BDF8] transition-colors"
+                  >
+                    <ArrowUpRight className="w-4 h-4" />
+                  </span>
+                </div>
 
-          {hasStep3 && (
-            <div className="bg-[#111319]/85 border border-[#272A34] p-5 sm:p-6 space-y-2">
-              <EditableText
-                copyKey="guide_step_3_num"
-                as="span"
-                className="font-mono text-xs text-[#38BDF8] tabular-nums"
-              />
-              <EditableText
-                copyKey="guide_step_3_title"
-                as="h3"
-                className="text-sm sm:text-base font-medium text-[#F3F4F6]"
-              />
-              <EditableText
-                copyKey="guide_step_3_desc"
-                as="p"
-                className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Compact 2-Column Studio Chat / Contact & Deposit Bank Panel */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-          {/* Left: Direct Chat & Contact */}
-          {(hasContact || hasPolicy) && (
-            <div className="bg-[#111319]/85 border border-[#272A34] p-6 sm:p-7 flex flex-col justify-between gap-6">
-              <div className="space-y-4">
-                {hasContact && (
+                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div className="space-y-1.5">
-                    <EditableText
-                      copyKey="contact_heading"
-                      as="h3"
-                      className="font-display text-lg font-semibold text-[#F3F4F6]"
-                    />
-                    <EditableText
-                      copyKey="contact_hours"
-                      as="p"
-                      className="text-xs text-[#A1A6B3]"
-                    />
+                    <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
+                      {spotlightOccasion?.shortLabel} · {spotlightWork.quantityProduced} ш · {spotlightWork.yearLabel}
+                    </p>
+                    <h3 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6] group-hover:text-white leading-snug">
+                      {spotlightWork.title}
+                    </h3>
+                    <p className="text-xs text-[#A1A6B3] line-clamp-1">
+                      {spotlightWork.garmentSummary}
+                    </p>
                   </div>
-                )}
 
-                {hasPolicy && (
-                  <div className="pt-3 border-t border-[#272A34] space-y-1">
-                    <EditableText
-                      copyKey="policy_heading"
-                      as="p"
-                      className="text-xs font-medium text-[#D4D7DF]"
-                    />
-                    <EditableText
-                      copyKey="policy_body"
-                      as="p"
-                      className="text-xs text-[#A1A6B3] leading-relaxed"
-                    />
+                  <div className="pt-3 border-t border-[#272A34] flex items-center justify-between gap-3 text-xs font-mono text-[#A1A6B3]">
+                    <span className="truncate">{spotlightWork.customizationMethod}</span>
+                    <span className="text-[#F3F4F6] group-hover:text-[#38BDF8] whitespace-nowrap shrink-0 transition-colors">
+                      Дэлгэрэнгүй →
+                    </span>
                   </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#272A34]">
-                {storeConfig.instagramUrl && (
-                  <a
-                    href={storeConfig.instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold transition-colors whitespace-nowrap"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Чатаар дизайнаа тохирох</span>
-                  </a>
-                )}
-                {storeConfig.contactPhone && (
-                  <a
-                    href={`tel:${storeConfig.contactPhone}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#272A34] hover:border-[#38BDF8] text-xs text-[#F3F4F6] font-mono tabular-nums transition-colors"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-[#38BDF8]" />
-                    <span>{storeConfig.contactPhone}</span>
-                  </a>
-                )}
-                {storeConfig.contactEmail && (
-                  <a
-                    href={`mailto:${storeConfig.contactEmail}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#272A34] hover:border-[#38BDF8] text-xs text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-[#38BDF8]" />
-                    <span>{storeConfig.contactEmail}</span>
-                  </a>
-                )}
-              </div>
+                </div>
+              </button>
             </div>
           )}
 
-          {/* Right: Compact Deposit & Invoice Bank Info */}
-          <div className="relative bg-[#111319]/90 border border-[#272A34] p-6 sm:p-7 space-y-4">
-            <div className="flex items-center justify-between gap-4 border-b border-[#272A34] pb-3">
-              <div>
-                <EditableText copyKey="bank_card_kicker" as="p" className="text-[11px] text-[#A1A6B3]" />
-                <h3 className="font-display text-lg font-semibold text-[#F3F4F6] mt-0.5">
-                  {storeConfig.bankName}
-                </h3>
-              </div>
-              <span className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
-                {storeConfig.depositPercent ?? 50}% урьдчилгаа · {storeConfig.leadTimeText || '7–14 хоног'}
+          {/* Right: UNIQUE HYBRID NUMBER DISCOUNTS CURVE (Sharp Architectural + Asymmetric Curved Corner + Precision Ruler) */}
+          <div className={spotlightWork ? 'lg:col-span-7 flex flex-col' : 'lg:col-span-12 flex flex-col'}>
+            <div className="flex items-center justify-between gap-3 mb-3 px-0.5">
+              <h2 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
+                Тооны хөнгөлөлтийн муруй
+              </h2>
+              <span className="font-mono text-xs text-[#A1A6B3] tabular-nums">
+                Тоо нэмэгдэх тусам үнэ буурна
               </span>
             </div>
 
-            <div className="space-y-3 text-xs sm:text-sm">
-              <div className="flex items-center justify-between gap-3">
+            <div className="flex-1 rounded-none rounded-br-3xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 flex flex-col justify-between gap-5">
+              {/* Top Readout + Segmented Savings Meter */}
+              <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <EditableText copyKey="bank_acc_label" as="p" className="text-[11px] text-[#A1A6B3]" />
-                  <p className="font-mono text-sm sm:text-base font-medium text-[#F3F4F6] tabular-nums">
-                    {storeConfig.bankAccountNumber}
+                  <p className="text-[11px] font-mono text-[#A1A6B3] tabular-nums">
+                    Захиалгын хэмжээ
+                  </p>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="font-display text-3xl sm:text-4xl font-bold text-[#F3F4F6] tabular-nums">
+                      {effectiveSimQty}
+                    </span>
+                    <span className="text-sm font-mono text-[#A1A6B3]">ш</span>
+                  </div>
+                </div>
+
+                {/* Live Savings Rate Gauge */}
+                <div className="flex-1 min-w-[140px] max-w-[200px] hidden sm:block space-y-1.5 pb-1">
+                  <div className="flex justify-between font-mono text-[10px] text-[#A1A6B3] tabular-nums">
+                    <span>Хэмнэлтийн хүч</span>
+                    <span className="text-[#38BDF8]">{savingsMeterPct}%</span>
+                  </div>
+                  <div className="grid grid-cols-10 gap-1 h-1.5">
+                    {Array.from({ length: 10 }).map((_, idx) => {
+                      const filled = idx < Math.round(savingsMeterPct / 10);
+                      return (
+                        <span
+                          key={idx}
+                          className={`h-full transition-colors ${
+                            filled ? 'bg-[#38BDF8]' : 'bg-[#272A34]'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <p className="text-[11px] font-mono text-[#A1A6B3]">Идэвхжих хөнгөлөлт</p>
+                  <p
+                    className={`font-display text-3xl sm:text-4xl font-bold tabular-nums mt-0.5 ${
+                      tierResolution.discountPercent > 0 ? 'text-[#38BDF8]' : 'text-[#D4D7DF]'
+                    }`}
+                  >
+                    {tierResolution.discountPercent > 0
+                      ? `-${tierResolution.discountPercent}%`
+                      : 'Суурь'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => copyValue('acc', storeConfig.bankAccountNumber)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#272A34] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer shrink-0"
-                >
-                  {copiedField === 'acc' ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Хуулсан</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Хуулах</span>
-                    </>
-                  )}
-                </button>
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-[#272A34]">
-                <div>
-                  <EditableText copyKey="bank_holder_label" as="p" className="text-[11px] text-[#A1A6B3]" />
-                  <p className="font-medium text-[#F3F4F6] text-xs sm:text-sm">
-                    {storeConfig.bankAccountHolder}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyValue('holder', storeConfig.bankAccountHolder)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#272A34] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer shrink-0"
+              {/* Crisp Sharp SVG Stepped Curve Plot + Tactile Slider */}
+              <div className="bg-[#090A0E] border border-[#272A34] p-3.5 sm:p-4">
+                <svg
+                  viewBox={`0 0 ${curveGeometry.viewW} ${curveGeometry.viewH}`}
+                  className="w-full h-32 sm:h-36 overflow-visible select-none"
+                  role="img"
+                  aria-label="Тоо ширхэг ба хөнгөлөлтийн хувийн муруй"
                 >
-                  {copiedField === 'holder' ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Хуулсан</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Хуулах</span>
-                    </>
-                  )}
-                </button>
+                  <defs>
+                    <linearGradient id="discountCurveGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.34" />
+                      <stop offset="100%" stopColor="#2E90FA" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Benchmark horizontal hairlines */}
+                  <line
+                    x1={curveGeometry.padL}
+                    y1={curveGeometry.midY}
+                    x2={curveGeometry.viewW - curveGeometry.padR}
+                    y2={curveGeometry.midY}
+                    stroke="#272A34"
+                    strokeDasharray="2 4"
+                    strokeWidth="1"
+                  />
+                  <line
+                    x1={curveGeometry.padL}
+                    y1={curveGeometry.padT + curveGeometry.plotH}
+                    x2={curveGeometry.viewW - curveGeometry.padR}
+                    y2={curveGeometry.padT + curveGeometry.plotH}
+                    stroke="#272A34"
+                    strokeWidth="1"
+                  />
+
+                  {/* Filled area under step curve */}
+                  <path d={curveGeometry.areaPath} fill="url(#discountCurveGrad)" />
+
+                  {/* Stepped curve line */}
+                  <path
+                    d={curveGeometry.fullPath}
+                    fill="none"
+                    stroke="#2E90FA"
+                    strokeWidth="2.5"
+                    strokeLinejoin="miter"
+                  />
+
+                  {/* Active quantity crosshair */}
+                  <line
+                    x1={curveGeometry.activeX}
+                    y1={curveGeometry.padT}
+                    x2={curveGeometry.activeX}
+                    y2={curveGeometry.padT + curveGeometry.plotH}
+                    stroke="#38BDF8"
+                    strokeDasharray="3 3"
+                    strokeWidth="1.2"
+                    opacity="0.75"
+                  />
+
+                  {/* Interactive Tier Nodes */}
+                  {curveGeometry.nodes.map((node) => (
+                    <g
+                      key={node.minQty}
+                      className="cursor-pointer"
+                      onClick={() => setSimQty(node.minQty)}
+                    >
+                      <circle
+                        cx={node.x}
+                        cy={node.y}
+                        r={node.reached ? 5.5 : 4.5}
+                        fill={node.reached ? '#38BDF8' : '#111319'}
+                        stroke={node.reached ? '#F3F4F6' : '#525866'}
+                        strokeWidth="1.8"
+                      />
+                      <text
+                        x={node.x}
+                        y={curveGeometry.viewH - 4}
+                        textAnchor="middle"
+                        fill={node.reached ? '#F3F4F6' : '#A1A6B3'}
+                        fontSize="10"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {node.minQty}+
+                      </text>
+                      <text
+                        x={node.x}
+                        y={Math.max(12, node.y - 9)}
+                        textAnchor="middle"
+                        fill={node.reached ? '#38BDF8' : '#A1A6B3'}
+                        fontSize="10"
+                        fontWeight="600"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {node.discountPercent > 0 ? `-${node.discountPercent}%` : '0%'}
+                      </text>
+                    </g>
+                  ))}
+
+                  {/* Floating Live Scrub Pill Readout */}
+                  <g transform={`translate(${curveGeometry.clampedCalloutX}, 8)`}>
+                    <rect
+                      x="-38"
+                      y="-8"
+                      width="76"
+                      height="17"
+                      rx="8.5"
+                      fill="#111319"
+                      stroke="#38BDF8"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="0"
+                      y="3.5"
+                      textAnchor="middle"
+                      fill="#F3F4F6"
+                      fontSize="9.5"
+                      fontWeight="700"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {effectiveSimQty} ш ·{' '}
+                      {tierResolution.discountPercent > 0
+                        ? `-${tierResolution.discountPercent}%`
+                        : '0%'}
+                    </text>
+                  </g>
+
+                  {/* Live scrub ring */}
+                  <circle
+                    cx={curveGeometry.activeX}
+                    cy={curveGeometry.activeY}
+                    r="6"
+                    fill="#F3F4F6"
+                    stroke="#2E90FA"
+                    strokeWidth="2.5"
+                  />
+                </svg>
+
+                {/* Thin Sharp Track + Rounded Tactile Thumb Slider */}
+                <div className="pt-2.5 space-y-2">
+                  <input
+                    type="range"
+                    aria-label="Захиалгын тоо ширхэг сонгох"
+                    min={minSliderQty}
+                    max={maxSliderQty}
+                    value={effectiveSimQty}
+                    onChange={(e) => setSimQty(Number(e.target.value))}
+                    className="w-full atelier-slider"
+                  />
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[#A1A6B3] tabular-nums">
+                    <span>
+                      {tierResolution.nextTier
+                        ? `Дараагийн -${tierResolution.nextTier.discountPercent}% шатлалд ${tierResolution.piecesToNextTier} ш дутуу`
+                        : 'Хамгийн дээд бөөний хөнгөлөлт идэвхжсэн'}
+                    </span>
+                    <span className="text-[#38BDF8]">{effectiveSimQty} ш</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="pt-2.5 border-t border-[#272A34] flex flex-wrap items-center justify-between gap-2 text-xs text-[#A1A6B3]">
-                <div className="flex items-center gap-2">
-                  <EditableText copyKey="bank_memo_label" as="span" />:
-                  <EditableText copyKey="bank_memo_example" as="span" className="font-mono text-[#F3F4F6]" />
-                </div>
+              {/* Snap-to-Tier Keys: Sharp Inactive Blocks vs Rounded Highlighted Active Key */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {tiers.map((tier, idx) => {
+                  const nextMin = tiers[idx + 1]?.minQty;
+                  const isCurrent =
+                    effectiveSimQty >= tier.minQty &&
+                    (nextMin === undefined || effectiveSimQty < nextMin);
+                  return (
+                    <button
+                      key={`${tier.minQty}-${idx}`}
+                      type="button"
+                      onClick={() => setSimQty(tier.minQty)}
+                      className={`py-2.5 px-3 border text-center transition-all cursor-pointer ${
+                        isCurrent
+                          ? 'rounded-2xl bg-[#2E90FA]/20 border-[#38BDF8] text-white'
+                          : 'rounded-none bg-[#090A0E] border-[#272A34] text-[#A1A6B3] hover:border-[#38BDF8]/60 hover:text-[#F3F4F6]'
+                      }`}
+                    >
+                      <span className="block font-mono text-[11px] font-semibold tabular-nums">
+                        {tier.label || `${tier.minQty}+ ш`}
+                      </span>
+                      <span
+                        className={`block font-mono text-xs font-bold tabular-nums mt-0.5 ${
+                          isCurrent ? 'text-[#38BDF8]' : 'text-[#D4D7DF]'
+                        }`}
+                      >
+                        {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : 'Суурь'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              <p className="text-xs text-[#A1A6B3] leading-relaxed">
-                {storeConfig.transferInstructions}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. COMPACT STUDIO CONTACT & BANK BAR */}
+      <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-10 sm:pb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-[#111319]/88 border border-[#272A34] p-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-medium text-[#F3F4F6]">Чатаар дизайнаа тохирох</p>
+              <p className="font-mono text-[11px] text-[#A1A6B3] tabular-nums">
+                Өдөр бүр 10:00 – 20:00
               </p>
             </div>
+            {storeConfig.instagramUrl && (
+              <a
+                href={storeConfig.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Instagram Чат</span>
+              </a>
+            )}
+          </div>
+
+          <div className="rounded-none rounded-tl-2xl bg-[#111319]/90 border border-[#272A34] p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs text-[#A1A6B3]">
+                {storeConfig.bankName} · {storeConfig.depositPercent ?? 50}% урьдчилгаа
+              </p>
+              <p className="font-mono text-sm font-medium text-[#F3F4F6] tabular-nums">
+                {storeConfig.bankAccountNumber} · {storeConfig.bankAccountHolder}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => copyValue('acc', storeConfig.bankAccountNumber)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs border border-[#272A34] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer shrink-0"
+            >
+              {copiedField === 'acc' ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Хуулсан</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Данс хуулах</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </section>

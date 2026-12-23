@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Layers, LogIn, MessageCircle, Search, X } from 'lucide-react';
+import { Layers, MessageCircle, Search, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BULK_OCCASION_META } from '../data/defaults';
-import { fetchUserBulkOrders, lookupOrderStatusByCode } from '../lib/firestoreService';
+import { fetchUserBulkOrders, lookupOrdersByPhone } from '../lib/firestoreService';
 import { formatMnt, formatSizeBreakdownText, sanitizePhoneInput } from '../utils/storeLogic';
 import type {
   BulkOrder,
@@ -59,21 +59,49 @@ export function OrderTrackingModal() {
   const {
     isTrackingOpen,
     setIsTrackingOpen,
+    trackingLookupSeed,
+    clearTrackingLookupSeed,
     sessionBulkOrders,
     user,
-    signInWithGoogle,
     storeConfig,
   } = useStore();
 
-  const [codeInput, setCodeInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupResult, setLookupResult] = useState<OrderTrackingSnapshot | null>(null);
+  const [lookupResults, setLookupResults] = useState<OrderTrackingSnapshot[]>([]);
   const [lookupError, setLookupError] = useState<string | null>(null);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const [queryFilter, setQueryFilter] = useState('');
   const [accountOrders, setAccountOrders] = useState<BulkOrder[]>([]);
-  const [loadingAccount, setLoadingAccount] = useState(false);
+
+  useEffect(() => {
+    if (!isTrackingOpen || !trackingLookupSeed) return;
+    const digits = sanitizePhoneInput(trackingLookupSeed);
+    clearTrackingLookupSeed();
+    if (!digits) return;
+    setPhoneInput(digits);
+    if (digits.length !== 8) {
+      setLookupResults([]);
+      setLookupError('8 оронтой утасны дугаараа оруулна уу (ж: 88114090).');
+      return;
+    }
+    setLookupLoading(true);
+    setLookupError(null);
+    lookupOrdersByPhone(digits)
+      .then((found) => {
+        setLookupResults(found);
+        if (found.length === 0) {
+          setLookupError(`${digits} дугаарт бүртгэгдсэн захиалга олдсонгүй.`);
+        }
+      })
+      .catch(() => {
+        setLookupResults([]);
+        setLookupError('Захиалга шалгахад алдаа гарлаа.');
+      })
+      .finally(() => {
+        setLookupLoading(false);
+      });
+  }, [isTrackingOpen, trackingLookupSeed, clearTrackingLookupSeed]);
 
   useEffect(() => {
     if (!isTrackingOpen) return;
@@ -82,16 +110,12 @@ export function OrderTrackingModal() {
       return;
     }
     let active = true;
-    setLoadingAccount(true);
     fetchUserBulkOrders(user.uid)
       .then((list) => {
         if (active) setAccountOrders(list);
       })
       .catch(() => {
         if (active) setAccountOrders([]);
-      })
-      .finally(() => {
-        if (active) setLoadingAccount(false);
       });
     return () => {
       active = false;
@@ -115,44 +139,32 @@ export function OrderTrackingModal() {
     const digits = sanitizePhoneInput(q);
     return combinedOrders.filter((o) => {
       const phoneMatch = digits && sanitizePhoneInput(o.contactPhone).includes(digits);
-      const codeMatch = o.orderNumber.toLowerCase().includes(q);
       const orgMatch = o.organizationName.toLowerCase().includes(q);
-      return Boolean(phoneMatch || codeMatch || orgMatch);
+      return Boolean(phoneMatch || orgMatch);
     });
   }, [combinedOrders, queryFilter]);
 
   if (!isTrackingOpen) return null;
 
-  const handleCopyCode = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(code);
-      window.setTimeout(() => setCopiedCode(null), 1600);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleLookupOrderCode = async (e: React.FormEvent) => {
+  const handleLookupByPhone = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = codeInput.trim().toUpperCase();
-    if (!clean) {
-      setLookupError('Захиалгын кодоо оруулна уу (Жишээ: ARV-261222-X4K9).');
-      setLookupResult(null);
+    const digits = sanitizePhoneInput(phoneInput);
+    setPhoneInput(digits);
+    if (digits.length !== 8) {
+      setLookupError('8 оронтой утасны дугаараа оруулна уу (ж: 88114090).');
+      setLookupResults([]);
       return;
     }
     setLookupLoading(true);
     setLookupError(null);
     try {
-      const found = await lookupOrderStatusByCode(clean);
-      if (!found) {
-        setLookupResult(null);
-        setLookupError(`"${clean}" кодтой захиалга олдсонгүй. Кодоо зөв бичсэн эсэхээ шалгана уу.`);
-      } else {
-        setLookupResult(found);
+      const found = await lookupOrdersByPhone(digits);
+      setLookupResults(found);
+      if (found.length === 0) {
+        setLookupError(`${digits} дугаарт бүртгэгдсэн захиалга олдсонгүй.`);
       }
     } catch {
-      setLookupResult(null);
+      setLookupResults([]);
       setLookupError('Захиалга шалгахад алдаа гарлаа. Түр хүлээгээд дахин оролдоно уу.');
     } finally {
       setLookupLoading(false);
@@ -192,7 +204,7 @@ export function OrderTrackingModal() {
       onClick={() => setIsTrackingOpen(false)}
     >
       <div
-        className="w-full max-w-2xl bg-[#111319] border border-[#272A34] max-h-[90vh] flex flex-col"
+        className="w-full max-w-2xl rounded-3xl overflow-hidden bg-[#111319] border border-[#272A34] max-h-[90vh] flex flex-col shadow-[0_28px_80px_rgba(0,0,0,0.7)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 py-4 border-b border-[#272A34] flex items-center justify-between gap-4">
@@ -206,40 +218,42 @@ export function OrderTrackingModal() {
             type="button"
             aria-label="Захиалга хянах цонх хаах"
             onClick={() => setIsTrackingOpen(false)}
-            className="p-1.5 text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#A1A6B3] hover:text-[#F3F4F6] hover:bg-[#090A0E] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
-          {/* Primary Cross-Device Order Code Lookup */}
-          <div className="bg-[#090A0E] border border-[#272A34] p-4 sm:p-5 space-y-3.5">
+          {/* Cross-Device Phone Number Lookup */}
+          <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-4 sm:p-5 space-y-3.5">
             <div className="space-y-1">
               <p className="text-xs font-mono uppercase tracking-wider text-[#38BDF8]">
-                Захиалгын кодоор шууд шалгах
+                Утасны дугаараар захиалга харах
               </p>
               <p className="text-xs text-[#A1A6B3]">
-                Ямар ч утас, компьютерээс өөрийн захиалгын дугаараа (жишээ: ARV-261222-X4K9) оруулж үйлдвэрлэлийн явцаа харна уу.
+                Захиалга өгсөн 8 оронтой утасны дугаараа оруулж захиалгын явц, тоо хэмжээ болон төлөвөө харна уу.
               </p>
             </div>
 
-            <form onSubmit={handleLookupOrderCode} className="flex gap-2">
+            <form onSubmit={handleLookupByPhone} className="flex gap-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="text"
-                  value={codeInput}
-                  onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                  placeholder="ARV-261222-XXXX"
-                  aria-label="Захиалгын код оруулах"
-                  className="w-full bg-[#111319] border border-[#272A34] pl-9 pr-3 py-2.5 text-sm font-mono uppercase text-[#F3F4F6] placeholder:text-[#A1A6B3]/55 focus:outline-none focus:border-[#38BDF8]"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={phoneInput}
+                  onChange={(e) => setPhoneInput(sanitizePhoneInput(e.target.value))}
+                  placeholder="88114090"
+                  aria-label="Утасны дугаар оруулах"
+                  className="w-full rounded-xl bg-[#111319] border border-[#272A34] pl-10 pr-3 py-2.5 text-sm font-mono tabular-nums text-[#F3F4F6] placeholder:text-[#A1A6B3]/55 focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={lookupLoading}
-                className="px-5 py-2.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
+                className="rounded-full px-5 py-2.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
               >
                 {lookupLoading ? 'Шалгаж байна...' : 'Шалгах'}
               </button>
@@ -249,137 +263,107 @@ export function OrderTrackingModal() {
               <p className="text-xs text-amber-400">{lookupError}</p>
             )}
 
-            {lookupResult && (() => {
-              const statusInfo =
-                BULK_ORDER_STATUS_META[lookupResult.status] || BULK_ORDER_STATUS_META.quote_requested;
-              return (
-                <div className="bg-[#111319] border border-[#2E90FA]/60 p-4 space-y-3.5 mt-2">
-                  <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[#272A34]">
-                    <div>
-                      <p className="text-sm font-semibold text-[#F3F4F6]">
-                        {lookupResult.organizationName}
-                      </p>
-                      <p className="text-xs font-mono text-[#A1A6B3] mt-0.5">
-                        {lookupResult.orderNumber} · {BULK_OCCASION_META[lookupResult.occasion]?.shortLabel} ·{' '}
-                        <span className={`font-semibold ${statusInfo.colorClass}`}>
-                          {statusInfo.label}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums">
-                        {formatMnt(lookupResult.totalAmount, storeConfig.currency)}
-                      </p>
-                      <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
-                        {lookupResult.totalPieces} ширхэг
-                      </p>
-                    </div>
-                  </div>
-
-                  {renderPipelineBar(lookupResult.status)}
-
-                  <div className="text-xs text-[#A1A6B3] space-y-1">
-                    {lookupResult.itemsSummary.map((line, i) => (
-                      <p key={i} className="text-[#F3F4F6]">
-                        · {line}
-                      </p>
-                    ))}
-                    {lookupResult.targetDate && (
-                      <p className="font-mono text-[11px] text-[#A1A6B3] pt-1 tabular-nums">
-                        Хэрэгтэй хугацаа: {lookupResult.targetDate}
-                      </p>
-                    )}
-                  </div>
-
-                  {lookupResult.adminNote && (
-                    <div className="bg-[#090A0E] border border-[#272A34] p-2.5 text-xs">
-                      <span className="text-[#38BDF8] font-medium">Студийн тэмдэглэл: </span>
-                      <span className="text-[#F3F4F6]">{lookupResult.adminNote}</span>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCode(lookupResult.orderNumber)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-xs text-[#F3F4F6] cursor-pointer"
+            {lookupResults.length > 0 && (
+              <div className="space-y-3 pt-1">
+                {lookupResults.map((item, idx) => {
+                  const statusInfo =
+                    BULK_ORDER_STATUS_META[item.status] || BULK_ORDER_STATUS_META.quote_requested;
+                  return (
+                    <div
+                      key={`${item.orderNumber}-${idx}`}
+                      className="rounded-2xl bg-[#111319] border border-[#2E90FA]/60 p-4 space-y-3.5"
                     >
-                      {copiedCode === lookupResult.orderNumber ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Хуулсан</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5 text-[#38BDF8]" />
-                          <span>Код хуулах</span>
-                        </>
+                      <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[#272A34]">
+                        <div>
+                          <p className="text-sm font-semibold text-[#F3F4F6]">
+                            {item.organizationName}
+                          </p>
+                          <p className="text-xs font-mono text-[#A1A6B3] mt-0.5">
+                            {BULK_OCCASION_META[item.occasion]?.shortLabel} ·{' '}
+                            <span className={`font-semibold ${statusInfo.colorClass}`}>
+                              {statusInfo.label}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums">
+                            {formatMnt(item.totalAmount, storeConfig.currency)}
+                          </p>
+                          <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
+                            {item.totalPieces} ширхэг
+                          </p>
+                        </div>
+                      </div>
+
+                      {renderPipelineBar(item.status)}
+
+                      <div className="text-xs text-[#A1A6B3] space-y-1">
+                        {item.itemsSummary.map((line, i) => (
+                          <p key={i} className="text-[#F3F4F6]">
+                            · {line}
+                          </p>
+                        ))}
+                        {item.targetDate && (
+                          <p className="font-mono text-[11px] text-[#A1A6B3] pt-1 tabular-nums">
+                            Хэрэгтэй хугацаа: {item.targetDate}
+                          </p>
+                        )}
+                      </div>
+
+                      {item.adminNote && (
+                        <div className="rounded-xl bg-[#090A0E] border border-[#272A34] p-2.5 text-xs">
+                          <span className="text-[#38BDF8] font-medium">Студийн тэмдэглэл: </span>
+                          <span className="text-[#F3F4F6]">{item.adminNote}</span>
+                        </div>
                       )}
-                    </button>
-                    {storeConfig.instagramUrl && (
-                      <a
-                        href={storeConfig.instagramUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2E90FA] hover:bg-[#38BDF8] text-white text-xs font-semibold"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>Чатаар холбогдох</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
+
+                      {storeConfig.instagramUrl && (
+                        <div className="pt-1">
+                          <a
+                            href={storeConfig.instagramUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 bg-[#2E90FA] hover:bg-[#38BDF8] text-white text-xs font-semibold transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>Instagram чатаар холбогдох</span>
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Local Session & Google Account History */}
+          {/* Local Browser Session Orders */}
           <div className="space-y-3 pt-2 border-t border-[#272A34]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <p className="text-xs font-mono uppercase tracking-wider text-[#A1A6B3]">
-                Таны захиалгын түүх
-              </p>
-
-              {!user && (
-                <button
-                  type="button"
-                  onClick={signInWithGoogle}
-                  className="inline-flex items-center justify-center gap-2 px-3.5 py-1.5 border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-medium whitespace-nowrap cursor-pointer"
-                >
-                  <LogIn className="w-3.5 h-3.5 text-[#38BDF8]" />
-                  <span>Google-ээр нэвтрэх (Түүх)</span>
-                </button>
-              )}
-            </div>
-
-            {user && (
-              <p className="text-xs text-[#A1A6B3]">
-                Нэвтэрсэн бүртгэл: <span className="text-[#F3F4F6]">{user.email}</span>
-                {loadingAccount && ' — Ачаалж байна...'}
-              </p>
-            )}
+            <p className="text-xs font-mono uppercase tracking-wider text-[#A1A6B3]">
+              Энэ төхөөрөмж дээрх сүүлийн захиалгууд
+            </p>
 
             {combinedOrders.length > 1 && (
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#A1A6B3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={queryFilter}
                   onChange={(e) => setQueryFilter(e.target.value)}
-                  placeholder="Түүх дотроос утас, код эсвэл байгууллагаар шүүх..."
-                  aria-label="Түүх шүүх"
-                  className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#38BDF8]"
+                  placeholder="Утас эсвэл байгууллагаар шүүх..."
+                  aria-label="Захиалга шүүх"
+                  className="w-full rounded-full bg-[#090A0E] border border-[#272A34] pl-10 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
             )}
 
             {filteredOrders.length === 0 ? (
-              <div className="py-8 text-center bg-[#090A0E] border border-[#272A34] p-5 space-y-1.5">
+              <div className="py-8 text-center rounded-2xl bg-[#090A0E] border border-[#272A34] p-5 space-y-1.5">
                 <p className="text-xs font-medium text-[#F3F4F6]">
                   Энэ хөтөч дээр хадгалагдсан захиалга алга
                 </p>
                 <p className="text-xs text-[#A1A6B3] max-w-md mx-auto">
-                  Дээрх хэсэгт захиалгын кодоо (ARV-...) оруулан ямар ч төхөөрөмжөөс шалгах боломжтой.
+                  Дээрх хэсэгт 8 оронтой утасны дугаараа оруулан ямар ч төхөөрөмжөөс захиалгаа харах боломжтой.
                 </p>
               </div>
             ) : (
@@ -390,7 +374,7 @@ export function OrderTrackingModal() {
                   return (
                     <div
                       key={order.id}
-                      className="bg-[#090A0E] border border-[#272A34] p-4 space-y-3.5"
+                      className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-4 space-y-3.5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[#272A34]">
                         <div>
@@ -398,7 +382,7 @@ export function OrderTrackingModal() {
                             {order.organizationName}
                           </p>
                           <p className="text-xs font-mono text-[#A1A6B3] mt-0.5">
-                            {order.orderNumber} · {BULK_OCCASION_META[order.occasion]?.shortLabel} ·{' '}
+                            {BULK_OCCASION_META[order.occasion]?.shortLabel} ·{' '}
                             <span className={`font-semibold ${statusInfo.colorClass}`}>
                               {statusInfo.label}
                             </span>
@@ -458,7 +442,7 @@ export function OrderTrackingModal() {
                       </div>
 
                       {order.adminNote && (
-                        <div className="bg-[#111319] border border-[#272A34] p-2.5 text-xs">
+                        <div className="rounded-xl bg-[#111319] border border-[#272A34] p-2.5 text-xs">
                           <span className="text-[#38BDF8] font-medium">Студийн тэмдэглэл: </span>
                           <span className="text-[#F3F4F6]">{order.adminNote}</span>
                         </div>

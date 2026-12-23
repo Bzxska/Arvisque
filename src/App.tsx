@@ -47,7 +47,7 @@ function StoreShell() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-[90] px-5 py-3 bg-[#111319]/95 backdrop-blur-md border border-[#2E90FA]/55 text-xs font-medium text-[#F3F4F6] max-w-[92vw] text-center shadow-[0_0_24px_rgba(46,144,250,0.25)] no-print"
+          className="fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-[90] rounded-full px-5 py-3 bg-[#111319]/95 backdrop-blur-md border border-[#2E90FA]/55 text-xs font-medium text-[#F3F4F6] max-w-[92vw] text-center shadow-[0_0_24px_rgba(46,144,250,0.25)] no-print"
         >
           {toastMessage}
         </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { DEFAULT_BULK_TIERS } from '../data/defaults';
 import { formatMnt, resolveProductPriceTiers } from '../utils/storeLogic';
@@ -31,14 +32,14 @@ export function ProductCard({ product, selectedTierIdx, onSelect }: ProductCardP
   const entryPrice = entryTier ? entryTier.unitPrice : product.price;
 
   return (
-    <article className="group flex flex-col items-center text-center">
+    <article className="group flex flex-col items-center text-center transition-transform duration-300 ease-out hover:-translate-y-0.5">
       <button
         type="button"
         onClick={() => (onSelect ? onSelect(product) : setSelectedProduct(product))}
         aria-label={`${product.name} үнийн сонголт ба захиалга нээх`}
-        className="w-full text-center cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
+        className="w-full text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded-2xl"
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#111319] border border-[#272A34] group-hover:border-[#2E90FA]/70 transition-colors duration-300">
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#111319] border border-[#272A34] group-hover:border-[#2E90FA]/70 shadow-[0_12px_32px_rgba(0,0,0,0.4)] transition-colors duration-300">
           {product.imageUrl && !imgFailed ? (
             <img
               src={product.imageUrl}
@@ -56,52 +57,42 @@ export function ProductCard({ product, selectedTierIdx, onSelect }: ProductCardP
             </div>
           )}
 
-          {/* Subtle Y2K Technical Corner Brackets on Hover */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#090A0E]/75 via-[#090A0E]/20 to-transparent"
+          />
+
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-2.5 left-2.5 w-2.5 h-2.5 border-t border-l border-[#F3F4F6]/0 group-hover:border-[#F3F4F6]/75 transition-colors duration-300"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-2.5 right-2.5 w-2.5 h-2.5 border-t border-r border-[#38BDF8]/0 group-hover:border-[#38BDF8]/90 transition-colors duration-300"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-2.5 left-2.5 w-2.5 h-2.5 border-b border-l border-[#38BDF8]/0 group-hover:border-[#38BDF8]/90 transition-colors duration-300"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-2.5 right-2.5 w-2.5 h-2.5 border-b border-r border-[#F3F4F6]/0 group-hover:border-[#F3F4F6]/75 transition-colors duration-300"
-          />
+            className="pointer-events-none absolute top-3 right-3 w-8 h-8 rounded-full bg-[#090A0E]/75 backdrop-blur-sm border border-white/15 flex items-center justify-center text-[#F3F4F6] opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+          >
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </span>
         </div>
 
-        <p className="mt-3 text-[11px] font-mono text-[#A1A6B3] tabular-nums">
-          {moq}+ ш доод тоо · {product.category}
-        </p>
+        {!activeTier && (
+          <p className="mt-3 text-[11px] font-mono text-[#A1A6B3] tabular-nums">
+            {moq}+ ш · {product.category}
+          </p>
+        )}
 
-        <h3 className="mt-1 text-sm sm:text-[15px] font-medium text-[#F3F4F6] group-hover:text-white leading-snug tracking-[-0.01em]">
+        <h3
+          className={`${
+            activeTier ? 'mt-3' : 'mt-1'
+          } text-sm sm:text-[15px] font-medium text-[#F3F4F6] group-hover:text-white leading-snug tracking-[-0.01em]`}
+        >
           {product.name}
         </h3>
 
-        <div className="mt-1.5 space-y-0.5 font-mono tabular-nums">
+        <div className="mt-1 font-mono tabular-nums">
           {activeTier ? (
-            <>
-              <p className="text-sm text-[#38BDF8] font-semibold">
-                {formatMnt(activeTier.unitPrice, storeConfig.currency)} / ш
-              </p>
-              <p className="text-[11px] text-[#A1A6B3]">
-                {activeTier.label || `${activeTier.minQty}+ ш`} багц
-              </p>
-            </>
+            <p className="text-sm text-[#38BDF8] font-semibold">
+              {formatMnt(activeTier.unitPrice, storeConfig.currency)} / ш
+            </p>
           ) : (
-            <>
-              <p className="text-sm text-[#38BDF8] font-semibold">
-                {formatMnt(lowestPrice, storeConfig.currency)} – {formatMnt(entryPrice, storeConfig.currency)}
-              </p>
-              <p className="text-[11px] text-[#A1A6B3]">
-                {bestTier ? `${bestTier.minQty}+ ш` : '100+ ш'} · {resolvedTiers.length} үнийн сонголт
-              </p>
-            </>
+            <p className="text-sm text-[#38BDF8] font-semibold">
+              {formatMnt(lowestPrice, storeConfig.currency)} – {formatMnt(entryPrice, storeConfig.currency)}
+            </p>
           )}
         </div>
       </button>

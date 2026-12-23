@@ -32,8 +32,8 @@ export function MadeWorksCard({
     <button
       type="button"
       onClick={() => onOpen(work)}
-      className={`group relative text-left bg-[#111319] border border-[#272A34] hover:border-[#2E90FA]/75 transition-colors overflow-hidden flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] ${
-        featuredSpan ? 'md:col-span-2' : ''
+      className={`group relative text-left rounded-2xl bg-[#111319] border border-[#272A34] hover:border-[#2E90FA]/75 transition-all duration-300 hover:-translate-y-0.5 overflow-hidden flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] ${
+        featuredSpan ? 'md:col-span-2 rounded-3xl' : ''
       }`}
     >
       <div
@@ -64,9 +64,9 @@ export function MadeWorksCard({
           className="absolute inset-0 bg-gradient-to-t from-[#090A0E]/85 via-[#090A0E]/15 to-transparent"
         />
 
-        <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-3">
-          <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#38BDF8] tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
-            {occasionMeta.shortLabel} · {work.quantityProduced} ШИРХЭГ
+        <div className="absolute bottom-2.5 left-4 right-4 flex items-center justify-between gap-2">
+          <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[#38BDF8] tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+            {occasionMeta.shortLabel} · {work.quantityProduced} Ш
           </span>
           <span className="font-mono text-[11px] text-[#D4D7DF]/90 tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
             {work.yearLabel}
@@ -74,20 +74,17 @@ export function MadeWorksCard({
         </div>
       </div>
 
-      <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
-        <div className="space-y-1.5">
-          <h3 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6] group-hover:text-white leading-snug">
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-1">
+          <h3 className="font-display text-sm sm:text-base font-semibold text-[#F3F4F6] group-hover:text-white leading-snug">
             {work.title}
           </h3>
           <p className="text-xs text-[#A1A6B3] line-clamp-1">{work.clientName}</p>
         </div>
 
-        <div className="pt-3 border-t border-[#272A34] flex items-center justify-between gap-3 text-[11px] font-mono text-[#A1A6B3]">
+        <div className="pt-2.5 border-t border-[#272A34] flex items-center justify-between gap-3 text-[11px] font-mono text-[#A1A6B3]">
           <span className="truncate">{work.customizationMethod}</span>
-          <span className="inline-flex items-center gap-1 text-[#F3F4F6] group-hover:text-[#38BDF8] transition-colors shrink-0">
-            <span>Үзэх</span>
-            <ArrowRight className="w-3 h-3" />
-          </span>
+          <ArrowRight className="w-3.5 h-3.5 text-[#F3F4F6] group-hover:text-[#38BDF8] transition-colors shrink-0" />
         </div>
       </div>
     </button>
@@ -95,7 +92,7 @@ export function MadeWorksCard({
 }
 
 export function MadeWorksPage() {
-  const { pastWorks, setSelectedPastWork, navigate, startBulkQuoteForOccasion } = useStore();
+  const { pastWorks, setSelectedPastWork, navigate, storeConfig } = useStore();
   const [selectedOccasion, setSelectedOccasion] = useState<'all' | BulkOccasion>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -131,7 +128,7 @@ export function MadeWorksPage() {
     <div className="relative min-h-[75vh] bg-transparent">
       <CustomTextBlocksLayer currentView="made" />
 
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 py-20 sm:py-24 space-y-12">
+      <div className="max-w-6xl mx-auto px-6 sm:px-8 py-16 sm:py-20 space-y-12">
         {/* Centered Header */}
         <div className="max-w-2xl mx-auto text-center space-y-3">
           <div className="flex items-center justify-center gap-2">
@@ -155,11 +152,11 @@ export function MadeWorksPage() {
         </div>
 
         {/* Occasion Filter Tabs & Live Search */}
-        <div className="flex flex-col items-center justify-center gap-6">
+        <div className="flex flex-col items-center justify-center gap-5">
           <div
             role="tablist"
             aria-label="Төслийн төрөл"
-            className="flex items-center justify-center flex-wrap gap-2"
+            className="inline-flex items-center justify-center flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[#111319]/90 border border-[#272A34]"
           >
             {OCCASION_FILTERS.map((f) => {
               const active = selectedOccasion === f.key;
@@ -170,10 +167,10 @@ export function MadeWorksPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedOccasion(f.key)}
-                  className={`px-4 py-2 text-xs font-medium transition-all whitespace-nowrap cursor-pointer border ${
+                  className={`rounded-xl px-4 py-2 text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold shadow-[0_0_16px_rgba(46,144,250,0.35)]'
-                      : 'bg-[#111319]/85 backdrop-blur-sm text-[#A1A6B3] border-[#272A34] hover:border-[#38BDF8]/60 hover:text-[#F4F4F6]'
+                      ? 'bg-[#2E90FA] text-white font-semibold shadow-[0_0_14px_rgba(46,144,250,0.3)]'
+                      : 'text-[#A1A6B3] hover:text-[#F4F4F6]'
                   }`}
                 >
                   {f.label}
@@ -183,21 +180,21 @@ export function MadeWorksPage() {
           </div>
 
           <div className="relative w-full max-w-md mx-auto">
-            <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#A1A6B3] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Сургууль, байгууллага, хатгамал, хэвлэлээр хайх..."
               aria-label="Бүтээсэн ажлуудаас хайх"
-              className="w-full bg-[#111319]/85 backdrop-blur-sm border border-[#272A34] pl-10 pr-9 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#A1A6B3]/70 focus:outline-none focus:border-[#38BDF8]"
+              className="w-full rounded-full bg-[#111319]/85 backdrop-blur-sm border border-[#272A34] pl-11 pr-10 py-3 text-sm text-[#F4F4F6] placeholder:text-[#A1A6B3]/70 focus:outline-none focus:border-[#38BDF8]"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="Хайлт арилгах"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A6B3] hover:text-[#F4F4F6] cursor-pointer"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A1A6B3] hover:text-[#F4F4F6] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -207,7 +204,7 @@ export function MadeWorksPage() {
 
         {/* Portfolio Grid */}
         {filteredWorks.length === 0 ? (
-          <div className="bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-14 text-center space-y-4">
+          <div className="rounded-3xl bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-14 text-center space-y-4">
             <p className="text-base font-medium text-[#F4F4F6]">
               Таны шүүлтүүрт тохирох бүтээл олдсонгүй.
             </p>
@@ -220,7 +217,7 @@ export function MadeWorksPage() {
                 setSelectedOccasion('all');
                 setSearchQuery('');
               }}
-              className="px-6 py-2.5 bg-[#F4F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer"
+              className="rounded-full px-6 py-2.5 bg-[#F4F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold transition-colors cursor-pointer"
             >
               Шүүлтүүр цэвэрлэх
             </button>
@@ -239,7 +236,7 @@ export function MadeWorksPage() {
         )}
 
         {/* Bottom Custom Order Prompt */}
-        <div className="bg-[#111319]/90 border border-[#272A34] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="rounded-3xl bg-[#111319]/90 border border-[#272A34] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5 max-w-xl">
             <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#38BDF8]">
               ТАНЫ ДАРААГИЙН ЗАХИАЛГА
@@ -248,22 +245,25 @@ export function MadeWorksPage() {
               Анги эсвэл байгууллагадаа ижил чанартай багц хийлгэх үү?
             </h2>
             <p className="text-sm text-[#A1A6B3]">
-              Суурь загвараа сонгоод тоо ширхгийн хөнгөлөлттэй үнээ бодуулж, дизайнаа манай багтай чатаар тохироорой.
+              Дизайн, өнгө болон хэмжээгээ Instagram чатаар тохирсны дараа танд зориулсан захиалгын загвар бэлдэж өгнө.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => startBulkQuoteForOccasion('graduation')}
-              className="inline-flex items-center gap-2 px-5 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <span>Суурь загвар & Үнэ харах</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            {storeConfig.instagramUrl && (
+              <a
+                href={storeConfig.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full px-5 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap transition-colors"
+              >
+                <span>Instagram чатаар холбогдох</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
+            )}
             <button
               type="button"
               onClick={() => navigate('sizing')}
-              className="inline-flex items-center gap-2 px-5 py-3 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
+              className="inline-flex items-center gap-2 rounded-full px-5 py-3 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
             >
               <span>Хэмжээ шалгах</span>
             </button>

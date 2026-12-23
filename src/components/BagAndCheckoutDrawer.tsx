@@ -27,7 +27,6 @@ import {
   formatMnt,
   generateOrderNumber,
   isNoSizeKey,
-  isValidEmail,
   isValidMongolianPhone,
   sanitizePhoneInput,
 } from '../utils/storeLogic';
@@ -79,7 +78,7 @@ export function BagAndCheckoutDrawer() {
     removePromoCode,
     user,
     recordSessionBulkOrder,
-    setIsTrackingOpen,
+    openTrackingWithPhone,
     showToast,
   } = useStore();
 
@@ -92,7 +91,6 @@ export function BagAndCheckoutDrawer() {
   // Bulk Order Submission Form State
   const [organizationName, setOrganizationName] = useState('');
   const [contactName, setContactName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [designNotes, setDesignNotes] = useState('');
@@ -198,10 +196,6 @@ export function BagAndCheckoutDrawer() {
       setFormError('Утасны дугаар яг 8 оронтой тоо байх ёстой.');
       return;
     }
-    if (!isValidEmail(contactEmail)) {
-      setFormError('Хүчинтэй и-мэйл хаяг оруулна уу.');
-      return;
-    }
     if (!city || !district || !khoroo) {
       setFormError('Хот/Аймаг, Дүүрэг/Сум болон Хороо/Багаа бүрэн сонгоно уу.');
       return;
@@ -245,7 +239,7 @@ export function BagAndCheckoutDrawer() {
         occasion: selectedOccasion,
         organizationName: organizationName.trim(),
         contactName: contactName.trim(),
-        contactEmail: contactEmail.trim(),
+        contactEmail: '',
         contactPhone,
         targetDate: targetDate.trim(),
         designNotes: designNotes.trim(),
@@ -297,7 +291,7 @@ export function BagAndCheckoutDrawer() {
       clearBulkQuote();
       setCompletedOrder(created);
       setStep('receipt');
-      showToast(`Бөөний захиалга ${created.orderNumber} амжилттай бүртгэгдлээ!`);
+      showToast(`Захиалга бүртгэгдлээ — ${created.contactPhone} дугаараараа явцаа хянаарай!`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Захиалга илгээхэд алдаа гарлаа.';
       setFormError(`Захиалга хадгалахад алдаа гарлаа: ${msg}`);
@@ -315,7 +309,7 @@ export function BagAndCheckoutDrawer() {
       onClick={closeDrawer}
     >
       <div
-        className="w-full max-w-xl bg-[#090A0E] border-l border-[#272A34] h-full flex flex-col"
+        className="w-full max-w-xl bg-[#090A0E] border-l border-[#272A34] sm:rounded-l-3xl overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.75)] h-full flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
@@ -329,7 +323,7 @@ export function BagAndCheckoutDrawer() {
                   setStep('sheet');
                   setFormError(null);
                 }}
-                className="p-1.5 text-[#A1A6B3] hover:text-[#F3F4F6] border border-[#272A34] cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[#A1A6B3] hover:text-[#F3F4F6] border border-[#272A34] cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -347,7 +341,7 @@ export function BagAndCheckoutDrawer() {
             type="button"
             aria-label="Цонх хаах"
             onClick={closeDrawer}
-            className="p-2 text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#A1A6B3] hover:text-[#F3F4F6] hover:bg-[#111319] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -370,7 +364,7 @@ export function BagAndCheckoutDrawer() {
               ) : (
                 <>
                   {/* Volume Tier Progress Banner */}
-                  <div className="bg-[#111319] border border-[#272A34] p-3.5 text-xs space-y-1">
+                  <div className="bg-[#111319] border border-[#272A34] rounded-2xl p-3.5 text-xs space-y-1">
                     {bulkTotals.totalPieces < minMoq ? (
                       <p className="text-amber-400">
                         Бөөний захиалгын доод тоо ({minMoq} ш) хүрэхэд{' '}
@@ -417,14 +411,14 @@ export function BagAndCheckoutDrawer() {
                       return (
                         <div
                           key={item.id}
-                          className="bg-[#111319] border border-[#272A34] p-4 space-y-3"
+                          className="bg-[#111319] border border-[#272A34] rounded-2xl p-4 space-y-3"
                         >
                           <div className="flex gap-3.5">
                             <img
                               src={item.imageUrl}
                               alt={item.name}
                               referrerPolicy="no-referrer"
-                              className="w-16 h-20 object-cover bg-[#090A0E] border border-[#272A34] shrink-0"
+                              className="w-16 h-20 object-cover bg-[#090A0E] border border-[#272A34] rounded-xl shrink-0"
                             />
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between gap-2">
@@ -435,7 +429,7 @@ export function BagAndCheckoutDrawer() {
                                   type="button"
                                   aria-label={`${item.name} устгах`}
                                   onClick={() => removeBulkQuoteItem(item.id)}
-                                  className="text-[#A1A6B3] hover:text-red-400 p-1 cursor-pointer"
+                                  className="text-[#A1A6B3] hover:text-red-400 p-1 rounded-full cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -456,7 +450,7 @@ export function BagAndCheckoutDrawer() {
                             {sizeEntries.map(([sz, qty]) => (
                               <div
                                 key={sz}
-                                className="inline-flex items-center gap-1 bg-[#090A0E] border border-[#272A34] px-2 py-1 text-xs font-mono tabular-nums"
+                                className="inline-flex items-center gap-1 bg-[#090A0E] border border-[#272A34] rounded-xl px-2.5 py-1 text-xs font-mono tabular-nums"
                               >
                                 <span className="text-[#A1A6B3]">
                                   {isNoSizeKey(sz) ? 'Тоо' : sz}:
@@ -516,7 +510,7 @@ export function BagAndCheckoutDrawer() {
                     </label>
 
                     {appliedPromo ? (
-                      <div className="flex items-center justify-between bg-emerald-950/30 border border-emerald-500/30 px-3.5 py-2.5 text-xs">
+                      <div className="flex items-center justify-between bg-emerald-950/30 border border-emerald-500/30 rounded-2xl px-3.5 py-2.5 text-xs">
                         <div>
                           <span className="font-mono font-semibold text-emerald-300">
                             {appliedPromo.code}
@@ -544,11 +538,11 @@ export function BagAndCheckoutDrawer() {
                           value={promoInput}
                           onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                           placeholder="Жишээ: GRAD2026 эсвэл CORP10"
-                          className="flex-1 bg-[#111319] border border-[#272A34] px-3 py-2 text-xs font-mono text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#38BDF8]"
+                          className="flex-1 bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2 text-xs font-mono text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#38BDF8]"
                         />
                         <button
                           type="submit"
-                          className="px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
                         >
                           Хэрэглэх
                         </button>
@@ -621,7 +615,7 @@ export function BagAndCheckoutDrawer() {
                     setFormError(null);
                     setStep('submit');
                   }}
-                  className="w-full py-3.5 bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-sm font-semibold transition-colors cursor-pointer"
+                  className="w-full py-3.5 rounded-full bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-sm font-semibold transition-colors cursor-pointer"
                 >
                   {bulkTotals.totalPieces < minMoq
                     ? `Доод тоо ${minMoq} ширхэг хүрэх шаардлагатай`
@@ -639,7 +633,7 @@ export function BagAndCheckoutDrawer() {
             className="flex-1 overflow-y-auto px-6 py-5 space-y-6"
           >
             {/* Summary Pill Strip */}
-            <div className="bg-[#111319] border border-[#272A34] p-4 flex items-center justify-between gap-4 text-xs">
+            <div className="bg-[#111319] border border-[#272A34] rounded-2xl p-4 flex items-center justify-between gap-4 text-xs">
               <div>
                 <p className="text-[#A1A6B3]">Нийт тоо ширхэг · Хөнгөлөлт</p>
                 <p className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums mt-0.5">
@@ -655,12 +649,6 @@ export function BagAndCheckoutDrawer() {
               </div>
             </div>
 
-            {user?.emailVerified && (
-              <p className="text-xs text-emerald-400 bg-emerald-950/30 border border-emerald-500/20 px-3 py-2">
-                {user.email} хаягаар нэвтэрсэн тул энэ захиалга таны бүртгэлд холбогдоно.
-              </p>
-            )}
-
             {/* 1. Organization & Contact Details */}
             <div className="space-y-3.5">
               <h3 className="text-xs font-mono text-[#38BDF8]">
@@ -675,7 +663,7 @@ export function BagAndCheckoutDrawer() {
                   id="bulk-occasion"
                   value={selectedOccasion}
                   onChange={(e) => setSelectedOccasion(e.target.value as BulkOccasion)}
-                  className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                  className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                 >
                   {OCCASION_OPTIONS.map((occ) => (
                     <option key={occ} value={occ}>
@@ -696,55 +684,40 @@ export function BagAndCheckoutDrawer() {
                   value={organizationName}
                   onChange={(e) => setOrganizationName(e.target.value)}
                   placeholder={BULK_OCCASION_META[selectedOccasion].examplePlaceholder}
-                  className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                  className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="bulk-contact" className="block text-xs text-[#A1A6B3] mb-1">
+                  Хариуцах хүний нэр *
+                </label>
+                <input
+                  id="bulk-contact"
+                  type="text"
+                  required
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  placeholder="Жишээ: Б.Тэмүүлэн"
+                  className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="bulk-contact" className="block text-xs text-[#A1A6B3] mb-1">
-                    Хариуцах хүний нэр *
-                  </label>
-                  <input
-                    id="bulk-contact"
-                    type="text"
-                    required
-                    value={contactName}
-                    onChange={(e) => setContactName(e.target.value)}
-                    placeholder="Жишээ: Б.Тэмүүлэн"
-                    className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
-                  />
-                </div>
-                <div>
                   <label htmlFor="bulk-phone" className="block text-xs text-[#A1A6B3] mb-1">
-                    Утасны дугаар (8 орон) *
+                    Утасны дугаар (8 орон — захиалга хянах дугаар) *
                   </label>
                   <input
                     id="bulk-phone"
                     type="tel"
                     inputMode="numeric"
+                    maxLength={8}
                     required
                     value={contactPhone}
                     onChange={(e) => setContactPhone(sanitizePhoneInput(e.target.value))}
                     placeholder="88114090"
-                    className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm font-mono tabular-nums text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="bulk-email" className="block text-xs text-[#A1A6B3] mb-1">
-                    И-мэйл хаяг (Дижитал жишиг & нэхэмжлэх авах) *
-                  </label>
-                  <input
-                    id="bulk-email"
-                    type="email"
-                    required
-                    value={contactEmail}
-                    onChange={(e) => setContactEmail(e.target.value)}
-                    placeholder="coordinator@company.mn"
-                    className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm font-mono tabular-nums text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                   />
                 </div>
                 <div>
@@ -756,7 +729,7 @@ export function BagAndCheckoutDrawer() {
                     type="date"
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
-                    className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm font-mono text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                   />
                 </div>
               </div>
@@ -768,20 +741,20 @@ export function BagAndCheckoutDrawer() {
                 2. Чатаар дизайнаа тохирох мэдээлэл (Заавал биш)
               </h3>
               <p className="text-xs text-[#A1A6B3] leading-relaxed">
-                Лого, хатгамал, хэвлэлтийн бүх нарийн ширийнээ чатаар тохирно. Хурдан холбогдохын тулд Instagram/FB нэр эсвэл товч санаагаа үлдээж болно.
+                Лого, хатгамал, хэвлэлтийн бүх нарийн ширийнээ Instagram чатаар тохирно. Хурдан холбогдохын тулд Instagram нэр эсвэл товч санаагаа үлдээж болно.
               </p>
 
               <div>
                 <label htmlFor="bulk-design-link" className="block text-xs text-[#A1A6B3] mb-1">
-                  Таны Instagram / Facebook чатын нэр
+                  Таны Instagram нэр
                 </label>
                 <input
                   id="bulk-design-link"
                   type="text"
                   value={designLink}
                   onChange={(e) => setDesignLink(e.target.value)}
-                  placeholder="Жишээ: @class2026_mn эсвэл Facebook нэр"
-                  className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                  placeholder="Жишээ: @class2026_mn"
+                  className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
 
@@ -795,7 +768,7 @@ export function BagAndCheckoutDrawer() {
                   value={designNotes}
                   onChange={(e) => setDesignNotes(e.target.value)}
                   placeholder="Жишээ: Ангийн лого болон нурууны бичиглэлийг чатаар илгээнэ."
-                  className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                  className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
             </div>
@@ -816,7 +789,7 @@ export function BagAndCheckoutDrawer() {
                     required
                     value={city}
                     onChange={(e) => handleCityChange(e.target.value)}
-                    className="w-full bg-[#111319] border border-[#272A34] px-2.5 py-2.5 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3 py-2.5 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                   >
                     {MONGOLIA_LOCATIONS.map((loc) => (
                       <option key={loc.name} value={loc.name}>
@@ -835,7 +808,7 @@ export function BagAndCheckoutDrawer() {
                     required
                     value={district}
                     onChange={(e) => handleDistrictChange(e.target.value)}
-                    className="w-full bg-[#111319] border border-[#272A34] px-2.5 py-2.5 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3 py-2.5 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                   >
                     <option value="">Сонгох...</option>
                     {selectedCityObj.districts.map((d) => (
@@ -856,7 +829,7 @@ export function BagAndCheckoutDrawer() {
                     disabled={!selectedDistrictObj}
                     value={khoroo}
                     onChange={(e) => setKhoroo(e.target.value)}
-                    className="w-full bg-[#111319] border border-[#272A34] px-2.5 py-2.5 text-xs text-[#F3F4F6] disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3 py-2.5 text-xs text-[#F3F4F6] disabled:opacity-45 disabled:cursor-not-allowed focus:outline-none focus:border-[#38BDF8]"
                   >
                     <option value="">Сонгох...</option>
                     {(selectedDistrictObj?.subUnits || []).map((k) => (
@@ -880,7 +853,7 @@ export function BagAndCheckoutDrawer() {
                     value={building}
                     onChange={(e) => setBuilding(e.target.value)}
                     placeholder="Жишээ: Central Tower / МУИС 2-р байр"
-                    className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                   />
                 </div>
                 <div>
@@ -894,7 +867,7 @@ export function BagAndCheckoutDrawer() {
                     value={apartment}
                     onChange={(e) => setApartment(e.target.value)}
                     placeholder="Жишээ: 804 тоот / 302 анги"
-                    className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                   />
                 </div>
               </div>
@@ -909,7 +882,7 @@ export function BagAndCheckoutDrawer() {
                   value={extraNote}
                   onChange={(e) => setExtraNote(e.target.value)}
                   placeholder="Жишээ: Ажлын цагаар ресепшнд хүлээлгэж өгнө"
-                  className="w-full bg-[#111319] border border-[#272A34] px-3 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                  className="w-full bg-[#111319] border border-[#272A34] rounded-xl px-3.5 py-2.5 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
             </div>
@@ -928,7 +901,7 @@ export function BagAndCheckoutDrawer() {
                       key={m.id}
                       type="button"
                       onClick={() => setPaymentMode(m.id)}
-                      className={`w-full text-left p-3.5 border transition-colors cursor-pointer ${
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#2E90FA]/12 border-[#38BDF8]'
                           : 'bg-[#111319] border-[#272A34] hover:border-[#38BDF8]/50'
@@ -944,7 +917,7 @@ export function BagAndCheckoutDrawer() {
               </div>
 
               {paymentMode === 'deposit_transfer' && (
-                <div className="bg-[#111319] border border-[#272A34] p-4 space-y-4">
+                <div className="bg-[#111319] border border-[#272A34] rounded-2xl p-4 space-y-4">
                   <div className="space-y-2 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-[#A1A6B3]">
@@ -964,7 +937,7 @@ export function BagAndCheckoutDrawer() {
                       <button
                         type="button"
                         onClick={() => copyText('bankAcc', storeConfig.bankAccountNumber)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#272A34] hover:border-[#F3F4F6] text-[#F3F4F6] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[#272A34] hover:border-[#F3F4F6] text-[#F3F4F6] cursor-pointer"
                       >
                         {copiedKey === 'bankAcc' ? (
                           <Check className="w-3 h-3 text-emerald-400" />
@@ -982,7 +955,7 @@ export function BagAndCheckoutDrawer() {
                       <button
                         type="button"
                         onClick={() => copyText('holder', storeConfig.bankAccountHolder)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#272A34] hover:border-[#F3F4F6] text-[#F3F4F6] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[#272A34] hover:border-[#F3F4F6] text-[#F3F4F6] cursor-pointer"
                       >
                         {copiedKey === 'holder' ? (
                           <Check className="w-3 h-3 text-emerald-400" />
@@ -992,7 +965,7 @@ export function BagAndCheckoutDrawer() {
                         <span>{copiedKey === 'holder' ? 'Хуулсан' : 'Хуулах'}</span>
                       </button>
                     </div>
-                    <div className="bg-[#090A0E] border border-[#272A34] p-2.5 flex items-center justify-between gap-2">
+                    <div className="bg-[#090A0E] border border-[#272A34] rounded-xl p-2.5 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-[10px] text-[#A1A6B3]">Гүйлгээний утга</p>
                         <p className="font-mono text-xs text-[#F3F4F6] truncate">{suggestedMemo}</p>
@@ -1000,7 +973,7 @@ export function BagAndCheckoutDrawer() {
                       <button
                         type="button"
                         onClick={() => copyText('memo', suggestedMemo)}
-                        className="px-2.5 py-1 bg-[#F3F4F6] text-[#090A0E] text-[11px] font-semibold shrink-0 cursor-pointer"
+                        className="px-3 py-1 rounded-full bg-[#F3F4F6] text-[#090A0E] text-[11px] font-semibold shrink-0 cursor-pointer"
                       >
                         {copiedKey === 'memo' ? 'Хуулсан' : 'Хуулах'}
                       </button>
@@ -1016,7 +989,7 @@ export function BagAndCheckoutDrawer() {
                         id="co-bank"
                         value={senderBank}
                         onChange={(e) => setSenderBank(e.target.value)}
-                        className="w-full bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                        className="w-full bg-[#090A0E] border border-[#272A34] rounded-xl px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                       >
                         {MONGOLIAN_BANKS.map((bank) => (
                           <option key={bank} value={bank}>
@@ -1038,7 +1011,7 @@ export function BagAndCheckoutDrawer() {
                           value={customBankName}
                           onChange={(e) => setCustomBankName(e.target.value)}
                           placeholder="Жишээ: SocialPay, MonPay"
-                          className="w-full bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                          className="w-full bg-[#090A0E] border border-[#272A34] rounded-xl px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                         />
                       </div>
                     )}
@@ -1054,7 +1027,7 @@ export function BagAndCheckoutDrawer() {
                         value={senderAccountName}
                         onChange={(e) => setSenderAccountName(e.target.value)}
                         placeholder="Урьдчилгаа шилжүүлсэн хүний эсвэл байгууллагын нэр"
-                        className="w-full bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                        className="w-full bg-[#090A0E] border border-[#272A34] rounded-xl px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
                       />
                     </div>
 
@@ -1063,7 +1036,7 @@ export function BagAndCheckoutDrawer() {
                         type="checkbox"
                         checked={memoConfirmed}
                         onChange={(e) => setMemoConfirmed(e.target.checked)}
-                        className="mt-0.5 accent-[#38BDF8] w-4 h-4 shrink-0"
+                        className="mt-0.5 accent-[#38BDF8] w-4 h-4 rounded shrink-0"
                       />
                       <span className="leading-relaxed">
                         Гүйлгээний утга дээр <strong className="text-[#F3F4F6]">{suggestedMemo}</strong>{' '}
@@ -1076,18 +1049,18 @@ export function BagAndCheckoutDrawer() {
             </div>
 
             {/* Expandable Production Guarantee */}
-            <div className="border border-[#272A34] bg-[#111319]">
+            <div className="border border-[#272A34] bg-[#111319] rounded-2xl overflow-hidden">
               <button
                 type="button"
                 aria-expanded={policyExpanded}
                 onClick={() => setPolicyExpanded((p) => !p)}
-                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
+                className="w-full px-4 py-3 flex items-center justify-between text-xs font-medium text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
               >
                 <span>Үйлдвэрлэлийн баталгаа ба нөхцөл харах</span>
                 {policyExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
               {policyExpanded && (
-                <p className="px-3.5 pb-3 text-xs text-[#A1A6B3] leading-relaxed border-t border-[#272A34] pt-2.5">
+                <p className="px-4 pb-3.5 text-xs text-[#A1A6B3] leading-relaxed border-t border-[#272A34] pt-2.5">
                   {storeConfig.copy.policy_body}
                 </p>
               )}
@@ -1096,7 +1069,7 @@ export function BagAndCheckoutDrawer() {
             {formError && (
               <div
                 role="alert"
-                className="p-3 bg-red-950/60 border border-red-500/40 text-xs text-red-200"
+                className="p-3.5 rounded-2xl bg-red-950/60 border border-red-500/40 text-xs text-red-200"
               >
                 {formError}
               </div>
@@ -1105,7 +1078,7 @@ export function BagAndCheckoutDrawer() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-sm font-semibold transition-colors cursor-pointer"
+              className="w-full py-3.5 rounded-full bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-sm font-semibold transition-colors cursor-pointer"
             >
               {submitting
                 ? 'Захиалга илгээж байна...'
@@ -1121,41 +1094,24 @@ export function BagAndCheckoutDrawer() {
         {/* STEP 3: BULK ORDER CONFIRMATION RECEIPT */}
         {step === 'receipt' && completedOrder && (
           <div className="flex-1 overflow-y-auto px-6 py-8 space-y-6">
-            <div className="bg-emerald-950/30 border border-emerald-500/30 p-5 space-y-3">
+            <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-2xl p-5 space-y-3">
               <p className="text-xs font-mono text-emerald-400">
-                Захиалга бүртгэгдлээ · Хянах код бэлэн
+                Захиалга бүртгэгдлээ · Утасны дугаараар хянана
               </p>
               <div className="flex items-center justify-between gap-3">
                 <p
-                  data-testid="receipt-order-number"
-                  className="font-mono text-2xl font-bold text-[#F3F4F6] tracking-wide"
+                  data-testid="receipt-order-phone"
+                  className="font-mono text-2xl font-bold text-[#F3F4F6] tracking-wide tabular-nums"
                 >
-                  {completedOrder.orderNumber}
+                  {completedOrder.contactPhone}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => copyText('orderCode', completedOrder.orderNumber)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-xs font-medium text-[#F3F4F6] cursor-pointer shrink-0"
-                >
-                  {copiedKey === 'orderCode' ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Хуулсан</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-[#38BDF8]" />
-                      <span>Код хуулах</span>
-                    </>
-                  )}
-                </button>
               </div>
               <p className="text-xs text-[#A1A6B3] leading-relaxed">
-                Энэ кодоо хадгалж аваарай — ямар ч утас, компьютерээс захиалгын явцаа шалгах болон манай багтай чатаар дизайнаа тохироход ашиглана.
+                Та ямар ч утас, компьютерээс <strong className="font-mono text-[#F3F4F6]">{completedOrder.contactPhone}</strong> дугаараа оруулан захиалгын явц, тоо хэмжээгээ шууд шалгах боломжтой.
               </p>
             </div>
 
-            <div className="bg-[#111319] border border-[#272A34] p-4 space-y-2.5 text-xs">
+            <div className="bg-[#111319] border border-[#272A34] rounded-2xl p-4 space-y-2.5 text-xs">
               <div className="flex justify-between gap-2">
                 <span className="text-[#A1A6B3]">Байгууллага / Анги</span>
                 <span className="text-[#F3F4F6] font-medium text-right">
@@ -1202,7 +1158,7 @@ export function BagAndCheckoutDrawer() {
                   href={storeConfig.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 bg-[#2E90FA] hover:bg-[#38BDF8] text-white text-sm font-semibold transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#2E90FA] hover:bg-[#38BDF8] text-white text-sm font-semibold transition-colors"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Instagram чатаар дизайнаа тохирох</span>
@@ -1211,17 +1167,18 @@ export function BagAndCheckoutDrawer() {
               <button
                 type="button"
                 onClick={() => {
+                  const phone = completedOrder.contactPhone;
                   closeDrawer();
-                  setIsTrackingOpen(true);
+                  openTrackingWithPhone(phone);
                 }}
-                className="w-full py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-sm font-semibold transition-colors cursor-pointer"
+                className="w-full py-3 rounded-full bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-sm font-semibold transition-colors cursor-pointer"
               >
                 Захиалгын явц хянах
               </button>
               <button
                 type="button"
                 onClick={closeDrawer}
-                className="w-full py-2.5 border border-[#272A34] hover:border-[#F3F4F6] text-[#F3F4F6] text-sm font-medium transition-colors cursor-pointer"
+                className="w-full py-2.5 rounded-full border border-[#272A34] hover:border-[#F3F4F6] text-[#F3F4F6] text-sm font-medium transition-colors cursor-pointer"
               >
                 Студи рүү буцах
               </button>

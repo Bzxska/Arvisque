@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, MessageCircle, X } from 'lucide-react';
+import { ArrowRight, MessageCircle, Ruler, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BULK_OCCASION_META } from '../data/defaults';
 
@@ -57,14 +57,11 @@ export function PastWorkDetailModal() {
   const showFallback = !activePhoto || failedSrcs[activePhoto];
 
   const handleStartMatchingOrder = () => {
+    if (!matchedProduct) return;
     setSelectedOccasion(selectedPastWork.occasion);
     const qty = Math.max(15, selectedPastWork.quantityProduced || 20);
     setSelectedPastWork(null);
-    if (matchedProduct) {
-      openProductWithQty(matchedProduct, qty);
-    } else {
-      navigate('collection');
-    }
+    openProductWithQty(matchedProduct, qty);
   };
 
   return (
@@ -76,14 +73,14 @@ export function PastWorkDetailModal() {
       onClick={() => setSelectedPastWork(null)}
     >
       <div
-        className="relative w-full max-w-5xl bg-[#111319] border border-[#272A34] my-auto max-h-[94vh] overflow-y-auto"
+        className="relative w-full max-w-5xl rounded-3xl overflow-hidden bg-[#111319] border border-[#272A34] my-auto max-h-[94vh] overflow-y-auto shadow-[0_28px_80px_rgba(0,0,0,0.7)]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           aria-label="Дэлгэрэнгүй цонх хаах"
           onClick={() => setSelectedPastWork(null)}
-          className="absolute top-4 right-4 z-10 p-2 bg-[#090A0E]/90 hover:bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full flex items-center justify-center bg-[#090A0E]/90 hover:bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -91,7 +88,7 @@ export function PastWorkDetailModal() {
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left Column: Primary Studio Image + Gallery Strip */}
           <div className="lg:col-span-7 bg-[#090A0E] p-5 sm:p-6 flex flex-col gap-4 border-b lg:border-b-0 lg:border-r border-[#272A34]">
-            <div className="aspect-[4/3] w-full overflow-hidden bg-[#111319] border border-[#272A34] relative">
+            <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#111319] border border-[#272A34] relative">
               {showFallback ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#161B26] via-[#0E1118] to-[#090A0E] text-[#A1A6B3]">
                   <svg width="40" height="40" viewBox="0 0 24 24" fill="none" className="opacity-60">
@@ -119,7 +116,7 @@ export function PastWorkDetailModal() {
                     type="button"
                     aria-label={`Зураг ${idx + 1} харах`}
                     onClick={() => setActivePhotoIndex(idx)}
-                    className={`aspect-[4/3] overflow-hidden border transition-opacity cursor-pointer bg-[#111319] ${
+                    className={`aspect-[4/3] rounded-xl overflow-hidden border transition-opacity cursor-pointer bg-[#111319] ${
                       activePhotoIndex === idx
                         ? 'border-[#38BDF8] opacity-100'
                         : 'border-[#272A34] opacity-55 hover:opacity-100'
@@ -137,7 +134,7 @@ export function PastWorkDetailModal() {
             )}
           </div>
 
-          {/* Right Column: Production Specs & Matching Order CTA */}
+          {/* Right Column: Production Specs & Chat CTA */}
           <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-6">
             <div className="space-y-5">
               <div className="space-y-2 pr-8">
@@ -158,7 +155,7 @@ export function PastWorkDetailModal() {
 
               <div className="border-t border-b border-[#272A34] py-4 space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-4">
-                  <span className="text-[#A1A6B3] shrink-0">Суурь загвар</span>
+                  <span className="text-[#A1A6B3] shrink-0">Загвар ба даавуу</span>
                   <span className="text-[#F3F4F6] text-right font-medium">
                     {selectedPastWork.garmentSummary}
                   </span>
@@ -185,25 +182,47 @@ export function PastWorkDetailModal() {
             </div>
 
             <div className="space-y-2.5 pt-2">
-              <button
-                type="button"
-                onClick={handleStartMatchingOrder}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span>Ижил загвараар үнийн санал авах</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              {matchedProduct && (
+                <button
+                  type="button"
+                  onClick={handleStartMatchingOrder}
+                  className="w-full rounded-full inline-flex items-center justify-center gap-2 py-3.5 px-5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span>Ижил загвараар тоо, хэмжээ өгөх</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
 
               {storeConfig.instagramUrl && (
                 <a
                   href={storeConfig.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-medium transition-colors whitespace-nowrap"
+                  className={`w-full rounded-full inline-flex items-center justify-center gap-2 py-3.5 px-5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                    matchedProduct
+                      ? 'bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6]'
+                      : 'bg-[#F3F4F6] hover:bg-white text-[#090A0E]'
+                  }`}
                 >
-                  <MessageCircle className="w-4 h-4 text-[#38BDF8]" />
-                  <span>Төстэй дизайн чатаар асуух</span>
+                  <MessageCircle
+                    className={`w-4 h-4 ${matchedProduct ? 'text-[#38BDF8]' : 'text-[#090A0E]'}`}
+                  />
+                  <span>Төстэй дизайн Instagram чатаар асуух</span>
                 </a>
+              )}
+
+              {!matchedProduct && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPastWork(null);
+                    navigate('sizing');
+                  }}
+                  className="w-full rounded-full inline-flex items-center justify-center gap-2 py-3 px-5 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Ruler className="w-4 h-4 text-[#38BDF8]" />
+                  <span>Хэмжээ тооцоолуур шалгах</span>
+                </button>
               )}
             </div>
           </div>

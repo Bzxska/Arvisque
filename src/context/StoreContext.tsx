@@ -13,7 +13,6 @@ import {
   DEFAULT_BULK_TIERS,
   DEFAULT_STORE_CONFIG,
   SAMPLE_PAST_WORKS,
-  SAMPLE_PRODUCTS,
 } from '../data/defaults';
 import {
   calculateBulkQuoteTotals,
@@ -104,6 +103,9 @@ interface StoreContextValue {
   setIsBagOpen: (open: boolean) => void;
   isTrackingOpen: boolean;
   setIsTrackingOpen: (open: boolean) => void;
+  trackingLookupSeed: string | null;
+  clearTrackingLookupSeed: () => void;
+  openTrackingWithPhone: (phone: string) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 
@@ -237,6 +239,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const [isBagOpen, setIsBagOpen] = useState(false);
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
+  const [trackingLookupSeed, setTrackingLookupSeed] = useState<string | null>(null);
+  const clearTrackingLookupSeed = useCallback(() => setTrackingLookupSeed(null), []);
+  const openTrackingWithPhone = useCallback((phone: string) => {
+    const digits = phone.replace(/\D/g, '').slice(0, 8);
+    setTrackingLookupSeed(digits || null);
+    setIsTrackingOpen(true);
+  }, []);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -401,13 +410,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [navigate]
   );
 
-  const isUsingPreviewCatalog = !productsLoading && firestoreProducts.length === 0;
+  const isUsingPreviewCatalog = false;
   const isUsingPreviewPastWorks = !pastWorksLoading && firestorePastWorks.length === 0;
 
-  const products = useMemo<Product[]>(() => {
-    if (firestoreProducts.length > 0) return firestoreProducts;
-    return SAMPLE_PRODUCTS as Product[];
-  }, [firestoreProducts]);
+  const products = useMemo<Product[]>(() => firestoreProducts, [firestoreProducts]);
 
   const pastWorks = useMemo<PastWork[]>(() => {
     if (firestorePastWorks.length > 0) return firestorePastWorks;
@@ -877,6 +883,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setIsBagOpen,
     isTrackingOpen,
     setIsTrackingOpen,
+    trackingLookupSeed,
+    clearTrackingLookupSeed,
+    openTrackingWithPhone,
     toastMessage,
     showToast,
     sessionBulkOrders,

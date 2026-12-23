@@ -45,6 +45,7 @@ export function SizingPage() {
   const [selectedProductId, setSelectedProductId] = useState<string>(
     activeProducts[0]?.id || ''
   );
+  const [fallbackCategory, setFallbackCategory] = useState<'tops' | 'tees' | 'bottoms'>('tops');
 
   // Group Size Distribution Planner state
   const [groupHeadcount, setGroupHeadcount] = useState<number>(35);
@@ -62,15 +63,28 @@ export function SizingPage() {
     [activeProducts, selectedProductId]
   );
 
+  const syntheticGarment = useMemo(() => {
+    if (selectedGarment) return selectedGarment;
+    const categoryLabel =
+      fallbackCategory === 'tees'
+        ? 'Футболк'
+        : fallbackCategory === 'bottoms'
+        ? 'Өмд'
+        : 'Малгайтай цамц';
+    return { category: categoryLabel, customSizeChart: null } as unknown as NonNullable<
+      typeof selectedGarment
+    >;
+  }, [selectedGarment, fallbackCategory]);
+
   const recommendation = useMemo(
     () =>
       recommendSizeForGarment(
         customerHeight,
         customerWeight,
-        selectedGarment,
+        syntheticGarment,
         storeConfig.sizeCharts
       ),
-    [customerHeight, customerWeight, selectedGarment, storeConfig.sizeCharts]
+    [customerHeight, customerWeight, syntheticGarment, storeConfig.sizeCharts]
   );
 
   const hasCustomChart = Boolean(
@@ -87,7 +101,7 @@ export function SizingPage() {
     } else {
       setActiveChartTab(recommendation.chartMode);
     }
-  }, [selectedGarment?.id, hasCustomChart, recommendation.chartMode]);
+  }, [selectedGarment?.id, fallbackCategory, hasCustomChart, recommendation.chartMode]);
 
   const tiers = useMemo(
     () =>
@@ -100,9 +114,11 @@ export function SizingPage() {
   const groupSizes = useMemo(() => {
     const sizes = selectedGarment?.sizes?.length
       ? selectedGarment.sizes
+      : fallbackCategory === 'bottoms'
+      ? ['S', 'M', 'L', 'XL']
       : ['XS', 'S', 'M', 'L', 'XL', '2XL'];
     return distributeGroupSizes(groupHeadcount, groupProfile, sizes);
-  }, [groupHeadcount, groupProfile, selectedGarment]);
+  }, [groupHeadcount, groupProfile, selectedGarment, fallbackCategory]);
 
   const groupTier = useMemo(
     () => resolveVolumeTier(groupHeadcount, tiers),
@@ -115,7 +131,14 @@ export function SizingPage() {
   const groupEstimatedTotal = groupUnitPrice * groupHeadcount;
 
   const handleCopyGroupPlan = async () => {
-    const summary = `${selectedGarment?.name || 'Загвар'} (${groupHeadcount} ш): ${formatSizeBreakdownText(groupSizes)}`;
+    const garmentLabel =
+      selectedGarment?.name ||
+      (fallbackCategory === 'tees'
+        ? 'Футболк'
+        : fallbackCategory === 'bottoms'
+        ? 'Өмд'
+        : 'Малгайтай цамц / Хүрэм');
+    const summary = `${garmentLabel} (${groupHeadcount} ш): ${formatSizeBreakdownText(groupSizes)}`;
     try {
       await navigator.clipboard.writeText(summary);
       setCopiedGroup(true);
@@ -197,26 +220,51 @@ export function SizingPage() {
         {/* 1. INDIVIDUAL HEIGHT & WEIGHT CALCULATOR */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Inputs */}
-          <div className="lg:col-span-6 bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-7 sm:p-8 space-y-7">
+          <div className="lg:col-span-6 rounded-3xl bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-7 sm:p-8 space-y-7">
             <div className="space-y-2">
               <label
-                htmlFor="sizing-garment-select"
+                htmlFor={activeProducts.length > 0 ? 'sizing-garment-select' : undefined}
                 className="block text-xs font-medium text-[#A1A6B3]"
               >
                 <EditableText copyKey="sizing_select_label" as="span" />
               </label>
-              <select
-                id="sizing-garment-select"
-                value={selectedGarment?.id || ''}
-                onChange={(e) => setSelectedProductId(e.target.value)}
-                className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-3 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
-              >
-                {activeProducts.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — Суурь {formatMnt(p.price, storeConfig.currency)}
-                  </option>
-                ))}
-              </select>
+              {activeProducts.length > 0 ? (
+                <select
+                  id="sizing-garment-select"
+                  value={selectedGarment?.id || ''}
+                  onChange={(e) => setSelectedProductId(e.target.value)}
+                  className="w-full rounded-xl bg-[#090A0E] border border-[#272A34] px-3.5 py-3 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#38BDF8]"
+                >
+                  {activeProducts.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — Суурь {formatMnt(p.price, storeConfig.currency)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ['tops', 'Цамц / Хүрэм'],
+                      ['tees', 'Футболк'],
+                      ['bottoms', 'Өмд'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFallbackCategory(key)}
+                      className={`rounded-xl px-3 py-2.5 text-xs border transition-colors cursor-pointer ${
+                        fallbackCategory === key
+                          ? 'bg-[#2E90FA] border-[#38BDF8] text-white font-semibold'
+                          : 'bg-[#090A0E] border-[#272A34] text-[#A1A6B3] hover:text-[#F3F4F6]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Height Input + Slider */}
@@ -233,7 +281,7 @@ export function SizingPage() {
                     max={220}
                     value={customerHeight}
                     onChange={(e) => setCustomerHeight(Number(e.target.value) || 170)}
-                    className="w-24 bg-[#090A0E] border border-[#272A34] px-3 py-1.5 text-right font-mono text-sm text-[#F3F4F6] tabular-nums focus:outline-none focus:border-[#38BDF8]"
+                    className="w-24 rounded-xl bg-[#090A0E] border border-[#272A34] px-3 py-1.5 text-right font-mono text-sm text-[#F3F4F6] tabular-nums focus:outline-none focus:border-[#38BDF8]"
                   />
                   <span className="text-xs text-[#A1A6B3]">см</span>
                 </div>
@@ -268,7 +316,7 @@ export function SizingPage() {
                     max={160}
                     value={customerWeight}
                     onChange={(e) => setCustomerWeight(Number(e.target.value) || 70)}
-                    className="w-24 bg-[#090A0E] border border-[#272A34] px-3 py-1.5 text-right font-mono text-sm text-[#F3F4F6] tabular-nums focus:outline-none focus:border-[#38BDF8]"
+                    className="w-24 rounded-xl bg-[#090A0E] border border-[#272A34] px-3 py-1.5 text-right font-mono text-sm text-[#F3F4F6] tabular-nums focus:outline-none focus:border-[#38BDF8]"
                   />
                   <span className="text-xs text-[#A1A6B3]">кг</span>
                 </div>
@@ -291,7 +339,7 @@ export function SizingPage() {
           </div>
 
           {/* Right Live Recommendation Output */}
-          <div className="lg:col-span-6 bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-7 sm:p-8 space-y-6">
+          <div className="lg:col-span-6 rounded-3xl bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-7 sm:p-8 space-y-6">
             <div className="flex items-start justify-between gap-4 border-b border-[#272A34] pb-5">
               <div className="space-y-1">
                 <EditableText
@@ -300,7 +348,12 @@ export function SizingPage() {
                   className="text-xs font-mono text-[#A1A6B3]"
                 />
                 <p className="text-sm text-[#F3F4F6]">
-                  {selectedGarment?.name || 'Сонгосон загвар'}{' '}
+                  {selectedGarment?.name ||
+                    (fallbackCategory === 'tees'
+                      ? 'Футболк'
+                      : fallbackCategory === 'bottoms'
+                      ? 'Өмд'
+                      : 'Дээд хувцас (Худи / Хүрэм)')}{' '}
                   <span className="text-[#A1A6B3]">
                     · {recommendation.isCustomChart ? 'Тусгай хүснэгт' : 'Ангиллын хүснэгт'}
                   </span>
@@ -322,7 +375,7 @@ export function SizingPage() {
                     href={storeConfig.instagramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-6 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold transition-colors"
+                    className="inline-flex items-center gap-2 rounded-full px-6 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold transition-colors"
                   >
                     <span>Тусгай хэмжээгээр зөвлөлдөх</span>
                     <ExternalLink className="w-4 h-4" />
@@ -352,7 +405,7 @@ export function SizingPage() {
                 {recommendation.matchedRow && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-center">
                     {recommendation.matchedRow.chest !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                         <p className="text-[11px] text-[#A1A6B3]">Цээж (хагас)</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.chest} см
@@ -360,7 +413,7 @@ export function SizingPage() {
                       </div>
                     )}
                     {recommendation.matchedRow.shoulder !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                         <p className="text-[11px] text-[#A1A6B3]">Мөр</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.shoulder} см
@@ -368,7 +421,7 @@ export function SizingPage() {
                       </div>
                     )}
                     {recommendation.matchedRow.waist !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                         <p className="text-[11px] text-[#A1A6B3]">Бүсэлхий</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.waist} см
@@ -376,7 +429,7 @@ export function SizingPage() {
                       </div>
                     )}
                     {recommendation.matchedRow.thigh !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                         <p className="text-[11px] text-[#A1A6B3]">Гуя</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.thigh} см
@@ -384,7 +437,7 @@ export function SizingPage() {
                       </div>
                     )}
                     {recommendation.matchedRow.length !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                         <p className="text-[11px] text-[#A1A6B3]">Урт</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.length} см
@@ -392,7 +445,7 @@ export function SizingPage() {
                       </div>
                     )}
                     {recommendation.matchedRow.sleeve !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                         <p className="text-[11px] text-[#A1A6B3]">Ханцуй</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.sleeve} см
@@ -400,7 +453,7 @@ export function SizingPage() {
                       </div>
                     )}
                     {recommendation.matchedRow.inseam !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                         <p className="text-[11px] text-[#A1A6B3]">Дотор урт</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.inseam} см
@@ -408,7 +461,7 @@ export function SizingPage() {
                       </div>
                     )}
                     {recommendation.matchedRow.circumference !== undefined && (
-                      <div className="bg-[#090A0E] border border-[#272A34] p-3 col-span-2">
+                      <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3 col-span-2">
                         <p className="text-[11px] text-[#A1A6B3]">Тойрог</p>
                         <p className="font-mono text-base font-medium text-[#F3F4F6] tabular-nums mt-0.5">
                           {recommendation.matchedRow.circumference} см
@@ -426,7 +479,7 @@ export function SizingPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedProduct(selectedGarment)}
-                      className="inline-flex items-center justify-center gap-2 px-7 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer"
                     >
                       <SlidersHorizontal className="w-4 h-4 text-[#2E90FA]" />
                       <span>Энэ загварын бөөний тохиргоо нээх</span>
@@ -439,7 +492,7 @@ export function SizingPage() {
         </div>
 
         {/* 2. GROUP SIZE DISTRIBUTION PLANNER FOR COORDINATORS */}
-        <section className="bg-[#111319]/90 border border-[#272A34] p-6 sm:p-8 space-y-6">
+        <section className="rounded-3xl bg-[#111319]/90 border border-[#272A34] p-6 sm:p-8 space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#272A34] pb-5">
             <div className="space-y-1">
               <p className="font-mono text-[11px] text-[#38BDF8] uppercase tracking-wider flex items-center gap-2">
@@ -450,7 +503,7 @@ export function SizingPage() {
                 Бүлгийн хэмжээ хуваарилах тооцоолуур
               </h2>
               <p className="text-xs sm:text-sm text-[#A1A6B3]">
-                Гишүүн бүрийн хэмжээг цуглуулж амжаагүй бол нийт хүний тооноос урьдчилсан XS–2XL хуваарилалт болон төсөв тооцоолоорой.
+                Гишүүн бүрийн хэмжээг цуглуулж амжаагүй бол нийт хүний тооноос урьдчилсан XS–2XL хуваарилалт болон хөнгөлөлтийн шатлалаа харна уу.
               </p>
             </div>
           </div>
@@ -471,7 +524,7 @@ export function SizingPage() {
                     onChange={(e) =>
                       setGroupHeadcount(Math.max(15, Math.min(1000, Number(e.target.value) || 15)))
                     }
-                    className="w-28 bg-[#090A0E] border border-[#272A34] px-3 py-2 font-mono text-base text-[#F3F4F6] tabular-nums focus:outline-none focus:border-[#38BDF8]"
+                    className="w-28 rounded-xl bg-[#090A0E] border border-[#272A34] px-3 py-2 font-mono text-base text-[#F3F4F6] tabular-nums focus:outline-none focus:border-[#38BDF8]"
                   />
                   <div className="flex flex-wrap gap-1.5">
                     {[20, 35, 50, 100].map((n) => (
@@ -479,7 +532,7 @@ export function SizingPage() {
                         key={n}
                         type="button"
                         onClick={() => setGroupHeadcount(n)}
-                        className={`px-2.5 py-1.5 text-xs font-mono border cursor-pointer ${
+                        className={`rounded-full px-3 py-1.5 text-xs font-mono border cursor-pointer transition-colors ${
                           groupHeadcount === n
                             ? 'bg-[#2E90FA] border-[#38BDF8] text-white font-semibold'
                             : 'bg-[#090A0E] border-[#272A34] text-[#A1A6B3] hover:text-[#F3F4F6]'
@@ -506,7 +559,7 @@ export function SizingPage() {
                       key={key}
                       type="button"
                       onClick={() => setGroupProfile(key)}
-                      className={`px-2.5 py-2 text-xs border transition-colors cursor-pointer ${
+                      className={`rounded-xl px-2.5 py-2 text-xs border transition-colors cursor-pointer ${
                         groupProfile === key
                           ? 'bg-[#F3F4F6] text-[#090A0E] border-[#F3F4F6] font-semibold'
                           : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:text-[#F3F4F6]'
@@ -519,12 +572,12 @@ export function SizingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-7 bg-[#090A0E] border border-[#272A34] p-5 space-y-5">
+            <div className="lg:col-span-7 rounded-2xl bg-[#090A0E] border border-[#272A34] p-5 space-y-5">
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
                 {Object.entries(groupSizes).map(([sz, qty]) => (
                   <div
                     key={sz}
-                    className="bg-[#111319] border border-[#272A34] p-3 text-center"
+                    className="rounded-xl bg-[#111319] border border-[#272A34] p-3 text-center"
                   >
                     <p className="font-mono text-xs text-[#A1A6B3]">{sz}</p>
                     <p className="font-mono text-xl font-semibold text-[#F3F4F6] tabular-nums mt-0.5">
@@ -536,23 +589,39 @@ export function SizingPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#272A34]">
                 <div className="text-xs font-mono tabular-nums space-y-0.5">
-                  <p className="text-[#A1A6B3]">
-                    {selectedGarment?.name} · Нэгж:{' '}
-                    <span className="text-[#38BDF8]">
-                      {formatMnt(groupUnitPrice, storeConfig.currency)}
-                    </span>
-                    {groupTier.discountPercent > 0 && ` (-${groupTier.discountPercent}%)`}
-                  </p>
-                  <p className="text-sm font-semibold text-[#F3F4F6]">
-                    Урьдчилсан төсөв: {formatMnt(groupEstimatedTotal, storeConfig.currency)}
-                  </p>
+                  {selectedGarment ? (
+                    <>
+                      <p className="text-[#A1A6B3]">
+                        {selectedGarment.name} · Нэгж:{' '}
+                        <span className="text-[#38BDF8]">
+                          {formatMnt(groupUnitPrice, storeConfig.currency)}
+                        </span>
+                        {groupTier.discountPercent > 0 && ` (-${groupTier.discountPercent}%)`}
+                      </p>
+                      <p className="text-sm font-semibold text-[#F3F4F6]">
+                        Урьдчилсан төсөв: {formatMnt(groupEstimatedTotal, storeConfig.currency)}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[#A1A6B3]">
+                        Нийт {groupHeadcount} ширхэг
+                        {groupTier.discountPercent > 0 && (
+                          <span className="text-[#38BDF8]"> · -{groupTier.discountPercent}% хөнгөлөлт</span>
+                        )}
+                      </p>
+                      <p className="text-xs text-[#A1A6B3] font-sans">
+                        Хуваарилалтаа хуулж Instagram чатаар илгээнэ үү
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={handleCopyGroupPlan}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] hover:border-[#38BDF8] text-xs text-[#F3F4F6] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 border border-[#272A34] hover:border-[#38BDF8] text-xs text-[#F3F4F6] transition-colors cursor-pointer"
                   >
                     {copiedGroup ? (
                       <>
@@ -571,7 +640,7 @@ export function SizingPage() {
                     <button
                       type="button"
                       onClick={handleAddGroupPlanToOrder}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2E90FA] hover:bg-[#1E7AE0] text-white text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 bg-[#2E90FA] hover:bg-[#1E7AE0] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <ClipboardPlus className="w-3.5 h-3.5" />
                       <span>Жагсаалтад нэмэх ({groupHeadcount} ш)</span>
@@ -597,7 +666,7 @@ export function SizingPage() {
             <div
               role="tablist"
               aria-label="Хэмжээний хүснэгтийн төрөл"
-              className="flex flex-wrap items-center justify-center gap-2"
+              className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl bg-[#111319]/90 border border-[#272A34]"
             >
               {tabOptions.map((tab) => {
                 const active = activeChartTab === tab.key;
@@ -608,10 +677,10 @@ export function SizingPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveChartTab(tab.key)}
-                    className={`px-4 py-2 text-xs font-medium transition-all whitespace-nowrap cursor-pointer border ${
+                    className={`rounded-xl px-4 py-2 text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
                       active
-                        ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold shadow-[0_0_16px_rgba(46,144,250,0.35)]'
-                        : 'bg-[#111319]/85 text-[#A1A6B3] border-[#272A34] hover:border-[#38BDF8]/60 hover:text-[#F3F4F6]'
+                        ? 'bg-[#2E90FA] text-white font-semibold shadow-[0_0_14px_rgba(46,144,250,0.3)]'
+                        : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
                     }`}
                   >
                     {tab.label}
@@ -621,7 +690,7 @@ export function SizingPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto bg-[#111319]/85 backdrop-blur-md border border-[#272A34]">
+          <div className="overflow-x-auto rounded-3xl bg-[#111319]/85 backdrop-blur-md border border-[#272A34]">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[#272A34] text-xs font-mono text-[#A1A6B3]">

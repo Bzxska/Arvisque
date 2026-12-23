@@ -481,10 +481,18 @@ export async function submitBulkOrder(
     updatedAt: serverTimestamp(),
   };
 
+  const phoneDigits = payload.contactPhone;
+  const phoneTrackingRef = doc(db, 'phoneOrders', phoneDigits, 'entries', orderId);
+  const phoneTrackingPayload = {
+    phoneKey: phoneDigits,
+    ...trackingPayload,
+  };
+
   try {
     const batch = writeBatch(db);
     batch.set(ref, payload);
     batch.set(trackingRef, trackingPayload);
+    batch.set(phoneTrackingRef, phoneTrackingPayload);
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `bulkOrders/${orderId}`);
@@ -513,6 +521,28 @@ export async function lookupOrderStatusByCode(
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `orderStatusIndex/${cleanCode}`);
+  }
+}
+
+export async function lookupOrdersByPhone(
+  rawPhone: string
+): Promise<OrderTrackingSnapshot[]> {
+  const cleanPhone = rawPhone.replace(/\D/g, '').slice(0, 8);
+  if (cleanPhone.length !== 8) return [];
+  try {
+    const q = query(collection(db, 'phoneOrders', cleanPhone, 'entries'), limit(30));
+    const snap = await getDocs(q);
+    const items: OrderTrackingSnapshot[] = snap.docs.map((d) => {
+      const raw = d.data() as Omit<OrderTrackingSnapshot, 'updatedAtMs'>;
+      const updatedTs = raw.updatedAt as { toMillis?: () => number } | undefined;
+      return {
+        ...raw,
+        updatedAtMs: typeof updatedTs?.toMillis === 'function' ? updatedTs.toMillis() : Date.now(),
+      };
+    });
+    return items.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `phoneOrders/${cleanPhone}/entries`);
   }
 }
 
@@ -575,17 +605,45 @@ export async function updateBulkOrderStatus(
     }
     await updateDoc(ref, patch);
 
-    // Sync PII-free cross-device tracking index if present
-    let code = orderNumber;
-    if (!code) {
-      const snap = await getDoc(ref);
-      code = snap.exists() ? String((snap.data() as BulkOrder).orderNumber || '') : '';
-    }
+    const snap = await getDoc(ref);
+    const orderData = snap.exists() ? (snap.data() as BulkOrder) : null;
+    const code = orderNumber || (orderData ? String(orderData.orderNumber || '') : '');
     if (code) {
       const idxRef = doc(db, 'orderStatusIndex', code);
       const idxSnap = await getDoc(idxRef);
       if (idxSnap.exists()) {
         await updateDoc(idxRef, patch);
+      }
+    }
+    const phoneDigits = orderData ? String(orderData.contactPhone || '').replace(/\D/g, '') : '';
+    if (phoneDigits.length === 8) {
+      const phoneRef = doc(db, 'phoneOrders', phoneDigits, 'entries', orderId);
+      const phoneSnap = await getDoc(phoneRef);
+      if (phoneSnap.exists()) {
+        await updateDoc(phoneRef, patch);
+      } else if (orderData) {
+        await setDoc(phoneRef, {
+          phoneKey: phoneDigits,
+          orderNumber: orderData.orderNumber,
+          orderId,
+          status: nextStatus,
+          occasion: orderData.occasion,
+          organizationName: orderData.organizationName,
+          totalPieces: orderData.totalPieces,
+          totalAmount: orderData.totalAmount,
+          targetDate: orderData.targetDate || '',
+          itemsSummary: (orderData.items || [])
+            .map((it) =>
+              `${it.name} (${it.color}) · ${formatSizeBreakdownText(it.sizeBreakdown)} = ${it.totalQty} ш`.slice(
+                0,
+                240
+              )
+            )
+            .slice(0, 30),
+          adminNote: adminNote !== undefined ? adminNote.slice(0, 1000) : orderData.adminNote || '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
       }
     }
   } catch (error) {
@@ -606,16 +664,22 @@ export async function updateBulkOrderAdminNote(
     };
     await updateDoc(ref, patch);
 
-    let code = orderNumber;
-    if (!code) {
-      const snap = await getDoc(ref);
-      code = snap.exists() ? String((snap.data() as BulkOrder).orderNumber || '') : '';
-    }
+    const snap = await getDoc(ref);
+    const orderData = snap.exists() ? (snap.data() as BulkOrder) : null;
+    const code = orderNumber || (orderData ? String(orderData.orderNumber || '') : '');
     if (code) {
       const idxRef = doc(db, 'orderStatusIndex', code);
       const idxSnap = await getDoc(idxRef);
       if (idxSnap.exists()) {
         await updateDoc(idxRef, patch);
+      }
+    }
+    const phoneDigits = orderData ? String(orderData.contactPhone || '').replace(/\D/g, '') : '';
+    if (phoneDigits.length === 8) {
+      const phoneRef = doc(db, 'phoneOrders', phoneDigits, 'entries', orderId);
+      const phoneSnap = await getDoc(phoneRef);
+      if (phoneSnap.exists()) {
+        await updateDoc(phoneRef, patch);
       }
     }
   } catch (error) {
@@ -626,14 +690,16 @@ export async function updateBulkOrderAdminNote(
 export async function deleteBulkOrderById(orderId: string, orderNumber?: string): Promise<void> {
   try {
     const ref = doc(db, 'bulkOrders', orderId);
-    let code = orderNumber;
-    if (!code) {
-      const snap = await getDoc(ref);
-      code = snap.exists() ? String((snap.data() as BulkOrder).orderNumber || '') : '';
-    }
+    const snap = await getDoc(ref);
+    const orderData = snap.exists() ? (snap.data() as BulkOrder) : null;
+    const code = orderNumber || (orderData ? String(orderData.orderNumber || '') : '');
+    const phoneDigits = orderData ? String(orderData.contactPhone || '').replace(/\D/g, '') : '';
     await deleteDoc(ref);
     if (code) {
       await deleteDoc(doc(db, 'orderStatusIndex', code)).catch(() => {});
+    }
+    if (phoneDigits.length === 8) {
+      await deleteDoc(doc(db, 'phoneOrders', phoneDigits, 'entries', orderId)).catch(() => {});
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `bulkOrders/${orderId}`);

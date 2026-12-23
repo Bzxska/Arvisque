@@ -164,14 +164,14 @@ export function ProductDetailModal() {
       onClick={() => setSelectedProduct(null)}
     >
       <div
-        className="relative w-full max-w-5xl bg-[#111319] border border-[#272A34] my-auto max-h-[94vh] overflow-y-auto"
+        className="relative w-full max-w-5xl rounded-3xl overflow-hidden bg-[#111319] border border-[#272A34] my-auto max-h-[94vh] overflow-y-auto shadow-[0_28px_80px_rgba(0,0,0,0.7)]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           aria-label="Загварын тохиргоо хаах"
           onClick={() => setSelectedProduct(null)}
-          className="absolute top-4 right-4 z-10 p-2 bg-[#090A0E]/85 hover:bg-[#090A0E] border border-[#272A34] text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full flex items-center justify-center bg-[#090A0E]/85 hover:bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -179,7 +179,7 @@ export function ProductDetailModal() {
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left Column: Studio Visuals & Specs */}
           <div className="lg:col-span-5 bg-[#090A0E] p-5 sm:p-6 flex flex-col gap-4 border-b lg:border-b-0 lg:border-r border-[#272A34]">
-            <div className="aspect-[4/5] w-full overflow-hidden bg-[#111319] border border-[#272A34]">
+            <div className="aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#111319] border border-[#272A34]">
               {photos[activePhotoIndex] ? (
                 <img
                   src={photos[activePhotoIndex]}
@@ -202,7 +202,7 @@ export function ProductDetailModal() {
                     type="button"
                     aria-label={`Зураг ${idx + 1} харах`}
                     onClick={() => setActivePhotoIndex(idx)}
-                    className={`aspect-square overflow-hidden border transition-opacity cursor-pointer ${
+                    className={`aspect-square rounded-xl overflow-hidden border transition-opacity cursor-pointer ${
                       activePhotoIndex === idx
                         ? 'border-[#38BDF8] opacity-100'
                         : 'border-[#272A34] opacity-55 hover:opacity-100'
@@ -231,7 +231,7 @@ export function ProductDetailModal() {
             </div>
 
             {apparelEligible && effectiveChart && (
-              <div className="bg-[#111319] border border-[#272A34] p-3 flex items-center justify-between gap-3">
+              <div className="rounded-2xl bg-[#111319] border border-[#272A34] p-3.5 flex items-center justify-between gap-3">
                 <div className="text-left">
                   <p className="text-xs font-medium text-[#F3F4F6]">Хэмжээний хүснэгт & Тооцоолуур</p>
                   <p className="text-[11px] text-[#A1A6B3]">
@@ -244,7 +244,7 @@ export function ProductDetailModal() {
                     setSelectedProduct(null);
                     navigate('sizing');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#F3F4F6] border border-[#272A34] hover:border-[#38BDF8] transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs text-[#F3F4F6] border border-[#272A34] hover:border-[#38BDF8] transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Ruler className="w-3.5 h-3.5 text-[#38BDF8]" />
                   <span>Харах</span>
@@ -273,9 +273,9 @@ export function ProductDetailModal() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-medium text-[#F3F4F6]">
-                    1. Тоо ширхгийн үнийн сонголт (дарж тоо сонгоно)
+                    1. Тоо ширхгийн үнэ
                   </label>
-                  <span className="text-[11px] font-mono text-[#A1A6B3]">1 ширхгийн үнэ</span>
+                  <span className="text-[11px] font-mono text-[#A1A6B3]">1 ш үнэ</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {resolvedTiers.map((tier, idx) => {
@@ -286,7 +286,7 @@ export function ProductDetailModal() {
                         key={`${tier.minQty}-${idx}`}
                         type="button"
                         onClick={() => applyPreset(tier.minQty)}
-                        className={`p-3 border text-center transition-colors cursor-pointer ${
+                        className={`rounded-2xl p-3 border text-center transition-colors cursor-pointer ${
                           isActiveTier
                             ? 'bg-[#2E90FA]/18 border-[#38BDF8]'
                             : 'bg-[#090A0E] border-[#272A34] hover:border-[#38BDF8]/65'
@@ -299,7 +299,7 @@ export function ProductDetailModal() {
                           {formatMnt(tier.unitPrice, storeConfig.currency)}
                         </p>
                         <p className="font-mono text-[10px] text-[#38BDF8] mt-0.5">
-                          {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : 'Суурь үнэ'}
+                          {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : 'Суурь'}
                         </p>
                       </button>
                     );
@@ -310,7 +310,7 @@ export function ProductDetailModal() {
               {/* Step 2: Basic Garment Color */}
               <div className="space-y-2 pt-2 border-t border-[#272A34]">
                 <label className="block text-xs font-medium text-[#F3F4F6]">
-                  2. Үндсэн өнгө (нарийн өнгө, дизайнаа чатаар тохирно)
+                  2. Өнгө
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {availableColors.map((col) => {
@@ -320,7 +320,7 @@ export function ProductDetailModal() {
                         key={col}
                         type="button"
                         onClick={() => setSelectedColor(col)}
-                        className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                        className={`rounded-full px-3.5 py-1.5 text-xs border transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#F3F4F6] text-[#090A0E] border-[#F3F4F6] font-semibold'
                             : 'bg-[#090A0E] text-[#D4D7DF] border-[#272A34] hover:border-[#38BDF8]/70'
@@ -337,7 +337,7 @@ export function ProductDetailModal() {
               <div className="space-y-3 pt-2 border-t border-[#272A34]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-medium text-[#F3F4F6]">
-                    3. Хэмжээ ба тоо ширхэг
+                    3. Нийт тоо ба Хэмжээ
                   </label>
                   <button
                     type="button"
@@ -349,11 +349,11 @@ export function ProductDetailModal() {
                 </div>
 
                 {noSize ? (
-                  <div className="flex items-center gap-3 bg-[#090A0E] border border-[#272A34] p-3">
+                  <div className="flex items-center gap-3 rounded-2xl bg-[#090A0E] border border-[#272A34] p-3">
                     <span className="text-xs text-[#A1A6B3] flex-1">
-                      Чөлөөт хэмжээний нийт ширхэг:
+                      Нийт ширхэг:
                     </span>
-                    <div className="inline-flex items-center border border-[#272A34] bg-[#111319]">
+                    <div className="inline-flex items-center rounded-xl border border-[#272A34] bg-[#111319]">
                       <button
                         type="button"
                         aria-label="Тоо хасах"
@@ -398,7 +398,7 @@ export function ProductDetailModal() {
                       return (
                         <div
                           key={size}
-                          className={`border p-2 flex flex-col items-center gap-1.5 ${
+                          className={`rounded-xl border p-2 flex flex-col items-center gap-1.5 ${
                             val > 0
                               ? 'bg-[#090A0E] border-[#2E90FA]/60'
                               : 'bg-[#090A0E]/70 border-[#272A34]'
@@ -442,17 +442,17 @@ export function ProductDetailModal() {
               </div>
 
               {/* Chat-First Design Callout */}
-              <div className="bg-[#090A0E] border border-[#272A34] p-3.5 flex items-start gap-3">
-                <MessageCircle className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
-                <p className="text-xs text-[#A1A6B3] leading-relaxed">
-                  Лого, хатгамал, хэвлэлтийн байрлал болон нарийн дизайнаа захиалгаа бүртгэж код авсны дараа манай багтай шууд чатаар тохирно.
+              <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 flex items-center gap-2.5">
+                <MessageCircle className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                <p className="text-xs text-[#A1A6B3]">
+                  Дизайнаа чатаар баталсны дараа оёдол, хэвлэлд орно.
                 </p>
               </div>
             </div>
 
             {/* Live Pricing Summary & CTA */}
             <div className="pt-4 border-t border-[#272A34] space-y-3">
-              <div className="bg-[#090A0E] border border-[#272A34] p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-2xl bg-[#090A0E] border border-[#272A34] p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <p className="text-xs text-[#A1A6B3] font-mono tabular-nums">
                     Энэ багц: <strong className="text-[#F3F4F6]">{batchQty} ш</strong>
@@ -488,7 +488,7 @@ export function ProductDetailModal() {
                 type="button"
                 disabled={batchQty <= 0}
                 onClick={handleAddBatch}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                className="w-full rounded-full inline-flex items-center justify-center gap-2 py-3.5 px-6 bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
                 <ClipboardPlus className="w-4 h-4" />
                 <span>Захиалгын жагсаалтад нэмэх ({batchQty} ш)</span>

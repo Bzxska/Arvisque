@@ -335,7 +335,9 @@ export function AdminOrdersTab({
                     <p className="font-mono text-[#A1A6B3] tabular-nums">
                       {selectedOrder.contactPhone}
                     </p>
-                    <p className="text-[#A1A6B3]">{selectedOrder.contactEmail}</p>
+                    {selectedOrder.contactEmail && (
+                      <p className="text-[#A1A6B3]">{selectedOrder.contactEmail}</p>
+                    )}
                   </div>
                   <p className="text-[#F3F4F6] pt-2 border-t border-[#272A34]/70 leading-relaxed">
                     {selectedOrder.address.city}, {selectedOrder.address.district},{' '}
@@ -474,7 +476,7 @@ export function AdminOrdersTab({
                     type="text"
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
-                    placeholder="Жишээ: Дижитал жишиг и-мэйлээр илгээсэн. Хатгамлын цех рүү орлоо..."
+                    placeholder="Жишээ: Instagram чатаар загвар баталсан. Хатгамлын цех рүү орлоо..."
                     className="flex-1 bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
                   />
                   <button
@@ -543,7 +545,7 @@ export function AdminOrdersTab({
               <p>
                 {selectedOrder.contactName} · <span className="font-mono">{selectedOrder.contactPhone}</span>
               </p>
-              <p>{selectedOrder.contactEmail}</p>
+              {selectedOrder.contactEmail && <p>{selectedOrder.contactEmail}</p>}
               <p>
                 {selectedOrder.address.city}, {selectedOrder.address.district},{' '}
                 {selectedOrder.address.khoroo}, {selectedOrder.address.building},{' '}

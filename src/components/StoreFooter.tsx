@@ -5,7 +5,8 @@ import { EditableText } from './EditableText';
 import { Y2KInterlockingRings, Y2KStarGlyph } from './SpaceY2KBackdrop';
 
 export function StoreFooter() {
-  const { navigate, setIsTrackingOpen, storeConfig, visualEditMode } = useStore();
+  const { navigate, products, setIsTrackingOpen, storeConfig, visualEditMode } = useStore();
+  const hasActiveProducts = products.some((p) => p.active);
 
   return (
     <footer className="relative z-10 border-t border-[#272A34] bg-[#090A0E]/88 backdrop-blur-md no-print">
@@ -14,7 +15,7 @@ export function StoreFooter() {
         className="h-[1px] w-full bg-gradient-to-r from-transparent via-[#2E90FA]/50 to-transparent"
       />
 
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 py-16 sm:py-20 flex flex-col items-center text-center gap-7">
+      <div className="max-w-6xl mx-auto px-6 sm:px-8 py-14 sm:py-16 flex flex-col items-center text-center gap-7">
         <div className="flex flex-col items-center gap-3">
           <div className="flex items-center justify-center gap-3">
             <Y2KStarGlyph size={11} color="#38BDF8" />
@@ -47,13 +48,15 @@ export function StoreFooter() {
           >
             <EditableText copyKey="footer_nav_home" as="span" />
           </button>
-          <button
-            type="button"
-            onClick={() => !visualEditMode && navigate('collection')}
-            className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <EditableText copyKey="footer_nav_collection" as="span" />
-          </button>
+          {hasActiveProducts && (
+            <button
+              type="button"
+              onClick={() => !visualEditMode && navigate('collection')}
+              className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <EditableText copyKey="footer_nav_collection" as="span" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => !visualEditMode && navigate('made')}
@@ -74,13 +77,6 @@ export function StoreFooter() {
             className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
           >
             <EditableText copyKey="footer_nav_tracking" as="span" />
-          </button>
-          <button
-            type="button"
-            onClick={() => !visualEditMode && navigate('admin')}
-            className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <EditableText copyKey="footer_nav_admin" as="span" />
           </button>
           {storeConfig.instagramUrl && (
             <a

@@ -48,3 +48,16 @@ test('firestore.rules includes baasankhuu1470@gmail.com as verified bootstrap ad
   assert.match(rulesText, /function isBootstrapAdminEmail\(\)[\s\S]*?'baasankhuu1470@gmail\.com'/);
   assert.match(rulesText, /function isAdmin\(\)[\s\S]*?isBootstrapAdminEmail\(\)/);
 });
+
+test('firestore.rules enforces phone-partitioned tracking isolation and validation on phoneOrders', () => {
+  assert.match(rulesText, /function isValidPhoneDigits\(phone\)/);
+  assert.match(rulesText, /function isValidPhoneOrderTrackingEntry\(data, phoneDigits, docOrderId\)/);
+  assert.match(
+    rulesText,
+    /match \/phoneOrders\/\{phoneDigits\}\/entries\/\{orderId\}[\s\S]*?allow list: if isValidPhoneDigits\(phoneDigits\) && existing\(\)\.phoneKey == phoneDigits;/
+  );
+  assert.match(
+    rulesText,
+    /match \/phoneOrders\/\{phoneDigits\}\/entries\/\{orderId\}[\s\S]*?existsAfter\(\/databases\/\$\(database\)\/documents\/bulkOrders\/\$\(orderId\)\)/
+  );
+});

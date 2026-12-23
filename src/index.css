@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-display: "Montserrat", "Manrope", system-ui, -apple-system, sans-serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --color-obsidian: #090A0E;
@@ -133,6 +133,51 @@
     0 100%,
     0 11px
   );
+}
+
+/* Atelier sharp-diagonal cut utilities for architectural card contrast */
+.atelier-cut-tr {
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
+}
+
+.atelier-cut-btn {
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+/* Razor-thin architectural slider track + circular tactile thumb */
+.atelier-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: #272A34;
+  outline: none;
+}
+
+.atelier-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #F3F4F6;
+  border: 3px solid #2E90FA;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atelier-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.atelier-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #F3F4F6;
+  border: 3px solid #2E90FA;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  cursor: pointer;
 }
 
 /* Custom minimal carbon-cobalt scrollbar */

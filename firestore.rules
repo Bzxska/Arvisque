@@ -11,6 +11,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidPhoneDigits(phone) {
+      return phone is string && phone.size() == 8 && phone.matches('^[0-9]{8}$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -165,7 +169,7 @@ service cloud.firestore {
         && data.occasion in ['graduation', 'corporate', 'club_team', 'event', 'hospitality', 'other']
         && data.organizationName is string && data.organizationName.size() >= 1 && data.organizationName.size() <= 160
         && data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120
-        && data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 160
+        && data.contactEmail is string && data.contactEmail.size() <= 160
         && data.contactPhone is string && data.contactPhone.size() == 8 && data.contactPhone.matches('^[0-9]{8}$')
         && data.targetDate is string && data.targetDate.size() <= 40
         && data.designNotes is string && data.designNotes.size() <= 2000
@@ -203,6 +207,33 @@ service cloud.firestore {
         && data.orderNumber is string && data.orderNumber == docOrderNumber
         && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[A-Z0-9\\-]+$')
         && isValidId(data.orderId)
+        && data.status in ['quote_requested', 'design_approved', 'in_production', 'ready_for_delivery', 'cancelled']
+        && data.occasion in ['graduation', 'corporate', 'club_team', 'event', 'hospitality', 'other']
+        && data.organizationName is string && data.organizationName.size() >= 1 && data.organizationName.size() <= 160
+        && data.totalPieces is number && data.totalPieces >= 1 && data.totalPieces <= 100000
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 5000000000
+        && data.targetDate is string && data.targetDate.size() <= 40
+        && data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 30
+        && data.itemsSummary[0] is string && data.itemsSummary[0].size() <= 240
+        && data.adminNote is string && data.adminNote.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoneOrderTrackingEntry(data, phoneDigits, docOrderId) {
+      return data.keys().hasAll([
+          'phoneKey', 'orderNumber', 'orderId', 'status', 'occasion',
+          'organizationName', 'totalPieces', 'totalAmount', 'targetDate',
+          'itemsSummary', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'phoneKey', 'orderNumber', 'orderId', 'status', 'occasion',
+          'organizationName', 'totalPieces', 'totalAmount', 'targetDate',
+          'itemsSummary', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.phoneKey is string && data.phoneKey == phoneDigits && isValidPhoneDigits(data.phoneKey)
+        && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[A-Z0-9\\-]+$')
+        && data.orderId is string && data.orderId == docOrderId && isValidId(data.orderId)
         && data.status in ['quote_requested', 'design_approved', 'in_production', 'ready_for_delivery', 'cancelled']
         && data.occasion in ['graduation', 'corporate', 'club_team', 'event', 'hospitality', 'other']
         && data.organizationName is string && data.organizationName.size() >= 1 && data.organizationName.size() <= 160
@@ -413,6 +444,41 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
 
       allow delete: if isValidId(orderNumber) && isAdmin();
+    }
+
+    // --- Collection: phoneOrders/{phoneDigits}/entries/{orderId} (Phone-partitioned order tracker) ---
+    match /phoneOrders/{phoneDigits}/entries/{orderId} {
+      allow get: if isValidPhoneDigits(phoneDigits) && isValidId(orderId);
+      allow list: if isValidPhoneDigits(phoneDigits) && existing().phoneKey == phoneDigits;
+
+      allow create: if isValidPhoneDigits(phoneDigits)
+        && isValidId(orderId)
+        && isValidPhoneOrderTrackingEntry(incoming(), phoneDigits, orderId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().status == 'quote_requested'
+            && incoming().adminNote == ''
+            && existsAfter(/databases/$(database)/documents/bulkOrders/$(orderId))
+          ) || (
+            isAdmin()
+            && exists(/databases/$(database)/documents/bulkOrders/$(orderId))
+          )
+        );
+
+      allow update: if isValidPhoneDigits(phoneDigits)
+        && isValidId(orderId)
+        && isValidPhoneOrderTrackingEntry(incoming(), phoneDigits, orderId)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().phoneKey == existing().phoneKey
+        && incoming().orderId == existing().orderId
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidPhoneDigits(phoneDigits) && isValidId(orderId) && isAdmin();
     }
 
     // --- Collection: orders (Legacy Retail Records) ---

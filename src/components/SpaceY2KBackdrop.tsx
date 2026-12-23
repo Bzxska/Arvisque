@@ -186,21 +186,30 @@ export function SpaceY2KBackdrop({ subtle = false }: SpaceY2KBackdropProps) {
         subtle ? 'opacity-40' : 'opacity-100'
       }`}
     >
-      {/* Matte Carbon Void + Cool Silver-Mist Horizon + Electric Glacier Cobalt Glow */}
+      {/* Rich Atmospheric Smokey Void + Deep Velvet Gradient + Electric Glacier Cobalt Glow */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 85% 50% at 50% -6%, rgba(226, 232, 240, 0.14) 0%, rgba(46, 144, 250, 0.08) 38%, #090A0E 78%), radial-gradient(ellipse 55% 42% at 14% 72%, rgba(46, 144, 250, 0.10) 0%, transparent 66%), radial-gradient(ellipse 50% 42% at 88% 64%, rgba(243, 244, 246, 0.06) 0%, transparent 68%)',
+            'radial-gradient(ellipse 90% 65% at 50% -10%, rgba(46, 144, 250, 0.18) 0%, rgba(56, 189, 248, 0.10) 35%, #090A0E 80%), radial-gradient(ellipse 70% 60% at 10% 80%, rgba(46, 144, 250, 0.12) 0%, transparent 70%), radial-gradient(ellipse 65% 55% at 90% 70%, rgba(243, 244, 246, 0.08) 0%, transparent 75%), #090A0E',
+        }}
+      />
+
+      {/* Atmospheric Smoky Mist Texture Overlay */}
+      <div
+        className="absolute inset-0 opacity-30 mix-blend-screen"
+        style={{
+          backgroundImage:
+            'radial-gradient(circle at 30% 30%, rgba(46, 144, 250, 0.12) 0%, transparent 50%), radial-gradient(circle at 70% 70%, rgba(56, 189, 248, 0.10) 0%, transparent 60%)',
         }}
       />
 
       {/* Editorial Stipple / Film Dither Grain Overlay */}
-      <div className="absolute inset-0 y2k-stipple-grain opacity-[0.065] mix-blend-screen" />
+      <div className="absolute inset-0 y2k-stipple-grain opacity-[0.085] mix-blend-screen" />
 
       {/* Subtle Vertical Optical Light-Glass Hairlines */}
       <div
-        className="absolute inset-0 opacity-[0.035]"
+        className="absolute inset-0 opacity-[0.045]"
         style={{
           backgroundImage:
             'repeating-linear-gradient(90deg, rgba(243,244,246,0.4) 0px, rgba(243,244,246,0.4) 1px, transparent 1px, transparent 16px)',
