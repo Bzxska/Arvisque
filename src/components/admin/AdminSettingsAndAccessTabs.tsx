@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, Mail, Plus, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
-import { BOOTSTRAP_ADMIN_EMAILS, OWNER_EMAIL } from '../../data/defaults';
+import { BOOTSTRAP_ADMIN_EMAILS, DEFAULT_BULK_TIERS, OWNER_EMAIL } from '../../data/defaults';
 import {
   addAdminEmail,
   addDelegatedAdmin,
@@ -9,7 +9,13 @@ import {
   saveStoreConfig,
 } from '../../lib/firestoreService';
 import { formatMnt, isValidEmail } from '../../utils/storeLogic';
-import type { AdminEmailInvite, AdminUser, PromoCode, StoreConfig } from '../../types/store';
+import type {
+  AdminEmailInvite,
+  AdminUser,
+  BulkPriceTier,
+  PromoCode,
+  StoreConfig,
+} from '../../types/store';
 
 export function AdminSettingsTab({
   storeConfig,
@@ -18,25 +24,54 @@ export function AdminSettingsTab({
   storeConfig: StoreConfig;
   showToast: (msg: string) => void;
 }) {
-  const [draft, setDraft] = useState<StoreConfig>(storeConfig);
+  const [draft, setDraft] = useState<StoreConfig>({
+    ...storeConfig,
+    bulkDiscountTiers:
+      storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
+        ? storeConfig.bulkDiscountTiers
+        : DEFAULT_BULK_TIERS,
+    depositPercent: storeConfig.depositPercent ?? 50,
+    defaultMoq: storeConfig.defaultMoq ?? 15,
+    leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
+  });
   const [saving, setSaving] = useState(false);
 
   // New promo form
   const [promoCode, setPromoCode] = useState('');
   const [promoType, setPromoType] = useState<'percent' | 'fixed'>('percent');
   const [promoValue, setPromoValue] = useState(10);
-  const [promoMinSubtotal, setPromoMinSubtotal] = useState(0);
+  const [promoMinSubtotal, setPromoMinSubtotal] = useState(1000000);
 
   useEffect(() => {
-    setDraft(storeConfig);
+    setDraft({
+      ...storeConfig,
+      bulkDiscountTiers:
+        storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
+          ? storeConfig.bulkDiscountTiers
+          : DEFAULT_BULK_TIERS,
+      depositPercent: storeConfig.depositPercent ?? 50,
+      defaultMoq: storeConfig.defaultMoq ?? 15,
+      leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
+    });
   }, [storeConfig]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await saveStoreConfig(draft);
-      showToast('Банк, хүргэлт болон дэлгүүрийн тохиргоог хадгаллаа.');
+      const cleanedTiers = (draft.bulkDiscountTiers || DEFAULT_BULK_TIERS)
+        .map((t) => ({
+          minQty: Math.max(1, Math.floor(Number(t.minQty) || 1)),
+          discountPercent: Math.max(0, Math.min(80, Math.floor(Number(t.discountPercent) || 0))),
+          label: t.label.trim() || `${t.minQty}+ ш`,
+        }))
+        .sort((a, b) => a.minQty - b.minQty);
+
+      await saveStoreConfig({
+        ...draft,
+        bulkDiscountTiers: cleanedTiers,
+      });
+      showToast('Бөөний үнийн шатлал, банк болон холбоо барих тохиргоог хадгаллаа.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Хадгалахад алдаа гарлаа.');
     } finally {
@@ -44,12 +79,41 @@ export function AdminSettingsTab({
     }
   };
 
+  const updateTier = (idx: number, patch: Partial<BulkPriceTier>) => {
+    const next = [...(draft.bulkDiscountTiers || DEFAULT_BULK_TIERS)];
+    next[idx] = { ...next[idx], ...patch };
+    setDraft({ ...draft, bulkDiscountTiers: next });
+  };
+
+  const addTier = () => {
+    const current = draft.bulkDiscountTiers || DEFAULT_BULK_TIERS;
+    if (current.length >= 8) return;
+    const last = current[current.length - 1];
+    const nextQty = last ? last.minQty + 50 : 15;
+    setDraft({
+      ...draft,
+      bulkDiscountTiers: [
+        ...current,
+        { minQty: nextQty, discountPercent: Math.min(50, (last?.discountPercent ?? 0) + 5), label: `${nextQty}+ ш` },
+      ],
+    });
+  };
+
+  const removeTier = (idx: number) => {
+    const current = draft.bulkDiscountTiers || DEFAULT_BULK_TIERS;
+    if (current.length <= 1) return;
+    setDraft({
+      ...draft,
+      bulkDiscountTiers: current.filter((_, i) => i !== idx),
+    });
+  };
+
   const handleAddPromo = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = promoCode.trim().toUpperCase();
     if (!clean) return;
     if (draft.promoCodes.some((p) => p.code.toUpperCase() === clean)) {
-      showToast('Энэ промо код аль хэдийн бүртгэлтэй байна.');
+      showToast('Энэ код аль хэдийн бүртгэлтэй байна.');
       return;
     }
     const nextPromo: PromoCode = {
@@ -65,9 +129,9 @@ export function AdminSettingsTab({
     setPromoCode('');
     try {
       await saveStoreConfig(nextConfig);
-      showToast(`${clean} промо кодыг нэмлээ.`);
+      showToast(`${clean} кодыг нэмлээ.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Промо код хадгалахад алдаа гарлаа.');
+      showToast(err instanceof Error ? err.message : 'Код хадгалахад алдаа гарлаа.');
     }
   };
 
@@ -81,7 +145,7 @@ export function AdminSettingsTab({
     setDraft(nextConfig);
     try {
       await saveStoreConfig(nextConfig);
-      showToast('Промо кодын төлөвийг шинэчиллээ.');
+      showToast('Кодын төлөвийг шинэчиллээ.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Алдаа гарлаа.');
     }
@@ -95,7 +159,7 @@ export function AdminSettingsTab({
     setDraft(nextConfig);
     try {
       await saveStoreConfig(nextConfig);
-      showToast('Промо кодыг устгалаа.');
+      showToast('Кодыг устгалаа.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Алдаа гарлаа.');
     }
@@ -103,7 +167,7 @@ export function AdminSettingsTab({
 
   return (
     <div className="space-y-6">
-      {/* Bank & Shipping Settings */}
+      {/* Bulk Pricing Tiers, Bank & Contact Settings */}
       <form
         onSubmit={handleSave}
         className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-6 text-xs"
@@ -111,10 +175,10 @@ export function AdminSettingsTab({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#272A34] pb-4">
           <div>
             <h2 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
-              Банк, Хүргэлт ба Холбоо барих тохиргоо
+              Бөөний үнийн шатлал, Данс ба Холбоо барих
             </h2>
             <p className="text-[#A1A6B3] mt-0.5">
-              Өөрчилсөн мэдээлэл нүүр хуудас болон төлбөрийн хэсэгт шууд шинэчлэгдэнэ.
+              Өөрчилсөн мэдээлэл нүүр хуудас болон бөөний тооцоолуурт шууд шинэчлэгдэнэ.
             </p>
           </div>
           <button
@@ -127,81 +191,173 @@ export function AdminSettingsTab({
           </button>
         </div>
 
+        {/* Bulk Production Parameters */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4 border-b border-[#272A34]">
+          <div>
+            <label className="block text-[#A1A6B3] mb-1.5">Үндсэн доод тоо (MOQ, ширхэг)</label>
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              value={draft.defaultMoq ?? 15}
+              onChange={(e) =>
+                setDraft({ ...draft, defaultMoq: Math.max(1, Number(e.target.value) || 15) })
+              }
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            />
+          </div>
+          <div>
+            <label className="block text-[#A1A6B3] mb-1.5">Урьдчилгааны хувь (%)</label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={draft.depositPercent ?? 50}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  depositPercent: Math.max(0, Math.min(100, Number(e.target.value) || 50)),
+                })
+              }
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            />
+          </div>
+          <div>
+            <label className="block text-[#A1A6B3] mb-1.5">Үйлдвэрлэлийн хугацаа</label>
+            <input
+              type="text"
+              value={draft.leadTimeText || ''}
+              onChange={(e) => setDraft({ ...draft, leadTimeText: e.target.value })}
+              placeholder="7–14 ажлын өдөр"
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            />
+          </div>
+        </div>
+
+        {/* Editable Volume Discount Tiers */}
+        <div className="space-y-3 pb-4 border-b border-[#272A34]">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-semibold text-[#F3F4F6]">Тоо ширхгийн шаталсан хөнгөлөлт</p>
+              <p className="text-[#A1A6B3]">
+                Нийт захиалгын ширхгээс хамаарч нэгж үнээс автоматаар хөнгөлөх шатлалууд
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addTier}
+              className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#38BDF8] text-[#F3F4F6] cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Шатлал нэмэх</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {(draft.bulkDiscountTiers || DEFAULT_BULK_TIERS).map((tier, idx) => (
+              <div
+                key={idx}
+                className="bg-[#090A0E] border border-[#272A34] p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] text-[#38BDF8]">Шатлал #{idx + 1}</span>
+                  {(draft.bulkDiscountTiers?.length ?? 0) > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeTier(idx)}
+                      className="text-[#A1A6B3] hover:text-red-400 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[#A1A6B3] mb-1">Шошго</label>
+                  <input
+                    type="text"
+                    value={tier.label}
+                    onChange={(e) => updateTier(idx, { label: e.target.value })}
+                    className="w-full bg-[#111319] border border-[#272A34] px-2.5 py-1.5 text-[#F3F4F6]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-[#A1A6B3] mb-1">Доод тоо</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={tier.minQty}
+                      onChange={(e) => updateTier(idx, { minQty: Number(e.target.value) || 1 })}
+                      className="w-full bg-[#111319] border border-[#272A34] px-2 py-1.5 font-mono text-[#F3F4F6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-[#A1A6B3] mb-1">Хөнгөлөлт %</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={80}
+                      value={tier.discountPercent}
+                      onChange={(e) =>
+                        updateTier(idx, { discountPercent: Number(e.target.value) || 0 })
+                      }
+                      className="w-full bg-[#111319] border border-[#272A34] px-2 py-1.5 font-mono text-[#F3F4F6]"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Bank & Contact Fields */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Хүлээн авах банк</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Хүлээн авах банк</label>
             <input
               type="text"
               value={draft.bankName}
               onChange={(e) => setDraft({ ...draft, bankName: e.target.value })}
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
           <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Данс эзэмшигчийн нэр</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Байгууллагын данс эзэмшигч</label>
             <input
               type="text"
               value={draft.bankAccountHolder}
               onChange={(e) => setDraft({ ...draft, bankAccountHolder: e.target.value })}
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
           <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Дансны дугаар</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Дансны дугаар</label>
             <input
               type="text"
               value={draft.bankAccountNumber}
               onChange={(e) => setDraft({ ...draft, bankAccountNumber: e.target.value })}
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
           <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Валютын тэмдэг</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Валютын тэмдэг</label>
             <input
               type="text"
               value={draft.currency}
               onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[#A1A1AA] mb-1.5">Шилжүүлгийн заавар</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Урьдчилгаа / Нэхэмжлэхийн заавар</label>
             <textarea
               rows={2}
               value={draft.transferInstructions}
               onChange={(e) =>
                 setDraft({ ...draft, transferInstructions: e.target.value })
               }
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Энгийн хүргэлтийн төлбөр (₮)</label>
-            <input
-              type="number"
-              min={0}
-              value={draft.shippingFee}
-              onChange={(e) =>
-                setDraft({ ...draft, shippingFee: Math.max(0, Number(e.target.value) || 0) })
-              }
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
-            />
-          </div>
-          <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Үнэгүй хүргэлтийн босго дүн (₮)</label>
-            <input
-              type="number"
-              min={0}
-              value={draft.freeShippingThreshold}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  freeShippingThreshold: Math.max(0, Number(e.target.value) || 0),
-                })
-              }
-              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F4F4F6] focus:outline-none focus:border-[#F4F4F6]/60"
+              className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
 
@@ -215,7 +371,7 @@ export function AdminSettingsTab({
             />
           </div>
           <div>
-            <label className="block text-[#A1A6B3] mb-1.5">Холбоо барих утас</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Бөөний зөвлөхийн утас</label>
             <input
               type="text"
               value={draft.contactPhone}
@@ -224,7 +380,7 @@ export function AdminSettingsTab({
             />
           </div>
           <div>
-            <label className="block text-[#A1A6B3] mb-1.5">Холбоо барих и-мэйл</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Бөөний зөвлөхийн и-мэйл</label>
             <input
               type="email"
               value={draft.contactEmail}
@@ -235,12 +391,14 @@ export function AdminSettingsTab({
         </div>
       </form>
 
-      {/* Promo Codes Manager */}
+      {/* Partner / School Promo Codes Manager */}
       <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5 text-xs">
         <div className="border-b border-[#272A34] pb-4">
-          <h3 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">Промо кодууд</h3>
+          <h3 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
+            Түнш байгууллага & Сургуулийн кодууд
+          </h3>
           <p className="text-[#A1A6B3] mt-0.5">
-            Хэрэглэгчид зөвхөн сагсны цонхонд промо код оруулж хөнгөлөлт эдлэх боломжтой.
+            Бөөний шаталсан хөнгөлөлт дээр нэмэгдэх түншийн болон төгсөлтийн тусгай хөнгөлөлтийн кодууд.
           </p>
         </div>
 
@@ -255,23 +413,23 @@ export function AdminSettingsTab({
               required
               value={promoCode}
               onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-              placeholder="DROP20"
+              placeholder="GRAD2026"
               className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 font-mono text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
           <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Төрөл</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Төрөл</label>
             <select
               value={promoType}
               onChange={(e) => setPromoType(e.target.value as 'percent' | 'fixed')}
-              className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 text-[#F4F4F6]"
+              className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 text-[#F3F4F6]"
             >
               <option value="percent">Хувиар (%)</option>
               <option value="fixed">Тогтмол дүн (₮)</option>
             </select>
           </div>
           <div>
-            <label className="block text-[#A1A1AA] mb-1.5">
+            <label className="block text-[#A1A6B3] mb-1.5">
               Утга ({promoType === 'percent' ? '%' : '₮'})
             </label>
             <input
@@ -280,23 +438,23 @@ export function AdminSettingsTab({
               required
               value={promoValue}
               onChange={(e) => setPromoValue(Number(e.target.value) || 0)}
-              className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 font-mono text-[#F4F4F6]"
+              className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 font-mono text-[#F3F4F6]"
             />
           </div>
           <div>
-            <label className="block text-[#A1A1AA] mb-1.5">Доод захиалга (₮)</label>
+            <label className="block text-[#A1A6B3] mb-1.5">Доод дүн (₮)</label>
             <input
               type="number"
               min={0}
               value={promoMinSubtotal}
               onChange={(e) => setPromoMinSubtotal(Number(e.target.value) || 0)}
-              className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 font-mono text-[#F4F4F6]"
+              className="w-full bg-[#111319] border border-[#272A34] px-3 py-2 font-mono text-[#F3F4F6]"
             />
           </div>
           <div className="flex items-end">
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-[#F4F4F6] hover:bg-white text-[#090A0E] font-semibold cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Код нэмэх</span>
@@ -306,7 +464,7 @@ export function AdminSettingsTab({
 
         <div className="divide-y divide-[#272A34] border border-[#272A34]">
           {draft.promoCodes.length === 0 ? (
-            <p className="p-6 text-[#A1A1AA] text-center">Промо код бүртгэгдээгүй байна.</p>
+            <p className="p-6 text-[#A1A6B3] text-center">Код бүртгэгдээгүй байна.</p>
           ) : (
             draft.promoCodes.map((p) => (
               <div
@@ -314,14 +472,14 @@ export function AdminSettingsTab({
                 className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3">
-                  <span className="font-mono font-bold text-[#F4F4F6] text-sm">{p.code}</span>
-                  <span className="font-mono text-[#A1A1AA]">
+                  <span className="font-mono font-bold text-[#F3F4F6] text-sm">{p.code}</span>
+                  <span className="font-mono text-[#A1A6B3]">
                     {p.type === 'percent'
                       ? `-${p.value}%`
                       : `-${formatMnt(p.value, draft.currency)}`}
                   </span>
                   {p.minSubtotal ? (
-                    <span className="text-[#A1A1AA]/75 font-mono">
+                    <span className="text-[#A1A6B3]/75 font-mono">
                       (Доод дүн: {formatMnt(p.minSubtotal, draft.currency)})
                     </span>
                   ) : null}
@@ -333,7 +491,7 @@ export function AdminSettingsTab({
                     className={`px-3 py-1.5 border font-medium cursor-pointer ${
                       p.active
                         ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                        : 'border-[#272A34] bg-[#090A0E] text-[#A1A1AA]'
+                        : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3]'
                     }`}
                   >
                     {p.active ? 'Идэвхтэй' : 'Идэвхгүй'}
@@ -342,7 +500,7 @@ export function AdminSettingsTab({
                     type="button"
                     aria-label={`${p.code} устгах`}
                     onClick={() => handleDeletePromo(p.id)}
-                    className="p-1.5 text-[#A1A1AA] hover:text-red-400 cursor-pointer"
+                    className="p-1.5 text-[#A1A6B3] hover:text-red-400 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -393,7 +551,7 @@ export function AdminAccessTab({
         await addAdminEmail(cleanEmail, role, currentUserEmail);
         setEmail('');
         setRole('admin');
-        showToast(`${cleanEmail} бүртгэлд админ эрх олголоо. Энэ Google хаягаар шууд нэвтэрч орно уу.`);
+        showToast(`${cleanEmail} бүртгэлд админ эрх олголоо.`);
       } else {
         await addDelegatedAdmin(uid.trim(), cleanEmail, role, currentUserEmail);
         setUid('');
@@ -454,15 +612,11 @@ export function AdminAccessTab({
           </button>
         </div>
 
-        {/* Bootstrapped Owner & Built-in Google Admins */}
         <div className="divide-y divide-[#272A34] border border-[#272A34] bg-[#090A0E]">
           {BOOTSTRAP_ADMIN_EMAILS.map((adminEmail) => {
             const isPrimaryOwner = adminEmail.toLowerCase() === OWNER_EMAIL.toLowerCase();
             return (
-              <div
-                key={adminEmail}
-                className="p-4 flex items-center justify-between gap-3"
-              >
+              <div key={adminEmail} className="p-4 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[#F3F4F6] font-semibold">{adminEmail}</p>
                   <p className="text-[#A1A6B3] font-mono text-[11px] mt-0.5">
@@ -471,13 +625,7 @@ export function AdminAccessTab({
                       : 'Google бүртгэлээр шууд нэвтрэх үндсэн админ'}
                   </p>
                 </div>
-                <span
-                  className={`px-2.5 py-1 border font-mono text-[11px] uppercase ${
-                    isPrimaryOwner
-                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                      : 'bg-[#2E90FA]/15 border-[#2E90FA]/40 text-[#38BDF8]'
-                  }`}
-                >
+                <span className="font-mono text-[11px] uppercase text-[#38BDF8]">
                   {isPrimaryOwner ? 'OWNER' : 'ADMIN'}
                 </span>
               </div>
@@ -485,7 +633,6 @@ export function AdminAccessTab({
           })}
         </div>
 
-        {/* Mode Toggle + Add Admin Form */}
         <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex border border-[#272A34] bg-[#111319] p-0.5">
@@ -498,7 +645,7 @@ export function AdminAccessTab({
                     : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
                 }`}
               >
-                Google И-мэйлээр нэмэх (Хялбар)
+                Google И-мэйлээр нэмэх
               </button>
               <button
                 type="button"
@@ -512,11 +659,6 @@ export function AdminAccessTab({
                 Firebase UID-ээр нэмэх
               </button>
             </div>
-            <span className="text-[11px] text-[#A1A6B3]">
-              {grantMode === 'email'
-                ? 'Зөвхөн Google и-мэйл хаягийг оруулснаар шууд нэвтрэх эрхтэй болно'
-                : 'Хэрэв хэрэглэгч UID-ээ илгээсэн бол UID-ээр холбоно'}
-            </span>
           </div>
 
           <form
@@ -573,7 +715,6 @@ export function AdminAccessTab({
           </form>
         </div>
 
-        {/* Email-Authorized Admins List */}
         <div className="space-y-2">
           <p className="font-mono uppercase text-[11px] text-[#A1A6B3]">
             И-мэйлээр эрх олгогдсон бүртгэлүүд ({adminEmails.length})
@@ -581,7 +722,7 @@ export function AdminAccessTab({
           <div className="divide-y divide-[#272A34] border border-[#272A34]">
             {adminEmails.length === 0 ? (
               <p className="p-5 text-[#A1A6B3] text-center">
-                Нэмэлт и-мэйл бүртгэл одоогоор алга байна. Дээрээс Google и-мэйл оруулж нэмнэ үү.
+                Нэмэлт и-мэйл бүртгэл одоогоор алга байна.
               </p>
             ) : (
               adminEmails.map((adm) => (
@@ -599,9 +740,7 @@ export function AdminAccessTab({
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="px-2 py-0.5 bg-[#090A0E] border border-[#272A34] font-mono uppercase text-[#38BDF8]">
-                      {adm.role}
-                    </span>
+                    <span className="font-mono uppercase text-[#38BDF8]">{adm.role}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveEmail(adm.id)}
@@ -617,7 +756,6 @@ export function AdminAccessTab({
           </div>
         </div>
 
-        {/* UID-Based Delegated Admins List */}
         {admins.length > 0 && (
           <div className="space-y-2">
             <p className="font-mono uppercase text-[11px] text-[#A1A6B3]">

@@ -32,18 +32,26 @@ import {
   removeImageBackgroundClientSide,
 } from '../../utils/imageProcessing';
 import {
+  computeBulkUnitPrice,
   computeTotalStock,
   formatMnt,
   generateSku,
+  getLowestBulkUnitPrice,
   getStockStatus,
   isNoSizeKey,
   isNoSizeProduct,
   NO_SIZE_KEY,
 } from '../../utils/storeLogic';
+import {
+  DEFAULT_BULK_TIERS,
+  DEFAULT_CUSTOMIZATION_OPTIONS,
+  DEFAULT_GARMENT_COLORS,
+} from '../../data/defaults';
 import { BackgroundRemoverModal } from './BackgroundRemoverModal';
 import type {
   CustomSizeChart,
   Product,
+  ProductPriceTier,
   SizeChartRow,
   StoreConfig,
 } from '../../types/store';
@@ -68,11 +76,27 @@ interface ProductFormState {
   useCustomChart: boolean;
   customChartMode: 'tops' | 'bottoms' | 'accessories';
   customChartRows: SizeChartRow[];
+  minOrderQty: number;
+  priceTiers: ProductPriceTier[];
+  availableColorsText: string;
+  customizationOptionsText: string;
 }
 
-function createEmptyProductForm(defaultCategory: string, nextOrder: number): ProductFormState {
+function buildDefaultProductPriceTiers(basePrice: number): ProductPriceTier[] {
+  return DEFAULT_BULK_TIERS.map((t) => ({
+    minQty: t.minQty,
+    unitPrice: computeBulkUnitPrice(basePrice, t.discountPercent),
+    label: t.label,
+  }));
+}
+
+function createEmptyProductForm(
+  defaultCategory: string,
+  nextOrder: number,
+  defaultMoq = 15
+): ProductFormState {
   return {
-    id: `vx-${Date.now()}`,
+    id: `arvisque-${Date.now()}`,
     isNew: true,
     sku: generateSku(defaultCategory, 'NEW'),
     name: '',
@@ -84,8 +108,8 @@ function createEmptyProductForm(defaultCategory: string, nextOrder: number): Pro
     dropTag: '',
     fabricSpec: '',
     description: '',
-    sizes: ['S', 'M', 'L', 'XL'],
-    sizeStock: { S: 5, M: 5, L: 5, XL: 5 },
+    sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL'],
+    sizeStock: { XS: 25, S: 50, M: 80, L: 80, XL: 50, '2XL': 25 },
     imageUrl: '',
     galleryImages: [],
     useCustomChart: false,
@@ -95,6 +119,10 @@ function createEmptyProductForm(defaultCategory: string, nextOrder: number): Pro
       { size: 'M', minHeight: 170, maxHeight: 178, minWeight: 61, maxWeight: 74, chest: 61, shoulder: 57, length: 69, sleeve: 60 },
       { size: 'L', minHeight: 177, maxHeight: 186, minWeight: 73, maxWeight: 88, chest: 64, shoulder: 60, length: 72, sleeve: 62 },
     ],
+    minOrderQty: defaultMoq,
+    priceTiers: buildDefaultProductPriceTiers(120000),
+    availableColorsText: DEFAULT_GARMENT_COLORS.join(', '),
+    customizationOptionsText: DEFAULT_CUSTOMIZATION_OPTIONS.join('\n'),
   };
 }
 
@@ -163,7 +191,7 @@ export function AdminInventoryTab({
     setSeeding(true);
     try {
       await seedSampleCatalog();
-      showToast('Жишээ 4 загвар болон дэлгүүрийн тохиргоог Firestore-д амжилттай үүсгэлээ!');
+      showToast('Жишээ 5 бөөний суурь загвар болон тохиргоог Firestore-д амжилттай үүсгэлээ!');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Жишээ өгөгдөл үүсгэхэд алдаа гарлаа.');
     } finally {
@@ -263,6 +291,19 @@ export function AdminInventoryTab({
             { size: 'S', minHeight: 160, maxHeight: 170, minWeight: 50, maxWeight: 62, chest: 58, shoulder: 54, length: 66, sleeve: 58 },
             { size: 'M', minHeight: 170, maxHeight: 178, minWeight: 61, maxWeight: 74, chest: 61, shoulder: 57, length: 69, sleeve: 60 },
           ],
+      minOrderQty: p.minOrderQty ?? storeConfig.defaultMoq ?? 15,
+      priceTiers:
+        p.priceTiers && p.priceTiers.length > 0
+          ? p.priceTiers.map((t) => ({ ...t }))
+          : buildDefaultProductPriceTiers(p.price),
+      availableColorsText: (p.availableColors?.length
+        ? p.availableColors
+        : DEFAULT_GARMENT_COLORS
+      ).join(', '),
+      customizationOptionsText: (p.customizationOptions?.length
+        ? p.customizationOptions
+        : DEFAULT_CUSTOMIZATION_OPTIONS
+      ).join('\n'),
     });
   };
 
@@ -374,6 +415,17 @@ export function AdminInventoryTab({
           }
         : null;
       const totalStock = computeTotalStock(editingForm.sizes, editingForm.sizeStock);
+      const parsedColors = editingForm.availableColorsText
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .slice(0, 20);
+      const parsedCustomizations = editingForm.customizationOptionsText
+        .split('\n')
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .slice(0, 12);
+
       await createOrUpdateProduct(
         {
           id: editingForm.id,
@@ -393,6 +445,21 @@ export function AdminInventoryTab({
           imageUrl: editingForm.imageUrl.trim(),
           galleryImages: editingForm.galleryImages.filter(Boolean).slice(0, 4),
           customSizeChart: customChart,
+          minOrderQty: Math.max(1, Math.floor(Number(editingForm.minOrderQty) || 15)),
+          priceTiers: editingForm.priceTiers
+            .filter((t) => Number.isFinite(t.minQty) && t.minQty >= 1 && Number.isFinite(t.unitPrice) && t.unitPrice >= 0)
+            .map((t) => ({
+              minQty: Math.max(1, Math.floor(Number(t.minQty))),
+              unitPrice: Math.max(0, Math.round(Number(t.unitPrice))),
+              label: (t.label || '').trim() || `${Math.max(1, Math.floor(Number(t.minQty)))}+ ш`,
+            }))
+            .sort((a, b) => a.minQty - b.minQty)
+            .slice(0, 10),
+          availableColors: parsedColors.length > 0 ? parsedColors : [...DEFAULT_GARMENT_COLORS],
+          customizationOptions:
+            parsedCustomizations.length > 0
+              ? parsedCustomizations
+              : [...DEFAULT_CUSTOMIZATION_OPTIONS],
         },
         editingForm.isNew
       );
@@ -429,7 +496,7 @@ export function AdminInventoryTab({
               Firestore бүтээгдэхүүний сан одоогоор хоосон байна
             </p>
             <p className="text-xs text-[#A1A6B3]">
-              Нэг товчоор ARVISQUE-ийн 4 жишээ загвар болон анхдагч тохиргоог өгөгдлийн санд үүсгэж эхэлнэ үү.
+              Нэг товчоор ARVISQUE-ийн 5 бөөний суурь загвар болон анхдагч тохиргоог өгөгдлийн санд үүсгэж эхэлнэ үү.
             </p>
           </div>
           <button
@@ -439,7 +506,7 @@ export function AdminInventoryTab({
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Database className="w-4 h-4" />
-            <span>{seeding ? 'Үүсгэж байна...' : 'Жишээ барааны сан үүсгэх (4 загвар)'}</span>
+            <span>{seeding ? 'Үүсгэж байна...' : 'Суурь загварын сан үүсгэх (5 загвар)'}</span>
           </button>
         </div>
       )}
@@ -518,7 +585,8 @@ export function AdminInventoryTab({
               setEditingForm(
                 createEmptyProductForm(
                   storeConfig.categories[0] || 'Малгайтай цамц',
-                  firestoreProducts.length + 1
+                  firestoreProducts.length + 1,
+                  storeConfig.defaultMoq ?? 15
                 )
               )
             }
@@ -543,15 +611,21 @@ export function AdminInventoryTab({
                 <tr className="border-b border-[#272A34] bg-[#090A0E]/60 text-[#A1A6B3] font-mono uppercase text-[11px]">
                   <th className="py-3 px-5">Бүтээгдэхүүн</th>
                   <th className="py-3 px-4">Ангилал</th>
-                  <th className="py-3 px-4 text-right">Үнэ</th>
-                  <th className="py-3 px-4">Хэмжээний үлдэгдэл</th>
-                  <th className="py-3 px-3 text-right">Нийт</th>
+                  <th className="py-3 px-4 text-right">Суурь / Бөөний үнэ</th>
+                  <th className="py-3 px-3 text-right">Доод тоо</th>
+                  <th className="py-3 px-4">Хэмжээ ба Өнгө</th>
                   <th className="py-3 px-4">Төлөв</th>
                   <th className="py-3 px-5 text-right">Үйлдэл</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#272A34]">
-                {filteredProducts.map((p) => (
+                {filteredProducts.map((p) => {
+                  const tiers = storeConfig.bulkDiscountTiers?.length
+                    ? storeConfig.bulkDiscountTiers
+                    : DEFAULT_BULK_TIERS;
+                  const lowestBulk = getLowestBulkUnitPrice(p.price, tiers, p.priceTiers);
+                  const moq = p.minOrderQty ?? storeConfig.defaultMoq ?? 15;
+                  return (
                   <tr key={p.id} className="hover:bg-[#090A0E]/45 transition-colors">
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-3.5">
@@ -581,46 +655,38 @@ export function AdminInventoryTab({
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-[#A1A6B3] whitespace-nowrap">{p.category}</td>
-                    <td className="py-3.5 px-4 text-right font-mono text-[#F3F4F6] tabular-nums whitespace-nowrap">
-                      {formatMnt(p.price, storeConfig.currency)}
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                      <p className="text-[#F3F4F6]">{formatMnt(p.price, storeConfig.currency)}</p>
+                      <p className="text-[11px] text-[#38BDF8]">
+                        100+ ш: {formatMnt(lowestBulk, storeConfig.currency)}
+                      </p>
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-mono font-semibold text-[#F3F4F6] tabular-nums whitespace-nowrap">
+                      {moq}+ ш
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex flex-wrap items-center gap-1">
-                        {p.sizes.map((s) => {
-                          const qty = p.sizeStock[s] ?? 0;
-                          const label = isNoSizeKey(s) ? 'Хэмжээгүй' : s;
-                          return (
-                            <span
-                              key={s}
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 border font-mono text-[11px] tabular-nums ${
-                                qty === 0
-                                  ? 'border-red-500/30 bg-red-950/25 text-red-300'
-                                  : qty <= 2
-                                  ? 'border-amber-500/30 bg-amber-950/20 text-amber-300'
-                                  : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3]'
-                              }`}
-                            >
-                              <span className="text-[#F3F4F6]">{label}</span>
-                              <span>{qty}</span>
-                            </span>
-                          );
-                        })}
+                        {p.sizes.map((s) => (
+                          <span
+                            key={s}
+                            className="inline-flex items-center px-1.5 py-0.5 border border-[#272A34] bg-[#090A0E] font-mono text-[11px] text-[#F3F4F6]"
+                          >
+                            {isNoSizeKey(s) ? 'Стандарт' : s}
+                          </span>
+                        ))}
                       </div>
-                    </td>
-                    <td className="py-3.5 px-3 text-right font-mono font-semibold text-[#F3F4F6] tabular-nums">
-                      {p.totalStock}
+                      {p.availableColors && p.availableColors.length > 0 && (
+                        <p className="text-[10px] text-[#A1A6B3] mt-1 truncate max-w-[200px]">
+                          {p.availableColors.length} өнгө · {p.customizationOptions?.length || 0} хэвлэлт
+                        </p>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 text-xs ${
+                        className={`text-xs font-medium ${
                           p.active ? 'text-emerald-400' : 'text-[#A1A6B3]'
                         }`}
                       >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            p.active ? 'bg-emerald-400' : 'bg-[#A1A6B3]/50'
-                          }`}
-                        />
                         {p.active ? 'Идэвхтэй' : 'Нуусан'}
                       </span>
                     </td>
@@ -655,7 +721,8 @@ export function AdminInventoryTab({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -1006,6 +1073,134 @@ export function AdminInventoryTab({
                 }
                 className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-[#F4F4F6]"
               />
+            </div>
+
+            {/* Bulk Ordering Specs: MOQ, Colors, Customization Methods */}
+            <div className="space-y-4 border-t border-[#272A34] pt-5">
+              <p className="font-semibold text-[#F4F4F6]">
+                Бөөний захиалгын нөхцөл (MOQ, Өнгө, Хэвлэлт/Хатгамал)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[#A1A1AA] mb-1.5">
+                    Доод захиалгын тоо (MOQ, ширхэг)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5000}
+                    value={editingForm.minOrderQty}
+                    onChange={(e) =>
+                      setEditingForm({
+                        ...editingForm,
+                        minOrderQty: Math.max(1, Number(e.target.value) || 1),
+                      })
+                    }
+                    className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2 font-mono text-[#F4F4F6]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[#A1A1AA] mb-1.5">
+                    Боломжит өнгөнүүд (таслалаар тусгаарлана)
+                  </label>
+                  <input
+                    type="text"
+                    value={editingForm.availableColorsText}
+                    onChange={(e) =>
+                      setEditingForm({ ...editingForm, availableColorsText: e.target.value })
+                    }
+                    placeholder="Хар, Цагаан, Саарал, Хөх, Ойн ногоон"
+                    className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-[#F4F4F6]"
+                  />
+                </div>
+              </div>
+              {/* Per-Product Quantity Price Tiers */}
+              <div className="space-y-2.5 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-[#F4F4F6] font-medium">
+                    Тоо ширхгийн үнийн сонголтууд (1 ширхгийн үнэ, ₮)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingForm({
+                        ...editingForm,
+                        priceTiers: buildDefaultProductPriceTiers(editingForm.price),
+                      })
+                    }
+                    className="px-2.5 py-1 border border-[#272A34] bg-[#090A0E] hover:border-[#38BDF8] text-[11px] text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
+                  >
+                    Суурь үнээс автоматаар бодох
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {editingForm.priceTiers.map((tier, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-[#090A0E] border border-[#272A34] p-2.5 grid grid-cols-12 gap-2 items-end"
+                    >
+                      <div className="col-span-3">
+                        <span className="block text-[10px] text-[#A1A6B3] mb-1">Доод ш</span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={tier.minQty}
+                          onChange={(e) => {
+                            const next = [...editingForm.priceTiers];
+                            next[idx] = { ...tier, minQty: Math.max(1, Number(e.target.value) || 1) };
+                            setEditingForm({ ...editingForm, priceTiers: next });
+                          }}
+                          className="w-full bg-[#111319] border border-[#272A34] px-2 py-1.5 font-mono text-[#F4F4F6]"
+                        />
+                      </div>
+                      <div className="col-span-4">
+                        <span className="block text-[10px] text-[#A1A6B3] mb-1">Шошго</span>
+                        <input
+                          type="text"
+                          value={tier.label}
+                          onChange={(e) => {
+                            const next = [...editingForm.priceTiers];
+                            next[idx] = { ...tier, label: e.target.value };
+                            setEditingForm({ ...editingForm, priceTiers: next });
+                          }}
+                          className="w-full bg-[#111319] border border-[#272A34] px-2 py-1.5 text-[#F4F4F6]"
+                        />
+                      </div>
+                      <div className="col-span-5">
+                        <span className="block text-[10px] text-[#A1A6B3] mb-1">1 ш үнэ (₮)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={tier.unitPrice}
+                          onChange={(e) => {
+                            const next = [...editingForm.priceTiers];
+                            next[idx] = { ...tier, unitPrice: Math.max(0, Number(e.target.value) || 0) };
+                            setEditingForm({ ...editingForm, priceTiers: next });
+                          }}
+                          className="w-full bg-[#111319] border border-[#272A34] px-2 py-1.5 font-mono text-[#38BDF8]"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[#A1A1AA] mb-1.5">
+                  Хатгамал / Хэвлэлтийн сонголтууд (мөр бүрт нэг сонголт)
+                </label>
+                <textarea
+                  rows={3}
+                  value={editingForm.customizationOptionsText}
+                  onChange={(e) =>
+                    setEditingForm({
+                      ...editingForm,
+                      customizationOptionsText: e.target.value,
+                    })
+                  }
+                  className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-[#F4F4F6]"
+                />
+              </div>
             </div>
 
             {/* Sizes & Per-Size Stock (Supports Clothing Sizes, Shoe Sizes, OR No-Size Products) */}

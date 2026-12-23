@@ -7,24 +7,30 @@ import {
   subscribeProducts,
   subscribeStoreConfig,
 } from '../lib/firestoreService';
-import { BOOTSTRAP_ADMIN_EMAILS, DEFAULT_STORE_CONFIG, SAMPLE_PRODUCTS } from '../data/defaults';
 import {
-  calculateBagTotals,
+  BOOTSTRAP_ADMIN_EMAILS,
+  DEFAULT_BULK_TIERS,
+  DEFAULT_STORE_CONFIG,
+  SAMPLE_PRODUCTS,
+} from '../data/defaults';
+import {
+  calculateBulkQuoteTotals,
   consumeSingleDeletedText,
   isAuthorizedBootstrapEmail,
-  isNoSizeKey,
   recordSingleDeletedText,
+  sumSizeBreakdown,
   validateAndCalculatePromo,
   type AlignmentGuideLine,
-  type BagTotals,
+  type BulkQuoteTotals,
   type PromoValidationResult,
 } from '../utils/storeLogic';
 import type {
-  CartItem,
+  BulkOccasion,
+  BulkOrder,
+  BulkQuoteItem,
   CustomTextBlock,
   FontStyleKey,
   LastDeletedTextMemory,
-  Order,
   Product,
   PromoCode,
   StoreConfig,
@@ -59,27 +65,32 @@ interface StoreContextValue {
   configLoading: boolean;
   isUsingPreviewCatalog: boolean;
 
-  // Customer Sizing State (synced across Sizing Page & Product Modal)
+  // Customer Sizing State (synced across Sizing Page & Bulk Configurator Modal)
   customerHeight: number;
   customerWeight: number;
   setCustomerHeight: (h: number) => void;
   setCustomerWeight: (w: number) => void;
 
-  // Cart & Promo
-  cart: CartItem[];
-  cartCount: number;
+  // Bulk Order Sheet & Volume Pricing
+  selectedOccasion: BulkOccasion;
+  setSelectedOccasion: (occ: BulkOccasion) => void;
+  startBulkQuoteForOccasion: (occ: BulkOccasion) => void;
+  bulkQuoteItems: BulkQuoteItem[];
+  bulkTotalPieces: number;
   appliedPromo: PromoCode | null;
-  bagTotals: BagTotals;
-  addToCart: (product: Product, size: string, qty?: number) => { ok: boolean; message: string };
-  updateCartQuantity: (productId: string, size: string, qty: number) => void;
-  removeFromCart: (productId: string, size: string) => void;
-  clearCart: () => void;
+  bulkTotals: BulkQuoteTotals;
+  addBulkQuoteItem: (item: Omit<BulkQuoteItem, 'id'>) => { ok: boolean; message: string };
+  updateBulkQuoteItemBreakdown: (itemId: string, nextBreakdown: Record<string, number>) => void;
+  removeBulkQuoteItem: (itemId: string) => void;
+  clearBulkQuote: () => void;
   applyPromoCode: (rawCode: string) => PromoValidationResult;
   removePromoCode: () => void;
 
   // Overlays / Modals
   selectedProduct: Product | null;
   setSelectedProduct: (p: Product | null) => void;
+  selectedInitialQty: number | null;
+  openProductWithQty: (p: Product, qty?: number | null) => void;
   isBagOpen: boolean;
   setIsBagOpen: (open: boolean) => void;
   isTrackingOpen: boolean;
@@ -87,9 +98,9 @@ interface StoreContextValue {
   toastMessage: string | null;
   showToast: (msg: string) => void;
 
-  // Guest session orders
-  sessionOrders: Order[];
-  recordSessionOrder: (order: Order) => void;
+  // Guest session bulk orders
+  sessionBulkOrders: BulkOrder[];
+  recordSessionBulkOrder: (order: BulkOrder) => void;
 
   // Live Visual On-Page Text Editor (Admin-Only)
   visualEditMode: boolean;
@@ -115,7 +126,7 @@ interface StoreContextValue {
   saveVisualEdits: () => Promise<void>;
   savingVisualEdits: boolean;
 
-  // Shared helper for single-deleted-text memory in Admin Content tab as well
+  // Shared helper for single-deleted-text memory in Admin Content tab
   recordCopyDeletionOutsideVisual: (key: string, text: string, style?: VisualStyleOverride) => void;
   consumeDeletedInAdmin: () => LastDeletedTextMemory | null;
 
@@ -127,8 +138,9 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
-const CART_STORAGE_KEY = 'vesquex_cart_v1';
-const SESSION_ORDERS_KEY = 'vesquex_session_orders_v1';
+const BULK_QUOTE_STORAGE_KEY = 'arvisque_bulk_quote_v1';
+const BULK_OCCASION_STORAGE_KEY = 'arvisque_bulk_occasion_v1';
+const SESSION_BULK_ORDERS_KEY = 'arvisque_session_bulk_orders_v1';
 const SIZING_STORAGE_KEY = 'vesquex_sizing_v1';
 
 function parsePathToView(pathname: string): StorefrontView {
@@ -174,26 +186,51 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
-  const [cart, setCart] = useState<CartItem[]>(() => {
+  const [selectedOccasion, setSelectedOccasionState] = useState<BulkOccasion>(() => {
     try {
-      const raw = localStorage.getItem(CART_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as CartItem[]) : [];
+      const saved = localStorage.getItem(BULK_OCCASION_STORAGE_KEY) as BulkOccasion | null;
+      if (
+        saved &&
+        ['graduation', 'corporate', 'club_team', 'event', 'hospitality', 'other'].includes(saved)
+      ) {
+        return saved;
+      }
+      return 'graduation';
+    } catch {
+      return 'graduation';
+    }
+  });
+
+  const [bulkQuoteItems, setBulkQuoteItems] = useState<BulkQuoteItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(BULK_QUOTE_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as BulkQuoteItem[]) : [];
     } catch {
       return [];
     }
   });
+
   const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
 
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProductState] = useState<Product | null>(null);
+  const [selectedInitialQty, setSelectedInitialQty] = useState<number | null>(null);
+  const setSelectedProduct = useCallback((p: Product | null) => {
+    setSelectedProductState(p);
+    if (!p) setSelectedInitialQty(null);
+  }, []);
+  const openProductWithQty = useCallback((p: Product, qty?: number | null) => {
+    setSelectedInitialQty(typeof qty === 'number' && qty > 0 ? qty : null);
+    setSelectedProductState(p);
+  }, []);
   const [isBagOpen, setIsBagOpen] = useState(false);
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const [sessionOrders, setSessionOrders] = useState<Order[]>(() => {
+  const [sessionBulkOrders, setSessionBulkOrders] = useState<BulkOrder[]>(() => {
     try {
-      const raw = sessionStorage.getItem(SESSION_ORDERS_KEY);
-      return raw ? (JSON.parse(raw) as Order[]) : [];
+      const raw = sessionStorage.getItem(SESSION_BULK_ORDERS_KEY);
+      return raw ? (JSON.parse(raw) as BulkOrder[]) : [];
     } catch {
       return [];
     }
@@ -215,7 +252,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setToastMessage(null);
-    }, 3200);
+    }, 3400);
   }, []);
 
   const navigate = useCallback((next: StorefrontView) => {
@@ -291,14 +328,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Persist cart & sizing locally
+  // Persist bulk quote, occasion & sizing locally
   useEffect(() => {
     try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      localStorage.setItem(BULK_QUOTE_STORAGE_KEY, JSON.stringify(bulkQuoteItems));
     } catch {
       // ignore storage quota errors
     }
-  }, [cart]);
+  }, [bulkQuoteItems]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BULK_OCCASION_STORAGE_KEY, selectedOccasion);
+    } catch {
+      // ignore
+    }
+  }, [selectedOccasion]);
 
   useEffect(() => {
     try {
@@ -321,6 +366,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCustomerWeightState(clamped);
   }, []);
 
+  const setSelectedOccasion = useCallback((occ: BulkOccasion) => {
+    setSelectedOccasionState(occ);
+  }, []);
+
+  const startBulkQuoteForOccasion = useCallback(
+    (occ: BulkOccasion) => {
+      setSelectedOccasionState(occ);
+      navigate('collection');
+    },
+    [navigate]
+  );
+
   const isUsingPreviewCatalog = !productsLoading && firestoreProducts.length === 0;
 
   const products = useMemo<Product[]>(() => {
@@ -328,7 +385,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return SAMPLE_PRODUCTS as Product[];
   }, [firestoreProducts]);
 
-  // Keep selectedProduct synced with live stock updates
+  // Keep selectedProduct synced with live catalog updates
   useEffect(() => {
     if (!selectedProduct) return;
     const updated = products.find((p) => p.id === selectedProduct.id);
@@ -381,116 +438,130 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     showToast('Системээс гарлаа.');
   }, [showToast]);
 
-  const addToCart = useCallback(
-    (product: Product, size: string, qty = 1): { ok: boolean; message: string } => {
-      const available = Math.max(0, product.sizeStock?.[size] ?? 0);
-      const itemLabel = isNoSizeKey(size) ? product.name : `${product.name} (${size})`;
-      if (available <= 0) {
-        const msg = `${itemLabel} үлдэгдэл дууссан байна.`;
+  // --- Bulk Order Sheet actions ---
+  const addBulkQuoteItem = useCallback(
+    (item: Omit<BulkQuoteItem, 'id'>): { ok: boolean; message: string } => {
+      const cleanedBreakdown: Record<string, number> = {};
+      for (const [k, v] of Object.entries(item.sizeBreakdown)) {
+        const q = Math.max(0, Math.floor(Number(v) || 0));
+        if (q > 0) cleanedBreakdown[k] = q;
+      }
+      const totalQty = sumSizeBreakdown(cleanedBreakdown);
+      if (totalQty <= 0) {
+        const msg = 'Хэмжээний тоо ширхэгээ дор хаяж 1 ширхэг оруулна уу.';
         showToast(msg);
         return { ok: false, message: msg };
       }
 
-      let addedOk = true;
-      let feedback = `${itemLabel} сагсанд нэмэгдлээ.`;
-
-      setCart((prev) => {
-        const existingIdx = prev.findIndex(
-          (i) => i.productId === product.id && i.size === size
+      setBulkQuoteItems((prev) => {
+        const matchIdx = prev.findIndex(
+          (existing) =>
+            existing.productId === item.productId &&
+            existing.color === item.color &&
+            existing.customization === item.customization &&
+            existing.customNote.trim() === item.customNote.trim()
         );
-        if (existingIdx >= 0) {
-          const current = prev[existingIdx];
-          const nextQty = current.quantity + qty;
-          if (nextQty > available) {
-            addedOk = false;
-            feedback = isNoSizeKey(size)
-              ? `${product.name} барааны хамгийн их боломжит үлдэгдэл ${available} ширхэг байна.`
-              : `${size} хэмжээний хамгийн их боломжит үлдэгдэл ${available} ширхэг байна.`;
-            const capped = [...prev];
-            capped[existingIdx] = { ...current, quantity: available };
-            return capped;
+        if (matchIdx >= 0) {
+          const existing = prev[matchIdx];
+          const mergedBreakdown: Record<string, number> = { ...existing.sizeBreakdown };
+          for (const [sz, qty] of Object.entries(cleanedBreakdown)) {
+            mergedBreakdown[sz] = (mergedBreakdown[sz] || 0) + qty;
           }
           const copy = [...prev];
-          copy[existingIdx] = { ...current, quantity: nextQty };
+          copy[matchIdx] = {
+            ...existing,
+            sizeBreakdown: mergedBreakdown,
+            totalQty: sumSizeBreakdown(mergedBreakdown),
+          };
           return copy;
         }
         return [
           ...prev,
           {
-            productId: product.id,
-            sku: product.sku,
-            name: product.name,
-            category: product.category,
-            size,
-            unitPrice: product.price,
-            quantity: Math.min(qty, available),
-            imageUrl: product.imageUrl,
+            ...item,
+            id: `bq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            sizeBreakdown: cleanedBreakdown,
+            totalQty,
           },
         ];
       });
 
-      showToast(feedback);
-      return { ok: addedOk, message: feedback };
+      const msg = `${item.name} (${totalQty} ш · ${item.color}) захиалгын жагсаалтад нэмэгдлээ.`;
+      showToast(msg);
+      return { ok: true, message: msg };
     },
     [showToast]
   );
 
-  const updateCartQuantity = useCallback(
-    (productId: string, size: string, qty: number) => {
-      const prod = products.find((p) => p.id === productId);
-      const maxStock = prod ? Math.max(0, prod.sizeStock?.[size] ?? 0) : 99;
-      if (qty <= 0) {
-        setCart((prev) => prev.filter((i) => !(i.productId === productId && i.size === size)));
+  const updateBulkQuoteItemBreakdown = useCallback(
+    (itemId: string, nextBreakdown: Record<string, number>) => {
+      const cleaned: Record<string, number> = {};
+      for (const [k, v] of Object.entries(nextBreakdown)) {
+        const q = Math.max(0, Math.floor(Number(v) || 0));
+        if (q > 0) cleaned[k] = q;
+      }
+      const nextQty = sumSizeBreakdown(cleaned);
+      if (nextQty <= 0) {
+        setBulkQuoteItems((prev) => prev.filter((i) => i.id !== itemId));
         return;
       }
-      const clamped = Math.min(qty, maxStock);
-      setCart((prev) =>
+      setBulkQuoteItems((prev) =>
         prev.map((i) =>
-          i.productId === productId && i.size === size ? { ...i, quantity: clamped } : i
+          i.id === itemId ? { ...i, sizeBreakdown: cleaned, totalQty: nextQty } : i
         )
       );
     },
-    [products]
+    []
   );
 
-  const removeFromCart = useCallback((productId: string, size: string) => {
-    setCart((prev) => prev.filter((i) => !(i.productId === productId && i.size === size)));
+  const removeBulkQuoteItem = useCallback((itemId: string) => {
+    setBulkQuoteItems((prev) => prev.filter((i) => i.id !== itemId));
   }, []);
 
-  const clearCart = useCallback(() => {
-    setCart([]);
+  const clearBulkQuote = useCallback(() => {
+    setBulkQuoteItems([]);
     setAppliedPromo(null);
   }, []);
 
-  // Revalidate applied promo if subtotal or storeConfig changes
+  const activeTiers = useMemo(
+    () =>
+      storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
+        ? storeConfig.bulkDiscountTiers
+        : DEFAULT_BULK_TIERS,
+    [storeConfig.bulkDiscountTiers]
+  );
+
+  const depositPercent = storeConfig.depositPercent ?? 50;
+
+  // Compute preliminary volume subtotal for promo validation
+  const prelimTotals = useMemo(
+    () => calculateBulkQuoteTotals(bulkQuoteItems, activeTiers, null, depositPercent),
+    [bulkQuoteItems, activeTiers, depositPercent]
+  );
+
   const activePromoResolved = useMemo(() => {
     if (!appliedPromo) return null;
     const live = storeConfig.promoCodes.find(
       (p) => p.code.trim().toUpperCase() === appliedPromo.code.trim().toUpperCase()
     );
     if (!live || !live.active) return null;
-    const sub = cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-    if (live.minSubtotal && sub < live.minSubtotal) return null;
+    if (live.minSubtotal && prelimTotals.subtotalAfterVolume < live.minSubtotal) return null;
     return live;
-  }, [appliedPromo, storeConfig.promoCodes, cart]);
+  }, [appliedPromo, storeConfig.promoCodes, prelimTotals.subtotalAfterVolume]);
 
-  const bagTotals = useMemo(
+  const bulkTotals = useMemo(
     () =>
-      calculateBagTotals(
-        cart,
-        storeConfig.shippingFee,
-        storeConfig.freeShippingThreshold,
-        activePromoResolved
-      ),
-    [cart, storeConfig.shippingFee, storeConfig.freeShippingThreshold, activePromoResolved]
+      calculateBulkQuoteTotals(bulkQuoteItems, activeTiers, activePromoResolved, depositPercent),
+    [bulkQuoteItems, activeTiers, activePromoResolved, depositPercent]
   );
+
+  const bulkTotalPieces = bulkTotals.totalPieces;
 
   const applyPromoCode = useCallback(
     (rawCode: string): PromoValidationResult => {
-      const sub = cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
       const result = validateAndCalculatePromo(
         rawCode,
-        sub,
+        prelimTotals.subtotalAfterVolume,
         storeConfig.promoCodes,
         storeConfig.currency
       );
@@ -499,18 +570,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return result;
     },
-    [cart, storeConfig.promoCodes, storeConfig.currency]
+    [prelimTotals.subtotalAfterVolume, storeConfig.promoCodes, storeConfig.currency]
   );
 
   const removePromoCode = useCallback(() => {
     setAppliedPromo(null);
   }, []);
 
-  const recordSessionOrder = useCallback((order: Order) => {
-    setSessionOrders((prev) => {
+  const recordSessionBulkOrder = useCallback((order: BulkOrder) => {
+    setSessionBulkOrders((prev) => {
       const next = [order, ...prev.filter((o) => o.id !== order.id)];
       try {
-        sessionStorage.setItem(SESSION_ORDERS_KEY, JSON.stringify(next));
+        sessionStorage.setItem(SESSION_BULK_ORDERS_KEY, JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -545,7 +616,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (key: string, nextVal: string) => {
       setDraftCopy((prev) => {
         const oldVal = prev[key] ?? '';
-        // If user clears input box to empty while it previously had text -> treat as deletion!
         if (nextVal.trim() === '' && oldVal.trim() !== '') {
           setLastDeletedText(
             recordSingleDeletedText({
@@ -629,7 +699,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDraftCustomBlocks((prev) => {
         const target = prev.find((b) => b.id === id);
         if (!target) return prev;
-        // If text cleared to empty -> delete block completely & store in single undo slot
         if (patch.text !== undefined && patch.text.trim() === '' && target.text.trim() !== '') {
           setLastDeletedText(
             recordSingleDeletedText({
@@ -711,7 +780,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         visualStyles: draftVisualStyles,
         customBlocks: draftCustomBlocks,
       });
-      showToast('Дэлгүүрийн текст болон байрлалын өөрчлөлтийг хадгаллаа.');
+      showToast('Сайтын текст болон байрлалын өөрчлөлтийг хадгаллаа.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Хадгалах үед алдаа гарлаа.';
       showToast(msg);
@@ -719,8 +788,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSavingVisualEdits(false);
     }
   }, [isAdmin, storeConfig, draftCopy, draftVisualStyles, draftCustomBlocks, showToast]);
-
-  const cartCount = useMemo(() => cart.reduce((sum, i) => sum + i.quantity, 0), [cart]);
 
   const activeCopy = visualEditMode ? draftCopy : storeConfig.copy;
   const activeVisualStyles = visualEditMode ? draftVisualStyles : storeConfig.visualStyles;
@@ -746,26 +813,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     customerWeight,
     setCustomerHeight,
     setCustomerWeight,
-    cart,
-    cartCount,
+    selectedOccasion,
+    setSelectedOccasion,
+    startBulkQuoteForOccasion,
+    bulkQuoteItems,
+    bulkTotalPieces,
     appliedPromo: activePromoResolved,
-    bagTotals,
-    addToCart,
-    updateCartQuantity,
-    removeFromCart,
-    clearCart,
+    bulkTotals,
+    addBulkQuoteItem,
+    updateBulkQuoteItemBreakdown,
+    removeBulkQuoteItem,
+    clearBulkQuote,
     applyPromoCode,
     removePromoCode,
     selectedProduct,
     setSelectedProduct,
+    selectedInitialQty,
+    openProductWithQty,
     isBagOpen,
     setIsBagOpen,
     isTrackingOpen,
     setIsTrackingOpen,
     toastMessage,
     showToast,
-    sessionOrders,
-    recordSessionOrder,
+    sessionBulkOrders,
+    recordSessionBulkOrder,
     visualEditMode,
     enterVisualEditMode,
     exitVisualEditMode,

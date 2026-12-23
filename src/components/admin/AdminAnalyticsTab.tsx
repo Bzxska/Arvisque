@@ -12,33 +12,31 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  AlertTriangle,
   CheckCircle2,
-  Clock,
+  ClipboardList,
   DollarSign,
-  ShoppingBag,
+  Layers,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { computeAnalytics, formatMnt } from '../../utils/storeLogic';
-import type { Order, Product, StoreConfig } from '../../types/store';
+import { BULK_OCCASION_META } from '../../data/defaults';
+import { computeBulkAnalytics, formatMnt } from '../../utils/storeLogic';
+import type { BulkOrder, StoreConfig } from '../../types/store';
 
 type RangeKey = 'all' | 7 | 30 | 90;
 
 export function AdminAnalyticsTab({
   orders,
-  products,
   storeConfig,
 }: {
-  orders: Order[];
-  products: Product[];
+  orders: BulkOrder[];
   storeConfig: StoreConfig;
 }) {
   const [range, setRange] = useState<RangeKey>(30);
 
   const analytics = useMemo(
-    () => computeAnalytics(orders, products, range),
-    [orders, products, range]
+    () => computeBulkAnalytics(orders, range),
+    [orders, range]
   );
 
   const cur = storeConfig.currency;
@@ -69,28 +67,29 @@ export function AdminAnalyticsTab({
   const totalFunnelBase = Math.max(1, analytics.totalOrders);
   const funnelRows = [
     {
-      label: 'Төлбөр шалгаж байна',
-      count: analytics.statusCounts.pending_verification,
+      label: 'Шинэ үнийн санал',
+      count: analytics.statusCounts.quote_requested,
       barClass: 'bg-amber-400',
-      dotClass: 'bg-amber-400',
     },
     {
-      label: 'Төлбөр баталгаажсан',
-      count: analytics.statusCounts.verified,
-      barClass: 'bg-emerald-400',
-      dotClass: 'bg-emerald-400',
-    },
-    {
-      label: 'Хүргэлтэд гарсан',
-      count: analytics.statusCounts.shipped,
+      label: 'Загвар батлагдсан',
+      count: analytics.statusCounts.design_approved,
       barClass: 'bg-[#38BDF8]',
-      dotClass: 'bg-[#38BDF8]',
+    },
+    {
+      label: 'Үйлдвэрлэлд орсон',
+      count: analytics.statusCounts.in_production,
+      barClass: 'bg-indigo-400',
+    },
+    {
+      label: 'Хүргэхэд бэлэн',
+      count: analytics.statusCounts.ready_for_delivery,
+      barClass: 'bg-emerald-400',
     },
     {
       label: 'Цуцлагдсан',
       count: analytics.statusCounts.cancelled,
       barClass: 'bg-red-400',
-      dotClass: 'bg-red-400',
     },
   ];
 
@@ -100,10 +99,10 @@ export function AdminAnalyticsTab({
       <div className="bg-[#111319]/90 backdrop-blur-md border border-[#272A34] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
-            Борлуулалт ба Аналитик
+            Бөөний үйлдвэрлэлийн аналитик
           </h2>
           <p className="text-xs text-[#A1A6B3] mt-0.5">
-            Түүхэн захиалгын бүртгэл дээр суурилсан орлого, хэмжээний эрэлт ба үлдэгдлийн хяналт
+            Байгууллага, төгсөлт болон багийн захиалгын дүн, нийт үйлдвэрлэх ширхэг ба хэмжээний эрэлт
           </p>
         </div>
 
@@ -132,64 +131,68 @@ export function AdminAnalyticsTab({
         </div>
       </div>
 
-      {/* Balanced 4-Column KPI Strip (No orphan cards on any breakpoint) */}
+      {/* 4-Column KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-[#111319]/90 border border-[#272A34] p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#A1A6B3]">Нийт борлуулалт</p>
+            <p className="text-xs font-medium text-[#A1A6B3]">Нийт захиалгын дүн</p>
             <DollarSign className="w-4 h-4 text-[#38BDF8]" />
           </div>
           <p className="font-mono text-2xl font-semibold text-[#F3F4F6] tabular-nums">
-            {formatMnt(analytics.grossRevenue, cur)}
+            {formatMnt(analytics.totalPipelineValue, cur)}
           </p>
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#272A34]/70">
-            {renderDelta(analytics.deltas.grossRevenuePct)}
-            <span className="text-[11px] font-mono text-[#A1A6B3]/70">Цуцлагдаагүй</span>
-          </div>
-        </div>
-
-        <div className="bg-[#111319]/90 border border-[#272A34] p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#A1A6B3]">Баталгаажсан орлого</p>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          </div>
-          <p className="font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
-            {formatMnt(analytics.verifiedRevenue, cur)}
-          </p>
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#272A34]/70">
-            {renderDelta(analytics.deltas.verifiedRevenuePct)}
-            <span className="text-[11px] font-mono text-amber-300 tabular-nums">
-              +{formatMnt(analytics.pendingRevenue, cur)} хүлээгдэж буй
+            {renderDelta(analytics.deltas.pipelinePct)}
+            <span className="text-[11px] font-mono text-[#A1A6B3]/70">
+              Дундаж {formatMnt(analytics.averageOrderValue, cur)}
             </span>
           </div>
         </div>
 
         <div className="bg-[#111319]/90 border border-[#272A34] p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#A1A6B3]">Дундаж захиалга (AOV)</p>
-            <TrendingUp className="w-4 h-4 text-[#A1A6B3]" />
+            <p className="text-xs font-medium text-[#A1A6B3]">Баталгаажсан үйлдвэрлэл</p>
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
-          <p className="font-mono text-2xl font-semibold text-[#F3F4F6] tabular-nums">
-            {formatMnt(analytics.averageOrderValue, cur)}
+          <p className="font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
+            {formatMnt(analytics.confirmedRevenue, cur)}
           </p>
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#272A34]/70">
-            {renderDelta(analytics.deltas.aovPct)}
+            {renderDelta(analytics.deltas.confirmedPct)}
+            <span className="text-[11px] font-mono text-amber-300 tabular-nums">
+              +{formatMnt(analytics.quotePendingValue, cur)} хүсэлт
+            </span>
           </div>
         </div>
 
         <div className="bg-[#111319]/90 border border-[#272A34] p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#A1A6B3]">Нийт захиалга</p>
-            <ShoppingBag className="w-4 h-4 text-[#A1A6B3]" />
+            <p className="text-xs font-medium text-[#A1A6B3]">Нийт захиалсан ширхэг</p>
+            <Layers className="w-4 h-4 text-[#38BDF8]" />
+          </div>
+          <p className="font-mono text-2xl font-semibold text-[#F3F4F6] tabular-nums">
+            {analytics.totalPiecesOrdered.toLocaleString('en-US')} ш
+          </p>
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#272A34]/70">
+            {renderDelta(analytics.deltas.piecesPct)}
+            <span className="text-[11px] font-mono text-[#A1A6B3]/70 tabular-nums">
+              Дундаж {analytics.averagePiecesPerOrder} ш/захиалга
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-[#111319]/90 border border-[#272A34] p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#A1A6B3]">Нийт бөөний захиалга</p>
+            <ClipboardList className="w-4 h-4 text-[#A1A6B3]" />
           </div>
           <div className="flex items-baseline gap-2.5">
             <p className="font-mono text-2xl font-semibold text-[#F3F4F6] tabular-nums">
               {analytics.totalOrders}
             </p>
-            {analytics.statusCounts.pending_verification > 0 && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/15 border border-amber-500/35 text-[11px] font-mono text-amber-300 tabular-nums">
-                <Clock className="w-3 h-3" />
-                {analytics.statusCounts.pending_verification} шалгаж буй
+            {analytics.statusCounts.quote_requested > 0 && (
+              <span className="text-[11px] font-mono text-amber-300 tabular-nums">
+                · {analytics.statusCounts.quote_requested} шинэ хүсэлт
               </span>
             )}
           </div>
@@ -199,18 +202,18 @@ export function AdminAnalyticsTab({
         </div>
       </div>
 
-      {/* Charts Row 1: Revenue Trend & Order Funnel */}
+      {/* Charts Row 1: Revenue Trend & Production Funnel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-[#272A34] pb-3.5">
-            <h3 className="text-sm font-semibold text-[#F3F4F6]">Орлогын чиг хандлага</h3>
+            <h3 className="text-sm font-semibold text-[#F3F4F6]">Захиалгын чиг хандлага</h3>
             <span className="text-[11px] font-mono text-[#A1A6B3]">Өдрөөр ({cur})</span>
           </div>
 
           {analytics.revenueTrend.length === 0 ? (
             <div className="h-64 flex items-center justify-center border border-dashed border-[#272A34] bg-[#090A0E]/50">
               <p className="text-xs text-[#A1A6B3]">
-                Сонгосон хугацаанд борлуулалтын өгөгдөл алга.
+                Сонгосон хугацаанд бөөний захиалгын өгөгдөл алга.
               </p>
             </div>
           ) : (
@@ -242,7 +245,7 @@ export function AdminAnalyticsTab({
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
                   <Area
                     type="monotone"
-                    dataKey="gross"
+                    dataKey="pipeline"
                     name="Нийт дүн"
                     stroke="#2E90FA"
                     strokeWidth={2}
@@ -251,7 +254,7 @@ export function AdminAnalyticsTab({
                   />
                   <Area
                     type="monotone"
-                    dataKey="verified"
+                    dataKey="confirmed"
                     name="Баталгаажсан"
                     stroke="#10B981"
                     strokeWidth={2}
@@ -266,25 +269,21 @@ export function AdminAnalyticsTab({
 
         <div className="lg:col-span-4 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col justify-between space-y-5">
           <div className="border-b border-[#272A34] pb-3.5 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[#F3F4F6]">Захиалгын төлөвийн юүлүүр</h3>
+            <h3 className="text-sm font-semibold text-[#F3F4F6]">Үйлдвэрлэлийн шат</h3>
             <span className="text-[11px] font-mono text-[#A1A6B3] tabular-nums">
               Нийт {analytics.totalOrders}
             </span>
           </div>
 
-          <div className="space-y-4 flex-1 flex flex-col justify-center">
+          <div className="space-y-3.5 flex-1 flex flex-col justify-center">
             {funnelRows.map((row) => {
               const pct = Math.round((row.count / totalFunnelBase) * 100);
               return (
                 <div key={row.label} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-2 text-[#A1A6B3]">
-                      <span className={`w-1.5 h-1.5 rounded-full ${row.dotClass}`} />
-                      <span>{row.label}</span>
-                    </span>
+                    <span className="text-[#A1A6B3]">{row.label}</span>
                     <span className="font-mono text-[#F3F4F6] tabular-nums">
-                      {row.count}{' '}
-                      <span className="text-[#A1A6B3]">({pct}%)</span>
+                      {row.count} <span className="text-[#A1A6B3]">({pct}%)</span>
                     </span>
                   </div>
                   <div className="h-2 bg-[#090A0E] border border-[#272A34] overflow-hidden">
@@ -300,41 +299,41 @@ export function AdminAnalyticsTab({
         </div>
       </div>
 
-      {/* Charts Row 2: Category Breakdown & Size Demand vs Stock */}
+      {/* Charts Row 2: Occasion Breakdown & Size Demand */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-6 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-4">
-          <div className="border-b border-[#272A34] pb-3.5 flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-[#F3F4F6]">Ангиллын борлуулалт</h3>
-              <p className="text-[11px] text-[#A1A6B3] mt-0.5">
-                Өмнөх ангиллуудын түүхэн борлуулалт хадгалагдана
-              </p>
-            </div>
+          <div className="border-b border-[#272A34] pb-3.5">
+            <h3 className="text-sm font-semibold text-[#F3F4F6]">Зориулалтаар ангилсан захиалга</h3>
+            <p className="text-[11px] text-[#A1A6B3] mt-0.5">
+              Төгсөлт, байгууллага, клуб болон эвентийн эрэлт
+            </p>
           </div>
 
-          {analytics.categoryBreakdown.length === 0 ? (
+          {analytics.occasionBreakdown.length === 0 ? (
             <div className="h-56 flex items-center justify-center border border-dashed border-[#272A34] bg-[#090A0E]/50">
-              <p className="text-xs text-[#A1A6B3]">Ангиллын борлуулалтын өгөгдөл алга.</p>
+              <p className="text-xs text-[#A1A6B3]">Өгөгдөл алга.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[#272A34] text-[#A1A6B3] font-mono uppercase text-[11px]">
-                    <th className="py-2.5 pr-3">Ангилал</th>
-                    <th className="py-2.5 px-3 text-right">Зарагдсан</th>
-                    <th className="py-2.5 pl-3 text-right">Орлого</th>
+                    <th className="py-2.5 pr-3">Зориулалт</th>
+                    <th className="py-2.5 px-3 text-right">Захиалга</th>
+                    <th className="py-2.5 px-3 text-right">Ширхэг</th>
+                    <th className="py-2.5 pl-3 text-right">Нийт дүн</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#272A34] font-mono tabular-nums">
-                  {analytics.categoryBreakdown.map((cat) => (
-                    <tr key={cat.category} className="hover:bg-[#090A0E]/40">
+                  {analytics.occasionBreakdown.map((row) => (
+                    <tr key={row.occasion} className="hover:bg-[#090A0E]/40">
                       <td className="py-3 pr-3 font-sans font-medium text-[#F3F4F6]">
-                        {cat.category}
+                        {BULK_OCCASION_META[row.occasion]?.shortLabel || row.occasion}
                       </td>
-                      <td className="py-3 px-3 text-right text-[#A1A6B3]">{cat.units} ш</td>
+                      <td className="py-3 px-3 text-right text-[#A1A6B3]">{row.orders}</td>
+                      <td className="py-3 px-3 text-right text-[#38BDF8]">{row.pieces} ш</td>
                       <td className="py-3 pl-3 text-right text-[#F3F4F6] font-semibold">
-                        {formatMnt(cat.revenue, cur)}
+                        {formatMnt(row.revenue, cur)}
                       </td>
                     </tr>
                   ))}
@@ -347,7 +346,7 @@ export function AdminAnalyticsTab({
         <div className="lg:col-span-6 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-4">
           <div className="border-b border-[#272A34] pb-3.5">
             <h3 className="text-sm font-semibold text-[#F3F4F6]">
-              Хэмжээний эрэлт vs Одоогийн үлдэгдэл
+              Хэмжээний эрэлт (Нийт захиалагдсан ширхэг)
             </h3>
           </div>
           <div className="h-56 w-full">
@@ -367,97 +366,50 @@ export function AdminAnalyticsTab({
                     fontSize: 12,
                   }}
                 />
-                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-                <Bar dataKey="soldUnits" name="Зарагдсан" fill="#2E90FA" />
-                <Bar dataKey="currentStock" name="Агуулахын үлдэгдэл" fill="#525866" />
+                <Bar dataKey="orderedUnits" name="Захиалагдсан (ш)" fill="#2E90FA" />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      {/* Bottom Row: Top Products + Low/Out-of-Stock Alerts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-4">
-          <div className="border-b border-[#272A34] pb-3.5">
-            <h3 className="text-sm font-semibold text-[#F3F4F6]">
-              Хамгийн их борлуулалттай загварууд
-            </h3>
+      {/* Top Custom Blank Silhouettes */}
+      <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-4">
+        <div className="border-b border-[#272A34] pb-3.5">
+          <h3 className="text-sm font-semibold text-[#F3F4F6]">
+            Хамгийн их захиалагдсан суурь загварууд
+          </h3>
+        </div>
+        {analytics.topProducts.length === 0 ? (
+          <div className="h-32 flex items-center justify-center border border-dashed border-[#272A34] bg-[#090A0E]/50">
+            <p className="text-xs text-[#A1A6B3]">Захиалгын өгөгдөл алга.</p>
           </div>
-          {analytics.topProducts.length === 0 ? (
-            <div className="h-40 flex items-center justify-center border border-dashed border-[#272A34] bg-[#090A0E]/50">
-              <p className="text-xs text-[#A1A6B3]">Захиалгын өгөгдөл алга.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#272A34] text-[#A1A6B3] font-mono uppercase text-[11px]">
-                    <th className="py-2.5 pr-3">Бүтээгдэхүүн</th>
-                    <th className="py-2.5 px-3">SKU</th>
-                    <th className="py-2.5 px-3 text-right">Тоо</th>
-                    <th className="py-2.5 pl-3 text-right">Орлого</th>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#272A34] text-[#A1A6B3] font-mono uppercase text-[11px]">
+                  <th className="py-2.5 pr-3">Суурь загвар</th>
+                  <th className="py-2.5 px-3">SKU</th>
+                  <th className="py-2.5 px-3 text-right">Нийт ширхэг</th>
+                  <th className="py-2.5 pl-3 text-right">Нийт дүн</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#272A34] font-mono tabular-nums">
+                {analytics.topProducts.map((p) => (
+                  <tr key={`${p.productId}-${p.sku}`} className="hover:bg-[#090A0E]/40">
+                    <td className="py-3 pr-3 font-sans font-medium text-[#F3F4F6]">{p.name}</td>
+                    <td className="py-3 px-3 text-[#A1A6B3]">{p.sku}</td>
+                    <td className="py-3 px-3 text-right text-[#38BDF8]">{p.pieces} ш</td>
+                    <td className="py-3 pl-3 text-right text-[#F3F4F6] font-semibold">
+                      {formatMnt(p.revenue, cur)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-[#272A34] font-mono tabular-nums">
-                  {analytics.topProducts.map((p) => (
-                    <tr key={`${p.productId}-${p.sku}`} className="hover:bg-[#090A0E]/40">
-                      <td className="py-3 pr-3 font-sans font-medium text-[#F3F4F6]">{p.name}</td>
-                      <td className="py-3 px-3 text-[#A1A6B3]">{p.sku}</td>
-                      <td className="py-3 px-3 text-right text-[#A1A6B3]">{p.units}</td>
-                      <td className="py-3 pl-3 text-right text-[#F3F4F6] font-semibold">
-                        {formatMnt(p.revenue, cur)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-5 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-4">
-          <div className="border-b border-[#272A34] pb-3.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <h3 className="text-sm font-semibold text-[#F3F4F6]">Үлдэгдлийн анхааруулга</h3>
-            </div>
-            <span className="font-mono text-[11px] text-[#A1A6B3] tabular-nums">
-              {analytics.outOfStockProducts.length + analytics.lowStockProducts.length} загвар
-            </span>
+                ))}
+              </tbody>
+            </table>
           </div>
-
-          {analytics.outOfStockProducts.length === 0 && analytics.lowStockProducts.length === 0 ? (
-            <div className="h-40 flex items-center justify-center border border-dashed border-emerald-500/25 bg-emerald-950/10">
-              <p className="text-xs text-emerald-400">
-                Бүх идэвхтэй бүтээгдэхүүний үлдэгдэл хангалттай байна.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2 text-xs max-h-64 overflow-y-auto pr-1">
-              {analytics.outOfStockProducts.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between gap-3 bg-red-950/25 border border-red-500/30 px-3.5 py-2.5"
-                >
-                  <span className="text-red-200 font-medium truncate">{p.name}</span>
-                  <span className="font-mono text-[11px] text-red-400 shrink-0">Дууссан (0)</span>
-                </div>
-              ))}
-              {analytics.lowStockProducts.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between gap-3 bg-amber-950/25 border border-amber-500/30 px-3.5 py-2.5"
-                >
-                  <span className="text-amber-100 font-medium truncate">{p.name}</span>
-                  <span className="font-mono text-[11px] text-amber-400 tabular-nums shrink-0">
-                    Цөөн ({p.totalStock} ш)
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

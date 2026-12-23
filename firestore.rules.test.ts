@@ -11,26 +11,35 @@ test('firestore.rules enforces default-deny catch-all and rules_version 2', () =
   assert.match(rulesText, /match \/\{document=\*\*\}[\s\S]*?allow read, write: if false;/);
 });
 
-test('firestore.rules covers all 4 blueprint collections with validation helpers', () => {
-  for (const col of ['products', 'orders', 'storeConfig', 'admins']) {
+test('firestore.rules covers all blueprint collections with validation helpers', () => {
+  for (const col of ['products', 'bulkOrders', 'orderStatusIndex', 'orders', 'storeConfig', 'admins', 'adminEmails']) {
     assert.match(rulesText, new RegExp(`match /${col}/\\{`));
   }
   assert.match(rulesText, /function isValidProduct\(data\)/);
+  assert.match(rulesText, /function isValidBulkOrder\(data\)/);
+  assert.match(rulesText, /function isValidOrderTrackingSnapshot\(data, docOrderNumber\)/);
   assert.match(rulesText, /function isValidOrder\(data\)/);
   assert.match(rulesText, /function isValidStoreConfig\(data\)/);
   assert.match(rulesText, /function isValidAdmin\(data, docUid\)/);
 });
 
-test('firestore.rules prevents email spoofing, guest identity forgery, and order status shortcutting', () => {
+test('firestore.rules prevents email spoofing, guest identity forgery, and bulk order status shortcutting', () => {
   assert.match(rulesText, /request\.auth\.token\.email_verified == true/);
+  assert.match(rulesText, /incoming\(\)\.status == 'quote_requested'/);
   assert.match(rulesText, /incoming\(\)\.status == 'pending_verification'/);
   assert.match(rulesText, /incoming\(\)\.stockDeducted == false/);
   assert.match(rulesText, /request\.auth == null && incoming\(\)\.userId == ''/);
+  assert.match(rulesText, /affectedKeys\(\)\.hasOnly\(\['status', 'adminNote', 'updatedAt'\]\)/);
   assert.match(rulesText, /affectedKeys\(\)\.hasOnly\(\['status', 'stockDeducted', 'adminNote', 'updatedAt'\]\)/);
+  assert.match(rulesText, /existsAfter\(\/databases\/\$\(database\)\/documents\/bulkOrders\/\$\(incoming\(\)\.orderId\)\)/);
 });
 
-test('firestore.rules enforces PII isolation on orders list & get', () => {
-  assert.match(rulesText, /allow list: if \(isVerifiedUser\(\) && existing\(\)\.userId == request\.auth\.uid\) \|\| isAdmin\(\);/);
+test('firestore.rules enforces PII isolation on bulkOrders, orders, and list-denial on orderStatusIndex', () => {
+  const matches = rulesText.match(
+    /allow list: if \(isVerifiedUser\(\) && existing\(\)\.userId == request\.auth\.uid\) \|\| isAdmin\(\);/g
+  );
+  assert.ok(matches && matches.length >= 2);
+  assert.match(rulesText, /match \/orderStatusIndex\/\{orderNumber\}[\s\S]*?allow list: if false;/);
 });
 
 test('firestore.rules includes baasankhuu1470@gmail.com as verified bootstrap admin', () => {

@@ -1,30 +1,34 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Ruler, ShoppingBag, X } from 'lucide-react';
+import { ClipboardPlus, MessageCircle, Minus, Plus, Ruler, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { DEFAULT_BULK_TIERS, DEFAULT_GARMENT_COLORS } from '../data/defaults';
 import {
+  computeEffectiveProductUnitPrice,
+  distributeGroupSizes,
   formatMnt,
   getEffectiveSizeChart,
-  getFirstInStockSize,
   isApparelMeasurementEligible,
   isNoSizeProduct,
   NO_SIZE_KEY,
-  recommendSizeForGarment,
+  resolveProductPriceTiers,
+  sumSizeBreakdown,
 } from '../utils/storeLogic';
 
 export function ProductDetailModal() {
   const {
     selectedProduct,
     setSelectedProduct,
+    selectedInitialQty,
     storeConfig,
-    customerHeight,
-    customerWeight,
-    addToCart,
+    bulkTotalPieces,
+    addBulkQuoteItem,
     setIsBagOpen,
     navigate,
   } = useStore();
 
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
-  const [selectedSize, setSelectedSize] = useState<string>('');
+  const [selectedColor, setSelectedColor] = useState('');
+  const [sizeBreakdown, setSizeBreakdown] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const photos = useMemo(() => {
@@ -34,32 +38,46 @@ export function ProductDetailModal() {
       .slice(0, 5);
   }, [selectedProduct]);
 
-  const recommendation = useMemo(() => {
-    if (!selectedProduct) return null;
-    return recommendSizeForGarment(
-      customerHeight,
-      customerWeight,
-      selectedProduct,
-      storeConfig.sizeCharts
-    );
-  }, [selectedProduct, customerHeight, customerWeight, storeConfig.sizeCharts]);
-
   const effectiveChart = useMemo(() => {
     if (!selectedProduct) return null;
     return getEffectiveSizeChart(selectedProduct, storeConfig.sizeCharts);
   }, [selectedProduct, storeConfig.sizeCharts]);
 
+  const globalTiers = useMemo(
+    () =>
+      storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
+        ? [...storeConfig.bulkDiscountTiers].sort((a, b) => a.minQty - b.minQty)
+        : DEFAULT_BULK_TIERS,
+    [storeConfig.bulkDiscountTiers]
+  );
+
+  const resolvedTiers = useMemo(() => {
+    if (!selectedProduct) return [];
+    return resolveProductPriceTiers(selectedProduct.price, selectedProduct.priceTiers, globalTiers);
+  }, [selectedProduct, globalTiers]);
+
+  const availableColors = useMemo(() => {
+    if (!selectedProduct) return DEFAULT_GARMENT_COLORS;
+    return selectedProduct.availableColors && selectedProduct.availableColors.length > 0
+      ? selectedProduct.availableColors
+      : DEFAULT_GARMENT_COLORS;
+  }, [selectedProduct]);
+
   useEffect(() => {
     if (!selectedProduct) return;
     setActivePhotoIndex(0);
     setFeedback(null);
-    const recSize = recommendation?.recommendedSize;
-    if (recSize && (selectedProduct.sizeStock?.[recSize] ?? 0) > 0) {
-      setSelectedSize(recSize);
+    setSelectedColor(selectedProduct.availableColors?.[0] || DEFAULT_GARMENT_COLORS[0]);
+
+    const moq = selectedProduct.minOrderQty ?? storeConfig.defaultMoq ?? 15;
+    const targetStartQty = selectedInitialQty && selectedInitialQty >= 1 ? selectedInitialQty : Math.max(moq, 20);
+    if (isNoSizeProduct(selectedProduct)) {
+      const key = selectedProduct.sizes[0] || NO_SIZE_KEY;
+      setSizeBreakdown({ [key]: targetStartQty });
     } else {
-      setSelectedSize(getFirstInStockSize(selectedProduct) || selectedProduct.sizes[0] || '');
+      setSizeBreakdown(distributeGroupSizes(targetStartQty, 'unisex', selectedProduct.sizes));
     }
-  }, [selectedProduct?.id]);
+  }, [selectedProduct?.id, selectedInitialQty, storeConfig.defaultMoq]);
 
   useEffect(() => {
     if (!selectedProduct) return;
@@ -74,14 +92,62 @@ export function ProductDetailModal() {
 
   const noSize = isNoSizeProduct(selectedProduct);
   const apparelEligible = isApparelMeasurementEligible(selectedProduct);
-  const effectiveSize = noSize ? (selectedProduct.sizes[0] || NO_SIZE_KEY) : selectedSize;
-  const selectedSizeRow =
-    apparelEligible && effectiveChart ? effectiveChart.rows.find((r) => r.size === effectiveSize) || null : null;
-  const selectedSizeStock = selectedProduct.sizeStock?.[effectiveSize] ?? 0;
+  const moq = selectedProduct.minOrderQty ?? resolvedTiers[0]?.minQty ?? storeConfig.defaultMoq ?? 15;
+  const batchQty = sumSizeBreakdown(sizeBreakdown);
+  const combinedQty = bulkTotalPieces + batchQty;
 
-  const handleAddToBag = () => {
-    if (!effectiveSize || selectedSizeStock <= 0) return;
-    const res = addToCart(selectedProduct, effectiveSize, 1);
+  const pricing = computeEffectiveProductUnitPrice(
+    selectedProduct.price,
+    combinedQty,
+    selectedProduct.priceTiers,
+    globalTiers
+  );
+  const unitPrice = pricing.unitPrice;
+  const lineTotal = unitPrice * batchQty;
+  const lineSavings = Math.max(0, (selectedProduct.price - unitPrice) * batchQty);
+
+  const setQtyForSize = (size: string, nextVal: number) => {
+    const safe = Math.max(0, Math.min(5000, Math.floor(Number(nextVal) || 0)));
+    setSizeBreakdown((prev) => ({ ...prev, [size]: safe }));
+    setFeedback(null);
+  };
+
+  const applyPreset = (headcount: number) => {
+    if (noSize) {
+      const key = selectedProduct.sizes[0] || NO_SIZE_KEY;
+      setSizeBreakdown({ [key]: headcount });
+    } else {
+      setSizeBreakdown(distributeGroupSizes(headcount, 'unisex', selectedProduct.sizes));
+    }
+    setFeedback(null);
+  };
+
+  const clearBreakdown = () => {
+    const zeroed: Record<string, number> = {};
+    for (const sz of selectedProduct.sizes) zeroed[sz] = 0;
+    setSizeBreakdown(zeroed);
+  };
+
+  const handleAddBatch = () => {
+    if (batchQty <= 0) {
+      setFeedback('Хэмжээний тоо ширхэгээ дор хаяж 1 ширхэг оруулна уу.');
+      return;
+    }
+    const res = addBulkQuoteItem({
+      productId: selectedProduct.id,
+      sku: selectedProduct.sku,
+      name: selectedProduct.name,
+      category: selectedProduct.category,
+      imageUrl: selectedProduct.imageUrl,
+      baseUnitPrice: selectedProduct.price,
+      priceTiers: selectedProduct.priceTiers,
+      minOrderQty: moq,
+      color: selectedColor || availableColors[0],
+      customization: 'Чатаар тохирно',
+      customNote: '',
+      sizeBreakdown,
+      totalQty: batchQty,
+    });
     setFeedback(res.message);
     if (res.ok) {
       setSelectedProduct(null);
@@ -94,26 +160,26 @@ export function ProductDetailModal() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="pdp-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 bg-black/80 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto"
       onClick={() => setSelectedProduct(null)}
     >
       <div
-        className="relative w-full max-w-4xl bg-[#111319] border border-[#272A34] my-auto max-h-[92vh] overflow-y-auto"
+        className="relative w-full max-w-5xl bg-[#111319] border border-[#272A34] my-auto max-h-[94vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
-          aria-label="Бүтээгдэхүүний цонх хаах"
+          aria-label="Загварын тохиргоо хаах"
           onClick={() => setSelectedProduct(null)}
-          className="absolute top-4 right-4 z-10 p-2 bg-[#090A0E]/80 hover:bg-[#090A0E] border border-[#272A34] text-[#A1A1AA] hover:text-[#F4F4F6] transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-10 p-2 bg-[#090A0E]/85 hover:bg-[#090A0E] border border-[#272A34] text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="grid grid-cols-1 md:grid-cols-12">
-          {/* Left Image Gallery */}
-          <div className="md:col-span-6 bg-[#090A0E] p-5 sm:p-7 flex flex-col gap-3 border-b md:border-b-0 md:border-r border-[#272A34]">
-            <div className="aspect-[4/5] w-full overflow-hidden bg-[#111319]">
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Column: Studio Visuals & Specs */}
+          <div className="lg:col-span-5 bg-[#090A0E] p-5 sm:p-6 flex flex-col gap-4 border-b lg:border-b-0 lg:border-r border-[#272A34]">
+            <div className="aspect-[4/5] w-full overflow-hidden bg-[#111319] border border-[#272A34]">
               {photos[activePhotoIndex] ? (
                 <img
                   src={photos[activePhotoIndex]}
@@ -122,7 +188,7 @@ export function ProductDetailModal() {
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-[#A1A1AA] text-sm">
+                <div className="w-full h-full flex items-center justify-center text-[#A1A6B3] text-sm">
                   Зураггүй
                 </div>
               )}
@@ -138,7 +204,7 @@ export function ProductDetailModal() {
                     onClick={() => setActivePhotoIndex(idx)}
                     className={`aspect-square overflow-hidden border transition-opacity cursor-pointer ${
                       activePhotoIndex === idx
-                        ? 'border-[#F4F4F6] opacity-100'
+                        ? 'border-[#38BDF8] opacity-100'
                         : 'border-[#272A34] opacity-55 hover:opacity-100'
                     }`}
                   >
@@ -152,184 +218,280 @@ export function ProductDetailModal() {
                 ))}
               </div>
             )}
-          </div>
 
-          {/* Right Centered Purchase Module */}
-          <div className="md:col-span-6 p-5 sm:p-7 flex flex-col justify-between gap-4 text-center">
-            <div className="space-y-4">
-              {/* Centered Metadata, Title & Price */}
-              <div className="space-y-1.5 flex flex-col items-center">
-                <div className="flex items-center justify-center flex-wrap gap-2 text-xs text-[#A1A1AA]">
-                  <span>{selectedProduct.category}</span>
-                  {selectedProduct.dropTag && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{selectedProduct.dropTag}</span>
-                    </>
-                  )}
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono">{selectedProduct.sku}</span>
-                </div>
-
-                <h2
-                  id="pdp-title"
-                  className="font-display text-2xl sm:text-3xl font-semibold text-[#F4F4F6] leading-tight tracking-[-0.025em]"
-                >
-                  {selectedProduct.name}
-                </h2>
-
-                <p className="font-mono text-lg sm:text-xl font-medium text-[#F4F4F6] tabular-nums">
-                  {formatMnt(selectedProduct.price, storeConfig.currency)}
+            <div className="space-y-2 pt-2 border-t border-[#272A34] text-left">
+              <p className="text-xs text-[#A1A6B3] leading-relaxed">
+                {selectedProduct.description}
+              </p>
+              {selectedProduct.fabricSpec && (
+                <p className="text-[11px] font-mono text-[#38BDF8]">
+                  {selectedProduct.fabricSpec}
                 </p>
-
-                <p className="text-xs font-mono text-[#A1A1AA] tabular-nums">
-                  Нийт үлдэгдэл: {selectedProduct.totalStock} ш
-                </p>
-              </div>
-
-              {/* Description & Fabric Spec */}
-              <div className="space-y-1.5 text-sm border-t border-[#272A34] pt-3.5">
-                <p className="text-[#A1A1AA] leading-relaxed">{selectedProduct.description}</p>
-                {selectedProduct.fabricSpec && (
-                  <p className="text-xs text-[#A1A1AA]/80 font-mono">
-                    {selectedProduct.fabricSpec}
-                  </p>
-                )}
-              </div>
-
-              {/* Center-Aligned Size / Variant Pills (Hidden for No-Size Products like Earphones/Accessories) */}
-              {!noSize && (
-                <div className="space-y-2.5 border-t border-[#272A34] pt-3.5">
-                  <div className="flex flex-col items-center gap-0.5 text-xs">
-                    <span className="font-medium text-[#F4F4F6]">Хэмжээ сонгох</span>
-                    <span className="font-mono text-[#A1A1AA] tabular-nums">
-                      {selectedSize
-                        ? `${selectedSize} · ${selectedSizeStock} ширхэг бэлэн`
-                        : 'Хэмжээ сонгоно уу'}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {selectedProduct.sizes.map((size) => {
-                      const qty = selectedProduct.sizeStock?.[size] ?? 0;
-                      const soldOut = qty <= 0;
-                      const active = selectedSize === size;
-                      const isRecommended = apparelEligible && recommendation?.recommendedSize === size;
-                      return (
-                        <button
-                          key={size}
-                          type="button"
-                          disabled={soldOut}
-                          onClick={() => {
-                            setSelectedSize(size);
-                            setFeedback(null);
-                          }}
-                          className={`px-3.5 py-1.5 rounded-full border text-xs font-mono transition-all cursor-pointer disabled:cursor-not-allowed ${
-                            soldOut
-                              ? 'bg-[#090A0E] border-[#272A34] text-[#A1A1AA]/40 line-through'
-                              : active
-                              ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold shadow-[0_0_16px_rgba(46,144,250,0.38)]'
-                              : 'bg-[#090A0E] text-[#F4F4F6] border-[#272A34] hover:border-[#38BDF8]/60'
-                          }`}
-                        >
-                          <span>{size}</span>
-                          <span
-                            className={`ml-1.5 text-[10px] tabular-nums ${
-                              active ? 'text-white/80' : 'text-[#A1A1AA]'
-                            }`}
-                          >
-                            {soldOut ? '0' : `${qty}ш${isRecommended ? ' ★' : ''}`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Synced Personalized Size Recommendation (Apparel Only) */}
-              {apparelEligible && (
-                <div className="bg-[#090A0E] border border-[#272A34] p-3 flex flex-col items-center gap-2 text-center">
-                  <p className="text-xs text-[#A1A1AA] font-mono tabular-nums">
-                    Таны хэмжилт ({customerHeight} см · {customerWeight} кг)
-                  </p>
-                  <p className="text-xs font-medium text-[#F4F4F6]">
-                    {recommendation?.outOfRange
-                      ? 'Тусгай захиалга шаардлагатай'
-                      : recommendation?.recommendedSize
-                      ? `Танд санал болгох хэмжээ: ${recommendation.recommendedSize}`
-                      : 'Хэмжээгээ тооцоолоорой'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProduct(null);
-                      navigate('sizing');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 text-xs text-[#F4F4F6] border border-[#272A34] hover:border-[#F4F4F6] transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <Ruler className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                    <span>Хэмжээ тооцоолуур</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Exact Measurements for Currently Selected Size */}
-              {selectedSizeRow && (
-                <div className="bg-[#090A0E] border border-[#272A34] p-3 space-y-1.5 text-center">
-                  <p className="text-[11px] font-mono text-[#A1A1AA]">
-                    {selectedSize} хэмжээний бодит хэмжилт (
-                    {effectiveChart?.isCustom ? 'Загварын тусгай хүснэгт' : 'Ангиллын хүснэгт'})
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-mono text-[#F4F4F6] tabular-nums">
-                    {selectedSizeRow.chest !== undefined && (
-                      <span>Цээж: {selectedSizeRow.chest} см</span>
-                    )}
-                    {selectedSizeRow.shoulder !== undefined && (
-                      <span>Мөр: {selectedSizeRow.shoulder} см</span>
-                    )}
-                    {selectedSizeRow.waist !== undefined && (
-                      <span>Бүсэлхий: {selectedSizeRow.waist} см</span>
-                    )}
-                    {selectedSizeRow.thigh !== undefined && (
-                      <span>Гуя: {selectedSizeRow.thigh} см</span>
-                    )}
-                    {selectedSizeRow.length !== undefined && (
-                      <span>Урт: {selectedSizeRow.length} см</span>
-                    )}
-                    {selectedSizeRow.sleeve !== undefined && (
-                      <span>Ханцуй: {selectedSizeRow.sleeve} см</span>
-                    )}
-                    {selectedSizeRow.inseam !== undefined && (
-                      <span>Дотор урт: {selectedSizeRow.inseam} см</span>
-                    )}
-                    {selectedSizeRow.circumference !== undefined && (
-                      <span>Тойрог: {selectedSizeRow.circumference} см</span>
-                    )}
-                  </div>
-                </div>
               )}
             </div>
 
-            {/* Centered Primary Add to Cart CTA */}
-            <div className="space-y-2 pt-3 border-t border-[#272A34] flex flex-col items-center">
+            {apparelEligible && effectiveChart && (
+              <div className="bg-[#111319] border border-[#272A34] p-3 flex items-center justify-between gap-3">
+                <div className="text-left">
+                  <p className="text-xs font-medium text-[#F3F4F6]">Хэмжээний хүснэгт & Тооцоолуур</p>
+                  <p className="text-[11px] text-[#A1A6B3]">
+                    Анги, багийнхаа өндөр/жингээр хэмжээ шалгах
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProduct(null);
+                    navigate('sizing');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#F3F4F6] border border-[#272A34] hover:border-[#38BDF8] transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Ruler className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Харах</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Quantity Price Options & Size Breakdown */}
+          <div className="lg:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-5">
+              {/* Header */}
+              <div className="space-y-1.5 pr-8">
+                <p className="text-xs font-mono text-[#A1A6B3] tabular-nums">
+                  {selectedProduct.category} · {selectedProduct.sku} · Доод тоо {moq} ш
+                </p>
+                <h2
+                  id="pdp-title"
+                  className="font-display text-2xl sm:text-3xl font-semibold text-[#F3F4F6] leading-tight tracking-[-0.025em]"
+                >
+                  {selectedProduct.name}
+                </h2>
+              </div>
+
+              {/* Step 1: Clickable Quantity Price Options */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-[#F3F4F6]">
+                    1. Тоо ширхгийн үнийн сонголт (дарж тоо сонгоно)
+                  </label>
+                  <span className="text-[11px] font-mono text-[#A1A6B3]">1 ширхгийн үнэ</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {resolvedTiers.map((tier, idx) => {
+                    const isActiveTier =
+                      pricing.activeTier?.minQty === tier.minQty && combinedQty >= tier.minQty;
+                    return (
+                      <button
+                        key={`${tier.minQty}-${idx}`}
+                        type="button"
+                        onClick={() => applyPreset(tier.minQty)}
+                        className={`p-3 border text-center transition-colors cursor-pointer ${
+                          isActiveTier
+                            ? 'bg-[#2E90FA]/18 border-[#38BDF8]'
+                            : 'bg-[#090A0E] border-[#272A34] hover:border-[#38BDF8]/65'
+                        }`}
+                      >
+                        <p className="font-mono text-[11px] text-[#A1A6B3] tabular-nums">
+                          {tier.label}
+                        </p>
+                        <p className="font-mono text-sm sm:text-base font-semibold text-[#F3F4F6] tabular-nums mt-0.5">
+                          {formatMnt(tier.unitPrice, storeConfig.currency)}
+                        </p>
+                        <p className="font-mono text-[10px] text-[#38BDF8] mt-0.5">
+                          {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : 'Суурь үнэ'}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 2: Basic Garment Color */}
+              <div className="space-y-2 pt-2 border-t border-[#272A34]">
+                <label className="block text-xs font-medium text-[#F3F4F6]">
+                  2. Үндсэн өнгө (нарийн өнгө, дизайнаа чатаар тохирно)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {availableColors.map((col) => {
+                    const active = selectedColor === col;
+                    return (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => setSelectedColor(col)}
+                        className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#F3F4F6] text-[#090A0E] border-[#F3F4F6] font-semibold'
+                            : 'bg-[#090A0E] text-[#D4D7DF] border-[#272A34] hover:border-[#38BDF8]/70'
+                        }`}
+                      >
+                        {col}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 3: Multi-Size Quantity Breakdown */}
+              <div className="space-y-3 pt-2 border-t border-[#272A34]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-[#F3F4F6]">
+                    3. Хэмжээ ба тоо ширхэг
+                  </label>
+                  <button
+                    type="button"
+                    onClick={clearBreakdown}
+                    className="px-2 py-1 text-[11px] text-[#A1A6B3] hover:text-red-400 cursor-pointer"
+                  >
+                    Тэглэх
+                  </button>
+                </div>
+
+                {noSize ? (
+                  <div className="flex items-center gap-3 bg-[#090A0E] border border-[#272A34] p-3">
+                    <span className="text-xs text-[#A1A6B3] flex-1">
+                      Чөлөөт хэмжээний нийт ширхэг:
+                    </span>
+                    <div className="inline-flex items-center border border-[#272A34] bg-[#111319]">
+                      <button
+                        type="button"
+                        aria-label="Тоо хасах"
+                        onClick={() => {
+                          const k = selectedProduct.sizes[0] || NO_SIZE_KEY;
+                          setQtyForSize(k, (sizeBreakdown[k] || 0) - 5);
+                        }}
+                        className="p-2 text-[#A1A6B3] hover:text-white cursor-pointer"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        max={5000}
+                        value={sizeBreakdown[selectedProduct.sizes[0] || NO_SIZE_KEY] || 0}
+                        onChange={(e) =>
+                          setQtyForSize(
+                            selectedProduct.sizes[0] || NO_SIZE_KEY,
+                            Number(e.target.value)
+                          )
+                        }
+                        className="w-16 text-center bg-transparent text-sm font-mono tabular-nums text-[#F3F4F6] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Тоо нэмэх"
+                        onClick={() => {
+                          const k = selectedProduct.sizes[0] || NO_SIZE_KEY;
+                          setQtyForSize(k, (sizeBreakdown[k] || 0) + 5);
+                        }}
+                        className="p-2 text-[#A1A6B3] hover:text-white cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    {selectedProduct.sizes.map((size) => {
+                      const val = sizeBreakdown[size] ?? 0;
+                      return (
+                        <div
+                          key={size}
+                          className={`border p-2 flex flex-col items-center gap-1.5 ${
+                            val > 0
+                              ? 'bg-[#090A0E] border-[#2E90FA]/60'
+                              : 'bg-[#090A0E]/70 border-[#272A34]'
+                          }`}
+                        >
+                          <span className="font-mono text-xs font-semibold text-[#F3F4F6]">
+                            {size}
+                          </span>
+                          <div className="flex items-center justify-between w-full gap-1">
+                            <button
+                              type="button"
+                              aria-label={`${size} хасах`}
+                              onClick={() => setQtyForSize(size, val - 1)}
+                              className="p-1 text-[#A1A6B3] hover:text-white cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <input
+                              type="number"
+                              min={0}
+                              max={2000}
+                              aria-label={`${size} хэмжээний тоо ширхэг`}
+                              value={val}
+                              onChange={(e) => setQtyForSize(size, Number(e.target.value))}
+                              className="w-10 text-center bg-transparent text-xs font-mono tabular-nums text-[#F3F4F6] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`${size} нэмэх`}
+                              onClick={() => setQtyForSize(size, val + 1)}
+                              className="p-1 text-[#A1A6B3] hover:text-white cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Chat-First Design Callout */}
+              <div className="bg-[#090A0E] border border-[#272A34] p-3.5 flex items-start gap-3">
+                <MessageCircle className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
+                <p className="text-xs text-[#A1A6B3] leading-relaxed">
+                  Лого, хатгамал, хэвлэлтийн байрлал болон нарийн дизайнаа захиалгаа бүртгэж код авсны дараа манай багтай шууд чатаар тохирно.
+                </p>
+              </div>
+            </div>
+
+            {/* Live Pricing Summary & CTA */}
+            <div className="pt-4 border-t border-[#272A34] space-y-3">
+              <div className="bg-[#090A0E] border border-[#272A34] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-xs text-[#A1A6B3] font-mono tabular-nums">
+                    Энэ багц: <strong className="text-[#F3F4F6]">{batchQty} ш</strong>
+                    {bulkTotalPieces > 0 && ` (Нийт жагсаалттайгаа: ${combinedQty} ш)`}
+                  </p>
+                  <p className="text-[11px] text-[#A1A6B3] font-mono tabular-nums">
+                    Нэгж үнэ: <span className="text-[#38BDF8]">{formatMnt(unitPrice, storeConfig.currency)}</span>
+                    {pricing.discountPercent > 0 && (
+                      <span className="text-emerald-400 ml-1.5">
+                        (-{pricing.discountPercent}% · {formatMnt(lineSavings, storeConfig.currency)} хэмнэлт)
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <div className="text-right">
+                  <p className="text-[11px] text-[#A1A6B3]">Багцын тооцоот дүн</p>
+                  <p className="font-mono text-lg font-semibold text-[#F3F4F6] tabular-nums">
+                    {formatMnt(lineTotal, storeConfig.currency)}
+                  </p>
+                </div>
+              </div>
+
+              {combinedQty > 0 && combinedQty < moq && (
+                <p className="text-xs text-amber-400">
+                  Бөөний захиалгын доод тоо {moq} ширхэг байна. Та энэ багцыг нэмээд өөр загваруудтай хольж нийт {moq}+ ширхэг бүрдүүлэх боломжтой.
+                </p>
+              )}
+
               {feedback && <p className="text-xs text-amber-400">{feedback}</p>}
+
               <button
                 type="button"
-                disabled={!effectiveSize || selectedSizeStock <= 0}
-                onClick={handleAddToBag}
-                className="w-full max-w-xs inline-flex items-center justify-center gap-2 py-3 px-7 bg-[#F4F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A1AA] disabled:cursor-not-allowed text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                disabled={batchQty <= 0}
+                onClick={handleAddBatch}
+                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
-                <ShoppingBag className="w-4 h-4" />
-                <span>
-                  {selectedSizeStock > 0
-                    ? noSize
-                      ? 'Сагсанд нэмэх'
-                      : `Сагсанд нэмэх — ${selectedSize}`
-                    : noSize
-                    ? 'Бараа дууссан'
-                    : 'Сонгосон хэмжээ дууссан'}
-                </span>
+                <ClipboardPlus className="w-4 h-4" />
+                <span>Захиалгын жагсаалтад нэмэх ({batchQty} ш)</span>
               </button>
             </div>
           </div>

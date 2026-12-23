@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BarChart3,
   Check,
+  ClipboardList,
   Copy,
   FileEdit,
   LogIn,
@@ -10,21 +11,20 @@ import {
   Package,
   Settings,
   Shield,
-  ShoppingCart,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { BOOTSTRAP_ADMIN_EMAILS } from '../../data/defaults';
 import {
   subscribeAdminEmails,
   subscribeAdmins,
-  subscribeAllOrdersAdmin,
+  subscribeAllBulkOrdersAdmin,
 } from '../../lib/firestoreService';
 import { AdminAnalyticsTab } from './AdminAnalyticsTab';
 import { AdminOrdersTab } from './AdminOrdersTab';
 import { AdminInventoryTab } from './AdminInventoryTab';
 import { AdminContentAndChartsTab } from './AdminContentAndChartsTab';
 import { AdminAccessTab, AdminSettingsTab } from './AdminSettingsAndAccessTabs';
-import type { AdminEmailInvite, AdminUser, Order } from '../../types/store';
+import type { AdminEmailInvite, AdminUser, BulkOrder } from '../../types/store';
 
 type AdminTab =
   | 'analytics'
@@ -49,22 +49,22 @@ export function AdminDashboard() {
     showToast,
   } = useStore();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [activeTab, setActiveTab] = useState<AdminTab>('orders');
+  const [bulkOrders, setBulkOrders] = useState<BulkOrder[]>([]);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [adminEmails, setAdminEmails] = useState<AdminEmailInvite[]>([]);
   const [copiedUid, setCopiedUid] = useState(false);
 
   useEffect(() => {
     if (!authReady || !isAdmin) {
-      setOrders([]);
+      setBulkOrders([]);
       setAdmins([]);
       setAdminEmails([]);
       return;
     }
-    const unsubOrders = subscribeAllOrdersAdmin(
-      (list) => setOrders(list),
-      (err) => showToast(`Захиалга ачаалах алдаа: ${err.message}`)
+    const unsubOrders = subscribeAllBulkOrdersAdmin(
+      (list) => setBulkOrders(list),
+      (err) => showToast(`Бөөний захиалга ачаалах алдаа: ${err.message}`)
     );
     const unsubAdmins = subscribeAdmins(
       (list) => setAdmins(list),
@@ -85,21 +85,15 @@ export function AdminDashboard() {
     };
   }, [authReady, isAdmin, showToast]);
 
-  const pendingOrdersCount = useMemo(
-    () => orders.filter((o) => o.status === 'pending_verification').length,
-    [orders]
-  );
-
-  const lowOrOutStockCount = useMemo(
-    () => firestoreProducts.filter((p) => p.active && p.totalStock <= 5).length,
-    [firestoreProducts]
+  const newQuotesCount = useMemo(
+    () => bulkOrders.filter((o) => o.status === 'quote_requested').length,
+    [bulkOrders]
   );
 
   if (!authReady) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-28 text-center">
         <div className="inline-flex items-center gap-3 px-5 py-3 bg-[#111319]/90 border border-[#272A34] text-xs font-mono text-[#A1A6B3]">
-          <span className="w-2 h-2 rounded-full bg-[#2E90FA] animate-pulse" />
           <span>Хэрэглэгчийн эрх шалгаж байна...</span>
         </div>
       </div>
@@ -121,14 +115,13 @@ export function AdminDashboard() {
 
           <div className="space-y-2">
             <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#A1A6B3]">
-              ARVISQUE · УДИРДЛАГА
+              ARVISQUE · БӨӨНИЙ УДИРДЛАГА
             </p>
             <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#F3F4F6]">
               Админ удирдлагын самбар
             </h1>
             <p className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed">
-              Бүтээгдэхүүн, захиалга, дансны тохиргоо болон аналитикийг удирдахын тулд эрх бүхий
-              Google бүртгэлээрээ нэвтэрнэ үү.
+              Бөөний захиалга, үйлдвэрлэлийн явц, суурь загварын сан болон шаталсан үнийн тохиргоог удирдахын тулд эрх бүхий Google бүртгэлээрээ нэвтэрнэ үү.
             </p>
           </div>
 
@@ -156,7 +149,7 @@ export function AdminDashboard() {
               className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 border border-[#272A34] hover:border-[#38BDF8]/50 text-xs text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Дэлгүүр рүү буцах</span>
+              <span>Нүүр хуудас руу буцах</span>
             </button>
           </div>
         </div>
@@ -177,7 +170,7 @@ export function AdminDashboard() {
             </h1>
             <p className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed">
               <strong className="text-[#F3F4F6]">{user.email}</strong> хаяг одоогоор админ жагсаалтад
-              бүртгэгдээгүй байна. Эрх олгохын тулд доорх Firebase UID дугаараа дэлгүүрийн эзэмшигчид
+              бүртгэгдээгүй байна. Эрх олгохын тулд доорх Firebase UID дугаараа студийн эзэмшигчид
               илгээнэ үү.
             </p>
           </div>
@@ -214,7 +207,7 @@ export function AdminDashboard() {
               className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-[#272A34] hover:border-[#38BDF8]/50 text-xs text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Дэлгүүр рүү буцах</span>
+              <span>Нүүр рүү буцах</span>
             </button>
             <button
               type="button"
@@ -234,53 +227,48 @@ export function AdminDashboard() {
     id: AdminTab;
     label: string;
     icon: React.ReactNode;
-    badge?: string | number;
-    badgeTone?: 'amber' | 'neutral';
+    count?: number;
   }[] = [
     { id: 'analytics', label: 'Аналитик', icon: <BarChart3 className="w-3.5 h-3.5" /> },
     {
       id: 'orders',
-      label: 'Захиалга',
-      icon: <ShoppingCart className="w-3.5 h-3.5" />,
-      badge: pendingOrdersCount > 0 ? pendingOrdersCount : orders.length,
-      badgeTone: pendingOrdersCount > 0 ? 'amber' : 'neutral',
+      label: 'Бөөний захиалга',
+      icon: <ClipboardList className="w-3.5 h-3.5" />,
+      count: newQuotesCount > 0 ? newQuotesCount : bulkOrders.length,
     },
     {
       id: 'inventory',
-      label: 'Агуулах',
+      label: 'Загварын сан',
       icon: <Package className="w-3.5 h-3.5" />,
-      badge: firestoreProducts.length,
-      badgeTone: lowOrOutStockCount > 0 ? 'amber' : 'neutral',
+      count: firestoreProducts.length,
     },
     { id: 'content', label: 'Текст ба Хэмжээ', icon: <FileEdit className="w-3.5 h-3.5" /> },
-    { id: 'settings', label: 'Банк ба Промо', icon: <Settings className="w-3.5 h-3.5" /> },
+    { id: 'settings', label: 'Үнэ ба Тохиргоо', icon: <Settings className="w-3.5 h-3.5" /> },
     {
       id: 'access',
       label: 'Админ эрх',
       icon: <Shield className="w-3.5 h-3.5" />,
-      badge: admins.length + adminEmails.length + BOOTSTRAP_ADMIN_EMAILS.length,
-      badgeTone: 'neutral',
+      count: admins.length + adminEmails.length + BOOTSTRAP_ADMIN_EMAILS.length,
     },
   ];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
-      {/* Structured Admin Workspace Header */}
+      {/* Admin Workspace Header */}
       <div className="bg-[#111319]/90 backdrop-blur-md border border-[#272A34] no-print">
         <div className="px-5 sm:px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#272A34]">
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               <span className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#38BDF8]">
-                ARVISQUE · УДИРДЛАГЫН СИСТЕМ
+                ARVISQUE · БӨӨНИЙ ҮЙЛДВЭРЛЭЛИЙН СИСТЕМ
               </span>
-              {pendingOrdersCount > 0 && (
+              {newQuotesCount > 0 && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('orders')}
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-amber-500/10 border border-amber-500/35 text-[11px] font-mono text-amber-300 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                  className="text-[11px] font-mono text-amber-300 hover:underline cursor-pointer"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                  <span>{pendingOrdersCount} хүлээгдэж буй төлбөр</span>
+                  {newQuotesCount} шинэ үнийн санал хүлээгдэж байна
                 </button>
               )}
             </div>
@@ -290,12 +278,9 @@ export function AdminDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#090A0E] border border-[#272A34] text-[#A1A6B3]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span className="font-mono text-[11px] text-[#F3F4F6] truncate max-w-[200px]">
-                {user.email}
-              </span>
-            </div>
+            <span className="px-3 py-1.5 bg-[#090A0E] border border-[#272A34] font-mono text-[11px] text-[#F3F4F6] truncate max-w-[220px]">
+              {user.email}
+            </span>
 
             <button
               type="button"
@@ -303,7 +288,7 @@ export function AdminDashboard() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#38BDF8]/60 text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Дэлгүүр үзэх</span>
+              <span>Сайт үзэх</span>
             </button>
 
             <button
@@ -326,7 +311,7 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        {/* Clean Architectural Tab Strip */}
+        {/* Architectural Tab Strip */}
         <div
           role="tablist"
           aria-label="Админ самбарын хэсгүүд"
@@ -349,17 +334,9 @@ export function AdminDashboard() {
               >
                 <span className={active ? 'text-[#38BDF8]' : 'text-[#A1A6B3]'}>{tab.icon}</span>
                 <span>{tab.label}</span>
-                {tab.badge !== undefined && (
-                  <span
-                    className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums ${
-                      tab.badgeTone === 'amber'
-                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
-                        : active
-                        ? 'bg-[#2E90FA]/25 text-[#38BDF8]'
-                        : 'bg-[#111319] text-[#A1A6B3] border border-[#272A34]'
-                    }`}
-                  >
-                    {tab.badge}
+                {tab.count !== undefined && (
+                  <span className="font-mono text-[11px] tabular-nums text-[#A1A6B3]">
+                    ({tab.count})
                   </span>
                 )}
                 {active && (
@@ -378,14 +355,13 @@ export function AdminDashboard() {
       <div>
         {activeTab === 'analytics' && (
           <AdminAnalyticsTab
-            orders={orders}
-            products={firestoreProducts}
+            orders={bulkOrders}
             storeConfig={storeConfig}
           />
         )}
         {activeTab === 'orders' && (
           <AdminOrdersTab
-            orders={orders}
+            orders={bulkOrders}
             storeConfig={storeConfig}
             showToast={showToast}
           />

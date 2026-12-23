@@ -1,23 +1,23 @@
-# Vesquex Firestore Security Specification (Phase 0)
+# ARVISQUE Custom Bulk Apparel Platform — Security Specification
 
 ## 1. Data Invariants
-1. **Public Catalog Read, Admin-Only Write**: `/products/{productId}` and `/storeConfig/main` are publicly readable so guests can browse without signing in, but only verified admins (bootstrapped owner email with `email_verified == true` or UID in `/admins/{uid}` with `email_verified == true`) can create, update, or delete them.
-2. **Guest & Authenticated Order Creation Lock**: Anyone (guest with `request.auth == null` OR verified Google user) may create an order in `/orders/{orderId}`, strictly locked to `status == 'pending_verification'`, `stockDeducted == false`, `adminNote == ''`, valid 8-digit phone, non-empty line-item snapshot, and `createdAt == request.time && updatedAt == request.time`.
-3. **Identity Integrity on Orders**: If authenticated, `order.userId` MUST equal `request.auth.uid`; if guest (`request.auth == null`), `order.userId` MUST be `""`.
-4. **PII Isolation on Orders**: Orders contain PII (name, email, phone, address). Non-admin users can only `get` or `list` orders where `resource.data.userId == request.auth.uid` (and `request.auth.token.email_verified == true`). Guests cannot read or list `/orders`.
-5. **Historical Sales Immutability**: Even during admin order updates, core historical fields (`orderNumber`, `userId`, `items`, `subtotal`, `shippingFee`, `discountAmount`, `totalAmount`, `createdAt`) cannot be mutated. Only `status`, `stockDeducted`, `adminNote`, and `updatedAt` may change.
-6. **Admin RBAC Isolation**: `/admins/{adminUid}` can only be modified by existing verified admins. Regular users cannot self-promote or list other admins, though a signed-in user may `get` their own `/admins/$(request.auth.uid)` doc to check role status.
+1. **Default Deny**: All unmatched Firestore paths are strictly denied (`allow read, write: if false;`).
+2. **Verified Admin Governance**: Only verified Google accounts matching bootstrapped owner/admin emails (`baasankhuu.ma@gmail.com`, `baasankhuu1470@gmail.com`), UID records in `/admins/{uid}`, or normalized email records in `/adminEmails/{emailDocId}` may mutate `/products`, `/storeConfig/main`, `/admins`, `/adminEmails`, or update/delete `/bulkOrders` and `/orders`.
+3. **Bulk Order PII Isolation**: `/bulkOrders/{orderId}` contains organization contacts, emails, phone numbers, and delivery addresses. `get` and `list` are strictly restricted to the verified owner (`existing().userId == request.auth.uid`) or verified admins (`isAdmin()`). Guest users may submit new bulk quote/order requests only with `userId == ''`, `status == 'quote_requested'`, and `adminNote == ''`.
+4. **Immutable Bulk Order Financial & Spec Snapshots**: Once a bulk order is created, only admins may update it, and updates are restricted exclusively to `['status', 'adminNote', 'updatedAt']`. Core identity, organization, items, piece counts, and financial fields remain immutable.
+5. **PII-Free Public Tracking Index (`/orderStatusIndex/{orderNumber}`)**: Uses the Split Collection pattern — contains zero contact PII (no phone, email, address, contactName, or bank info). `list` is strictly denied (`allow list: if false;`), single-document `get` is allowed only by exact valid `orderNumber`, `create` enforces atomic `existsAfter(/databases/$(database)/documents/bulkOrders/$(incoming().orderId))` with forced `status == 'quote_requested'` and `adminNote == ''`, and `update`/`delete` are strictly admin-only.
+6. **Strict Bounds & Temporal Integrity**: All document IDs match `^[a-zA-Z0-9_\-]+$` (1–128 chars). Every string enforces `.size()` limits, arrays enforce bounded `.size()` + element type checks (including `products.priceTiers` <= 10 items), and timestamps strictly require `request.time`.
 
-## 2. The "Dirty Dozen" Adversarial Payloads (Must Return PERMISSION_DENIED)
-1. **Forged Verified Order on Create**: Guest submits order with `status: "verified"` and `stockDeducted: true`.
-2. **Identity Spoofing on Order Create**: Signed-in user `uid_A` creates an order with `userId: "uid_B"`.
-3. **Guest Impersonating Auth User**: Unauthenticated guest creates order with `userId: "uid_victim"`.
-4. **Shadow Ghost Field Injection**: Guest creates order with extra undocumented key `isPaid: true`.
-5. **Client Timestamp Forgery**: Order creation sets `createdAt` to a past timestamp instead of `request.time`.
-6. **PII Cross-User Read**: Authenticated user `uid_A` tries `get` on an order belonging to `uid_B`.
-7. **Unscoped Orders List Scrape**: Authenticated user `uid_A` tries `list` on `/orders` without matching `userId == uid_A`.
-8. **Non-Admin Product Tampering**: Authenticated non-admin tries to update product `price` to `0`.
-9. **Non-Admin StoreConfig Hijack**: Authenticated non-admin tries to overwrite `bankAccountNumber` in `/storeConfig/main`.
-10. **Self-Admin Privilege Escalation**: Non-admin user tries to create `/admins/{ownUid}` with `role: "owner"`.
-11. **Unverified Admin Email Spoof**: User token has owner email string but `email_verified: false`.
-12. **Resource Poisoning / Invalid Path ID**: Attacker tries to write `/orders/invalid$id..with..1500chars` or 50-char phone number.
+## 2. The "Dirty Dozen" Adversarial Payloads (Must All Return PERMISSION_DENIED)
+1. **Guest Status Escalation on BulkOrder Create**: Creating `/bulkOrders/blk-1` with `status: "in_production"` instead of `"quote_requested"`.
+2. **Identity Spoofing on BulkOrder Create**: Unauthenticated client creating `/bulkOrders/blk-2` with `userId: "victim-uid-123"`.
+3. **Shadow Field Injection on BulkOrder or Tracking Index Create**: Creating `/bulkOrders/blk-3` or `/orderStatusIndex/ARV-1` with extra ghost key `isPaid: true` or `contactPhone: "88114090"`.
+4. **Admin Note Injection on BulkOrder or Tracking Index Create**: Creating `/bulkOrders/blk-4` or `/orderStatusIndex/ARV-2` with non-empty `adminNote: "Approved free"`.
+5. **PII Blanket Read Attack on BulkOrders & List Scraping on Tracking Index**: Non-owner attempting `get`/`list` on `/bulkOrders` OR any client attempting `list` on `/orderStatusIndex`.
+6. **Email Spoofing Attack**: Signed-in user with `email: "baasankhuu.ma@gmail.com"` but `email_verified: false` attempting to read `/bulkOrders` or write `/products`.
+7. **Orphaned Tracking Index Injection**: Creating `/orderStatusIndex/ARV-FAKE` without atomically creating its backing `/bulkOrders/{orderId}` document in the same batch (`existsAfter` fails).
+8. **Resource Poisoning / Oversized Document ID**: Writing `/bulkOrders/` or `/orderStatusIndex/` with a 200-character or invalid-character ID (`bad/../../id`).
+9. **Client Timestamp Forgery**: Creating `/bulkOrders/blk-9` with a client-supplied past timestamp instead of `request.time`.
+10. **Unauthorized Product Creation**: Non-admin authenticated user creating `/products/hack-1`.
+11. **Invalid Occasion / Payment Mode Enum**: Creating `/bulkOrders/blk-11` with `occasion: "invalid_type"` or `paymentMode: "cash"`.
+12. **Self-Assigned Admin Escalation**: Non-admin user creating `/admins/{selfUid}` or `/adminEmails/{selfEmail}` to grant themselves admin role.

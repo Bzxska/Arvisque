@@ -1,12 +1,19 @@
 import React from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BRAND_ASSETS } from '../data/defaults';
 import { EditableText } from './EditableText';
 import type { StorefrontView } from '../types/store';
 
 export function Navbar() {
-  const { view, navigate, cartCount, setIsBagOpen, setIsTrackingOpen, visualEditMode } = useStore();
+  const {
+    view,
+    navigate,
+    bulkTotalPieces,
+    setIsBagOpen,
+    setIsTrackingOpen,
+    visualEditMode,
+  } = useStore();
 
   const go = (target: StorefrontView) => {
     navigate(target);
@@ -36,8 +43,8 @@ export function Navbar() {
       />
 
       <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-3.5 pb-3 flex flex-col items-center gap-2.5">
-        {/* Top Row: Left Spacer | Dead-Center Brand Logo | Far-Right Minimal Cart Icon + Badge */}
-        <div className="w-full grid grid-cols-[44px_1fr_44px] items-center">
+        {/* Top Row: Left Spacer | Dead-Center Brand Logo | Far-Right Bulk Order Sheet Button */}
+        <div className="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div aria-hidden="true" />
 
           <button
@@ -57,19 +64,20 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setIsBagOpen(true)}
-            aria-label={`Сагс нээх (${cartCount} бараа)`}
-            className="justify-self-end relative inline-flex items-center justify-center w-10 h-9 text-[#F3F4F6] hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
+            aria-label={`Захиалгын жагсаалт нээх (${bulkTotalPieces} ширхэг)`}
+            className={`justify-self-end inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8] ${
+              bulkTotalPieces > 0
+                ? 'bg-[#2E90FA]/15 border-[#2E90FA] text-[#F3F4F6] hover:bg-[#2E90FA]/25'
+                : 'bg-[#111319]/80 border-[#272A34] text-[#D4D7DF] hover:border-[#38BDF8]/70 hover:text-white'
+            }`}
           >
-            <ShoppingBag className="w-[18px] h-[18px] stroke-[1.6]" />
+            <ClipboardList className="w-4 h-4 stroke-[1.7] text-[#38BDF8]" />
+            <span className="hidden sm:inline">Захиалга</span>
             <span
-              data-testid="navbar-cart-count"
-              className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center tabular-nums transition-colors ${
-                cartCount > 0
-                  ? 'bg-[#2E90FA] text-white shadow-[0_0_12px_rgba(46,144,250,0.65)]'
-                  : 'bg-[#111319] border border-[#272A34] text-[#A1A6B3]'
-              }`}
+              data-testid="navbar-bulk-count"
+              className="font-mono text-[11px] font-semibold tabular-nums text-white"
             >
-              {cartCount}
+              {bulkTotalPieces} ш
             </span>
           </button>
         </div>

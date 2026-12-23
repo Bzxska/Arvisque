@@ -6,6 +6,32 @@ export type OrderStatus =
   | 'shipped'
   | 'cancelled';
 
+export type BulkOrderStatus =
+  | 'quote_requested'
+  | 'design_approved'
+  | 'in_production'
+  | 'ready_for_delivery'
+  | 'cancelled';
+
+export type BulkOccasion =
+  | 'graduation'
+  | 'corporate'
+  | 'club_team'
+  | 'event'
+  | 'hospitality'
+  | 'other';
+
+export type BulkPaymentMode =
+  | 'quote_first'
+  | 'corporate_invoice'
+  | 'deposit_transfer';
+
+export interface BulkPriceTier {
+  minQty: number;
+  discountPercent: number;
+  label: string;
+}
+
 export type SizeChartMode = 'tops' | 'tees' | 'bottoms' | 'accessories';
 
 export interface SizeChartRow {
@@ -30,6 +56,12 @@ export interface CustomSizeChart {
   rows: SizeChartRow[];
 }
 
+export interface ProductPriceTier {
+  minQty: number;
+  unitPrice: number;
+  label?: string;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -48,6 +80,10 @@ export interface Product {
   imageUrl: string;
   galleryImages: string[];
   customSizeChart?: CustomSizeChart | null;
+  minOrderQty?: number;
+  availableColors?: string[];
+  customizationOptions?: string[];
+  priceTiers?: ProductPriceTier[];
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -61,6 +97,38 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
   imageUrl: string;
+}
+
+export interface BulkQuoteItem {
+  id: string;
+  productId: string;
+  sku: string;
+  name: string;
+  category: string;
+  imageUrl: string;
+  baseUnitPrice: number;
+  minOrderQty: number;
+  priceTiers?: ProductPriceTier[];
+  color: string;
+  customization: string;
+  customNote: string;
+  sizeBreakdown: Record<string, number>;
+  totalQty: number;
+}
+
+export interface BulkOrderItemSnapshot {
+  productId: string;
+  sku: string;
+  name: string;
+  category: string;
+  color: string;
+  customization: string;
+  customNote: string;
+  sizeBreakdown: Record<string, number>;
+  totalQty: number;
+  baseUnitPrice: number;
+  unitPrice: number;
+  lineTotal: number;
 }
 
 export interface OrderItemSnapshot {
@@ -106,6 +174,54 @@ export interface Order {
   createdAt?: unknown;
   updatedAt?: unknown;
   createdAtMs?: number;
+}
+
+export interface BulkOrder {
+  id: string;
+  orderNumber: string;
+  userId: string;
+  status: BulkOrderStatus;
+  occasion: BulkOccasion;
+  organizationName: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  targetDate: string;
+  designNotes: string;
+  designLink: string;
+  address: DeliveryAddress;
+  paymentMode: BulkPaymentMode;
+  senderBank: string;
+  senderAccountName: string;
+  transferMemo: string;
+  items: BulkOrderItemSnapshot[];
+  totalPieces: number;
+  volumeDiscountPercent: number;
+  subtotal: number;
+  discountAmount: number;
+  promoCode: string;
+  totalAmount: number;
+  depositAmount: number;
+  adminNote: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  createdAtMs?: number;
+}
+
+export interface OrderTrackingSnapshot {
+  orderNumber: string;
+  orderId: string;
+  status: BulkOrderStatus;
+  occasion: BulkOccasion;
+  organizationName: string;
+  totalPieces: number;
+  totalAmount: number;
+  targetDate: string;
+  itemsSummary: string[];
+  adminNote: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  updatedAtMs?: number;
 }
 
 export interface PromoCode {
@@ -155,6 +271,10 @@ export interface StoreConfig {
   copy: Record<string, string>;
   visualStyles: Record<string, VisualStyleOverride>;
   customBlocks: CustomTextBlock[];
+  bulkDiscountTiers?: BulkPriceTier[];
+  depositPercent?: number;
+  defaultMoq?: number;
+  leadTimeText?: string;
   updatedAt?: unknown;
 }
 

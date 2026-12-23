@@ -1,15 +1,21 @@
 import type {
+  BulkOccasion,
+  BulkOrder,
+  BulkOrderStatus,
+  BulkPriceTier,
+  BulkQuoteItem,
   CartItem,
-  CustomSizeChart,
   LastDeletedTextMemory,
   Order,
   OrderItemSnapshot,
   OrderStatus,
   Product,
+  ProductPriceTier,
   PromoCode,
   SizeChartMode,
   SizeChartRow,
 } from '../types/store';
+import { DEFAULT_BULK_TIERS } from '../data/defaults';
 
 export const NO_SIZE_KEY = 'STANDARD';
 
@@ -61,16 +67,16 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 }
 
-export function buildTransferMemo(fullName: string, phone: string): string {
-  const cleanName = fullName.trim().replace(/\s+/g, ' ');
+export function buildTransferMemo(orgOrName: string, phone: string): string {
+  const cleanName = orgOrName.trim().replace(/\s+/g, ' ');
   const cleanPhone = sanitizePhoneInput(phone);
-  if (!cleanName && !cleanPhone) return 'Нэр УтасныДугаар';
+  if (!cleanName && !cleanPhone) return 'Байгууллага УтасныДугаар';
   if (!cleanPhone) return cleanName;
   if (!cleanName) return cleanPhone;
   return `${cleanName} ${cleanPhone}`;
 }
 
-export function generateOrderNumber(now = new Date()): string {
+export function generateOrderNumber(now = new Date(), prefix = 'ARV'): string {
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
@@ -79,20 +85,273 @@ export function generateOrderNumber(now = new Date()): string {
   for (let i = 0; i < 4; i++) {
     rand += chars[Math.floor(Math.random() * chars.length)];
   }
-  return `VX-${yy}${mm}${dd}-${rand}`;
+  return `${prefix}-${yy}${mm}${dd}-${rand}`;
 }
 
 export function generateSku(category: string, name: string): string {
   const catCode = (category || 'GN')
     .replace(/[^a-zA-ZА-Яа-яӨөҮү0-9]/g, '')
     .slice(0, 2)
-    .toUpperCase() || 'VX';
+    .toUpperCase() || 'ARV';
   const num = Math.floor(100 + Math.random() * 900);
   const suffix = (name || 'ITEM')
     .replace(/[^a-zA-Z0-9]/g, '')
     .slice(0, 2)
     .toUpperCase();
-  return `VX-${catCode}${suffix ? `-${suffix}` : ''}-${num}`;
+  return `ARV-${catCode}${suffix ? `-${suffix}` : ''}-${num}`;
+}
+
+// --- Bulk Volume Tier Pricing Engine ---
+
+export interface ResolvedPriceTier {
+  minQty: number;
+  unitPrice: number;
+  discountPercent: number;
+  label: string;
+}
+
+export function resolveVolumeTier(
+  totalPieces: number,
+  tiers: BulkPriceTier[] = DEFAULT_BULK_TIERS
+): {
+  currentTier: BulkPriceTier | null;
+  discountPercent: number;
+  nextTier: BulkPriceTier | null;
+  piecesToNextTier: number;
+} {
+  const sorted = [...(tiers.length ? tiers : DEFAULT_BULK_TIERS)].sort(
+    (a, b) => a.minQty - b.minQty
+  );
+  let currentTier: BulkPriceTier | null = null;
+  for (const t of sorted) {
+    if (totalPieces >= t.minQty) {
+      currentTier = t;
+    }
+  }
+  const nextTier = sorted.find((t) => t.minQty > totalPieces) || null;
+  return {
+    currentTier,
+    discountPercent: currentTier ? Math.max(0, Math.min(80, currentTier.discountPercent)) : 0,
+    nextTier,
+    piecesToNextTier: nextTier ? Math.max(0, nextTier.minQty - totalPieces) : 0,
+  };
+}
+
+export function computeBulkUnitPrice(basePrice: number, discountPercent: number): number {
+  const safeBase = Math.max(0, Math.round(basePrice));
+  const safePct = Math.max(0, Math.min(80, discountPercent));
+  return Math.max(0, Math.round((safeBase * (100 - safePct)) / 100));
+}
+
+export function resolveProductPriceTiers(
+  basePrice: number,
+  productTiers?: ProductPriceTier[],
+  globalTiers: BulkPriceTier[] = DEFAULT_BULK_TIERS
+): ResolvedPriceTier[] {
+  const safeBase = Math.max(0, Math.round(basePrice));
+  if (Array.isArray(productTiers) && productTiers.length > 0) {
+    return [...productTiers]
+      .filter((t) => Number.isFinite(t.minQty) && t.minQty >= 1 && Number.isFinite(t.unitPrice) && t.unitPrice >= 0)
+      .sort((a, b) => a.minQty - b.minQty)
+      .map((t) => {
+        const unitPrice = Math.max(0, Math.round(t.unitPrice));
+        const discountPercent =
+          safeBase > 0 ? Math.max(0, Math.round(((safeBase - unitPrice) / safeBase) * 100)) : 0;
+        return {
+          minQty: Math.floor(t.minQty),
+          unitPrice,
+          discountPercent,
+          label: t.label?.trim() || `${Math.floor(t.minQty)}+ ш`,
+        };
+      });
+  }
+
+  const sortedGlobal = [...(globalTiers.length ? globalTiers : DEFAULT_BULK_TIERS)].sort(
+    (a, b) => a.minQty - b.minQty
+  );
+  return sortedGlobal.map((t) => ({
+    minQty: Math.floor(t.minQty),
+    unitPrice: computeBulkUnitPrice(safeBase, t.discountPercent),
+    discountPercent: Math.max(0, Math.min(80, t.discountPercent)),
+    label: t.label?.trim() || `${Math.floor(t.minQty)}+ ш`,
+  }));
+}
+
+export function computeEffectiveProductUnitPrice(
+  basePrice: number,
+  totalPieces: number,
+  productTiers?: ProductPriceTier[],
+  globalTiers: BulkPriceTier[] = DEFAULT_BULK_TIERS
+): {
+  unitPrice: number;
+  discountPercent: number;
+  activeTier: ResolvedPriceTier | null;
+  nextTier: ResolvedPriceTier | null;
+  piecesToNextTier: number;
+} {
+  const safeBase = Math.max(0, Math.round(basePrice));
+  const resolved = resolveProductPriceTiers(safeBase, productTiers, globalTiers);
+  let activeTier: ResolvedPriceTier | null = null;
+  for (const t of resolved) {
+    if (totalPieces >= t.minQty) {
+      activeTier = t;
+    }
+  }
+  const nextTier = resolved.find((t) => t.minQty > totalPieces) || null;
+  const unitPrice = activeTier ? activeTier.unitPrice : safeBase;
+  const discountPercent = activeTier ? activeTier.discountPercent : 0;
+
+  return {
+    unitPrice,
+    discountPercent,
+    activeTier,
+    nextTier,
+    piecesToNextTier: nextTier ? Math.max(0, nextTier.minQty - totalPieces) : 0,
+  };
+}
+
+export function getLowestBulkUnitPrice(
+  basePrice: number,
+  tiers: BulkPriceTier[] = DEFAULT_BULK_TIERS,
+  productTiers?: ProductPriceTier[]
+): number {
+  const resolved = resolveProductPriceTiers(basePrice, productTiers, tiers);
+  if (resolved.length === 0) return Math.max(0, Math.round(basePrice));
+  return Math.min(...resolved.map((t) => t.unitPrice));
+}
+
+export function sumSizeBreakdown(breakdown: Record<string, number>): number {
+  return Object.values(breakdown).reduce(
+    (sum, v) => sum + Math.max(0, Math.floor(Number(v) || 0)),
+    0
+  );
+}
+
+export function formatSizeBreakdownText(breakdown: Record<string, number>): string {
+  const entries = Object.entries(breakdown).filter(([, qty]) => qty > 0);
+  if (entries.length === 0) return '—';
+  return entries
+    .map(([sz, qty]) => (isNoSizeKey(sz) ? `${qty} ш` : `${sz}: ${qty}`))
+    .join(' · ');
+}
+
+export interface BulkQuoteTotals {
+  totalPieces: number;
+  rawSubtotal: number;
+  volumeDiscountPercent: number;
+  volumeSavings: number;
+  subtotalAfterVolume: number;
+  promoDiscountAmount: number;
+  total: number;
+  depositAmount: number;
+  nextTier: BulkPriceTier | null;
+  piecesToNextTier: number;
+}
+
+export function calculateBulkQuoteTotals(
+  items: BulkQuoteItem[],
+  tiers: BulkPriceTier[] = DEFAULT_BULK_TIERS,
+  appliedPromo: PromoCode | null = null,
+  depositPercent = 50
+): BulkQuoteTotals {
+  const totalPieces = items.reduce((s, item) => s + Math.max(0, item.totalQty), 0);
+  const { discountPercent, nextTier, piecesToNextTier } = resolveVolumeTier(totalPieces, tiers);
+
+  let rawSubtotal = 0;
+  let subtotalAfterVolume = 0;
+
+  for (const item of items) {
+    const qty = Math.max(0, item.totalQty);
+    rawSubtotal += item.baseUnitPrice * qty;
+    const effective = computeEffectiveProductUnitPrice(
+      item.baseUnitPrice,
+      totalPieces,
+      item.priceTiers,
+      tiers
+    );
+    subtotalAfterVolume += effective.unitPrice * qty;
+  }
+
+  const volumeSavings = Math.max(0, rawSubtotal - subtotalAfterVolume);
+  const effectiveVolumeDiscountPct =
+    rawSubtotal > 0 && volumeSavings > 0
+      ? Math.round((volumeSavings / rawSubtotal) * 100)
+      : discountPercent;
+
+  let promoDiscountAmount = 0;
+  if (appliedPromo && appliedPromo.active && subtotalAfterVolume > 0) {
+    if (!appliedPromo.minSubtotal || subtotalAfterVolume >= appliedPromo.minSubtotal) {
+      const raw =
+        appliedPromo.type === 'percent'
+          ? Math.round((subtotalAfterVolume * Math.min(100, Math.max(0, appliedPromo.value))) / 100)
+          : Math.round(Math.max(0, appliedPromo.value));
+      promoDiscountAmount = Math.min(subtotalAfterVolume, raw);
+    }
+  }
+
+  const total = Math.max(0, subtotalAfterVolume - promoDiscountAmount);
+  const safeDepPct = Math.max(0, Math.min(100, depositPercent));
+  const depositAmount = Math.round((total * safeDepPct) / 100);
+
+  return {
+    totalPieces,
+    rawSubtotal,
+    volumeDiscountPercent: effectiveVolumeDiscountPct,
+    volumeSavings,
+    subtotalAfterVolume,
+    promoDiscountAmount,
+    total,
+    depositAmount,
+    nextTier,
+    piecesToNextTier,
+  };
+}
+
+/**
+ * Smart Group Size Distribution Helper for coordinators ordering for classes/companies.
+ */
+export function distributeGroupSizes(
+  headcount: number,
+  profile: 'unisex' | 'mens_heavy' | 'womens_heavy',
+  availableSizes: string[] = ['XS', 'S', 'M', 'L', 'XL', '2XL']
+): Record<string, number> {
+  const safeCount = Math.max(1, Math.min(5000, Math.round(headcount)));
+  const weightsByProfile: Record<string, Record<string, number>> = {
+    unisex: { XS: 0.08, S: 0.2, M: 0.34, L: 0.24, XL: 0.1, '2XL': 0.04 },
+    mens_heavy: { XS: 0.02, S: 0.1, M: 0.28, L: 0.35, XL: 0.18, '2XL': 0.07 },
+    womens_heavy: { XS: 0.15, S: 0.34, M: 0.31, L: 0.14, XL: 0.05, '2XL': 0.01 },
+  };
+  const weights = weightsByProfile[profile] || weightsByProfile.unisex;
+  const sizes = availableSizes.length ? availableSizes : ['S', 'M', 'L', 'XL'];
+
+  let weightSum = 0;
+  for (const s of sizes) {
+    weightSum += weights[s] ?? 0.15;
+  }
+  if (weightSum <= 0) weightSum = 1;
+
+  const result: Record<string, number> = {};
+  let assigned = 0;
+  const remainders: { size: string; rem: number }[] = [];
+
+  for (const s of sizes) {
+    const exact = (safeCount * (weights[s] ?? 0.15)) / weightSum;
+    const floored = Math.floor(exact);
+    result[s] = floored;
+    assigned += floored;
+    remainders.push({ size: s, rem: exact - floored });
+  }
+
+  remainders.sort((a, b) => b.rem - a.rem);
+  let left = safeCount - assigned;
+  let idx = 0;
+  while (left > 0 && remainders.length > 0) {
+    result[remainders[idx % remainders.length].size] += 1;
+    left -= 1;
+    idx += 1;
+  }
+
+  return result;
 }
 
 export interface PromoValidationResult {
@@ -114,7 +373,7 @@ export function validateAndCalculatePromo(
       valid: false,
       promo: null,
       discountAmount: 0,
-      message: 'Промо кодоо оруулна уу.',
+      message: 'Түншийн эсвэл промо кодоо оруулна уу.',
     };
   }
   const found = promoCodes.find((p) => p.code.trim().toUpperCase() === normalized);
@@ -123,7 +382,7 @@ export function validateAndCalculatePromo(
       valid: false,
       promo: null,
       discountAmount: 0,
-      message: 'Хүчингүй эсвэл идэвхгүй промо код байна.',
+      message: 'Хүчингүй эсвэл идэвхгүй код байна.',
     };
   }
   if (found.minSubtotal && subtotal < found.minSubtotal) {
@@ -207,7 +466,7 @@ export function inferCategoryChartMode(category: string): SizeChartMode {
   if (c.includes('футболк') || c.includes('подволк') || c.includes('tee') || c.includes('t-shirt')) {
     return 'tees';
   }
-  if (c.includes('нэмэлт') || c.includes('малгай') && !c.includes('цамц') || c.includes('цүнх') || c.includes('access') || c.includes('cap')) {
+  if (c.includes('нэмэлт') || (c.includes('малгай') && !c.includes('цамц')) || c.includes('цүнх') || c.includes('access') || c.includes('cap') || c.includes('аксессуар')) {
     return 'accessories';
   }
   return 'tops';
@@ -255,7 +514,7 @@ export function recommendSizeForGarment(
       matchedRow: null,
       betweenSizes: null,
       outOfRange: true,
-      fitAdvice: 'Энэ загварын хэмжээний хүснэгт олдсонгүй. Дэлгүүртэй холбогдоно уу.',
+      fitAdvice: 'Энэ загварын хэмжээний хүснэгт олдсонгүй. Студитэй холбогдоно уу.',
       chartMode: mode,
       isCustomChart: isCustom,
     };
@@ -278,7 +537,6 @@ export function recommendSizeForGarment(
   const minChartW = Math.min(...rows.map((r) => r.minWeight));
   const maxChartW = Math.max(...rows.map((r) => r.maxWeight));
 
-  // Check if clearly out of range (allow 4cm / 4kg grace before declaring out-of-range)
   if (
     heightCm < minChartH - 4 ||
     heightCm > maxChartH + 4 ||
@@ -291,13 +549,12 @@ export function recommendSizeForGarment(
       betweenSizes: null,
       outOfRange: true,
       fitAdvice:
-        'Таны өндөр эсвэл жин стандарт хүснэгтээс хэтэрсэн байна. Манай хуудас руу холбогдон захиалгат хэмжээгээр хийлгэх боломжтой.',
+        'Таны өндөр эсвэл жин стандарт хүснэгтээс хэтэрсэн байна. Бөөний захиалга өгөхдөө захиалгат тусгай хэмжээгээр оёулах тэмдэглэл оруулах боломжтой.',
       chartMode: mode,
       isCustomChart: isCustom,
     };
   }
 
-  // Score each row by normalized distance from center of [minHeight,maxHeight] and [minWeight,maxWeight]
   const scored = rows.map((row, index) => {
     const hCenter = (row.minHeight + row.maxHeight) / 2;
     const hHalf = Math.max(1, (row.maxHeight - row.minHeight) / 2);
@@ -310,7 +567,6 @@ export function recommendSizeForGarment(
     const hDist = Math.abs(heightCm - hCenter) / hHalf;
     const wDist = Math.abs(weightKg - wCenter) / wHalf;
 
-    // Slight preference to weight for oversized streetwear fit
     const penalty = (hInRange ? 0 : 0.45) + (wInRange ? 0 : 0.55);
     const score = hDist * 0.45 + wDist * 0.55 + penalty;
     return { row, index, score, hInRange, wInRange };
@@ -321,7 +577,7 @@ export function recommendSizeForGarment(
   const second = scored[1];
 
   let betweenSizes: string | null = null;
-  let fitAdvice = `Таны өндөр (${heightCm} см) болон жинд (${weightKg} кг) ${best.row.size} хэмжээ хамгийн оновчтой таарна.`;
+  let fitAdvice = `Өндөр (${heightCm} см) болон жинд (${weightKg} кг) ${best.row.size} хэмжээ хамгийн оновчтой таарна.`;
 
   if (second && Math.abs(second.score - best.score) <= 0.35 && Math.abs(second.index - best.index) === 1) {
     const smaller = best.index < second.index ? best.row.size : second.row.size;
@@ -347,7 +603,7 @@ export function getFirstInStockSize(product: Product): string | null {
       return size;
     }
   }
-  return null;
+  return product.sizes[0] || null;
 }
 
 export function getStockStatus(totalStock: number): 'in_stock' | 'low_stock' | 'out_of_stock' {
@@ -360,9 +616,6 @@ export function computeTotalStock(sizes: string[], sizeStock: Record<string, num
   return sizes.reduce((sum, s) => sum + Math.max(0, Math.floor(Number(sizeStock[s] ?? 0))), 0);
 }
 
-/**
- * Transactional stock state machine (guarded by stockDeducted flag)
- */
 export function computeStockTransition(
   nextStatus: OrderStatus,
   currentlyStockDeducted: boolean
@@ -394,7 +647,7 @@ export function applyStockDeltaToProduct(
   return { nextSizeStock, nextTotalStock };
 }
 
-export function extractOrderTimestampMs(order: Order): number {
+export function extractOrderTimestampMs(order: { createdAtMs?: number; createdAt?: unknown }): number {
   if (typeof order.createdAtMs === 'number' && Number.isFinite(order.createdAtMs)) {
     return order.createdAtMs;
   }
@@ -410,6 +663,197 @@ export function extractOrderTimestampMs(order: Order): number {
   return 0;
 }
 
+// --- Bulk Order Analytics Engine ---
+
+export interface BulkAnalyticsSummary {
+  totalPipelineValue: number;
+  confirmedRevenue: number;
+  quotePendingValue: number;
+  totalPiecesOrdered: number;
+  averagePiecesPerOrder: number;
+  averageOrderValue: number;
+  totalOrders: number;
+  statusCounts: Record<BulkOrderStatus, number>;
+  deltas: {
+    pipelinePct: number | null;
+    confirmedPct: number | null;
+    piecesPct: number | null;
+    ordersPct: number | null;
+  };
+  revenueTrend: { date: string; pipeline: number; confirmed: number; pieces: number }[];
+  occasionBreakdown: { occasion: BulkOccasion; orders: number; pieces: number; revenue: number }[];
+  sizeDemand: { size: string; orderedUnits: number }[];
+  topProducts: { productId: string; name: string; sku: string; pieces: number; revenue: number }[];
+}
+
+function pctChange(current: number, previous: number): number | null {
+  if (previous <= 0) {
+    return current > 0 ? 100 : 0;
+  }
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+export function computeBulkAnalytics(
+  orders: BulkOrder[],
+  rangeDays: number | 'all',
+  nowMs = Date.now()
+): BulkAnalyticsSummary {
+  const dayMs = 24 * 60 * 60 * 1000;
+  let currentOrders = orders;
+  let previousOrders: BulkOrder[] = [];
+
+  if (rangeDays !== 'all') {
+    const startMs = nowMs - rangeDays * dayMs;
+    const prevStartMs = startMs - rangeDays * dayMs;
+    currentOrders = orders.filter((o) => extractOrderTimestampMs(o) >= startMs);
+    previousOrders = orders.filter((o) => {
+      const t = extractOrderTimestampMs(o);
+      return t >= prevStartMs && t < startMs;
+    });
+  }
+
+  const statusCounts: Record<BulkOrderStatus, number> = {
+    quote_requested: 0,
+    design_approved: 0,
+    in_production: 0,
+    ready_for_delivery: 0,
+    cancelled: 0,
+  };
+
+  let totalPipelineValue = 0;
+  let confirmedRevenue = 0;
+  let quotePendingValue = 0;
+  let totalPiecesOrdered = 0;
+
+  const trendMap = new Map<string, { pipeline: number; confirmed: number; pieces: number }>();
+  const occasionMap = new Map<BulkOccasion, { orders: number; pieces: number; revenue: number }>();
+  const sizeMap = new Map<string, number>();
+  const productMap = new Map<string, { productId: string; name: string; sku: string; pieces: number; revenue: number }>();
+
+  for (const order of currentOrders) {
+    statusCounts[order.status] = (statusCounts[order.status] || 0) + 1;
+    const isCancelled = order.status === 'cancelled';
+    const isConfirmed =
+      order.status === 'design_approved' ||
+      order.status === 'in_production' ||
+      order.status === 'ready_for_delivery';
+    const isPending = order.status === 'quote_requested';
+
+    if (!isCancelled) {
+      totalPipelineValue += order.totalAmount;
+      totalPiecesOrdered += order.totalPieces;
+    }
+    if (isConfirmed) {
+      confirmedRevenue += order.totalAmount;
+    }
+    if (isPending) {
+      quotePendingValue += order.totalAmount;
+    }
+
+    const ms = extractOrderTimestampMs(order) || nowMs;
+    const d = new Date(ms);
+    const dateKey = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+    const trend = trendMap.get(dateKey) || { pipeline: 0, confirmed: 0, pieces: 0 };
+    if (!isCancelled) {
+      trend.pipeline += order.totalAmount;
+      trend.pieces += order.totalPieces;
+    }
+    if (isConfirmed) trend.confirmed += order.totalAmount;
+    trendMap.set(dateKey, trend);
+
+    if (!isCancelled) {
+      const occ = order.occasion || 'other';
+      const occEntry = occasionMap.get(occ) || { orders: 0, pieces: 0, revenue: 0 };
+      occEntry.orders += 1;
+      occEntry.pieces += order.totalPieces;
+      occEntry.revenue += order.totalAmount;
+      occasionMap.set(occ, occEntry);
+
+      for (const item of order.items) {
+        const pKey = item.productId || item.sku || item.name;
+        const pEntry = productMap.get(pKey) || {
+          productId: item.productId,
+          name: item.name,
+          sku: item.sku,
+          pieces: 0,
+          revenue: 0,
+        };
+        pEntry.pieces += item.totalQty;
+        pEntry.revenue += item.lineTotal;
+        productMap.set(pKey, pEntry);
+
+        for (const [sz, qty] of Object.entries(item.sizeBreakdown || {})) {
+          if (qty > 0) {
+            sizeMap.set(sz, (sizeMap.get(sz) || 0) + qty);
+          }
+        }
+      }
+    }
+  }
+
+  const nonCancelledCount = currentOrders.length - statusCounts.cancelled;
+  const averageOrderValue = nonCancelledCount > 0 ? Math.round(totalPipelineValue / nonCancelledCount) : 0;
+  const averagePiecesPerOrder = nonCancelledCount > 0 ? Math.round(totalPiecesOrdered / nonCancelledCount) : 0;
+
+  let prevPipeline = 0;
+  let prevConfirmed = 0;
+  let prevPieces = 0;
+  for (const o of previousOrders) {
+    if (o.status !== 'cancelled') {
+      prevPipeline += o.totalAmount;
+      prevPieces += o.totalPieces;
+    }
+    if (
+      o.status === 'design_approved' ||
+      o.status === 'in_production' ||
+      o.status === 'ready_for_delivery'
+    ) {
+      prevConfirmed += o.totalAmount;
+    }
+  }
+
+  const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', 'OS'];
+  const allSizes = Array.from(sizeMap.keys()).sort((a, b) => {
+    const ia = sizeOrder.indexOf(a);
+    const ib = sizeOrder.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+
+  return {
+    totalPipelineValue,
+    confirmedRevenue,
+    quotePendingValue,
+    totalPiecesOrdered,
+    averagePiecesPerOrder,
+    averageOrderValue,
+    totalOrders: currentOrders.length,
+    statusCounts,
+    deltas: {
+      pipelinePct: rangeDays === 'all' ? null : pctChange(totalPipelineValue, prevPipeline),
+      confirmedPct: rangeDays === 'all' ? null : pctChange(confirmedRevenue, prevConfirmed),
+      piecesPct: rangeDays === 'all' ? null : pctChange(totalPiecesOrdered, prevPieces),
+      ordersPct: rangeDays === 'all' ? null : pctChange(currentOrders.length, previousOrders.length),
+    },
+    revenueTrend: Array.from(trendMap.entries())
+      .map(([date, val]) => ({ date, ...val }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    occasionBreakdown: Array.from(occasionMap.entries())
+      .map(([occasion, val]) => ({ occasion, ...val }))
+      .sort((a, b) => b.revenue - a.revenue),
+    sizeDemand: allSizes.map((size) => ({
+      size: isNoSizeKey(size) ? 'Чөлөөт' : size,
+      orderedUnits: sizeMap.get(size) || 0,
+    })),
+    topProducts: Array.from(productMap.values())
+      .sort((a, b) => b.pieces - a.pieces)
+      .slice(0, 8),
+  };
+}
+
+// Keep legacy computeAnalytics for existing unit tests compatibility
 export interface AnalyticsSummary {
   grossRevenue: number;
   verifiedRevenue: number;
@@ -429,13 +873,6 @@ export interface AnalyticsSummary {
   topProducts: { productId: string; name: string; sku: string; units: number; revenue: number }[];
   lowStockProducts: Product[];
   outOfStockProducts: Product[];
-}
-
-function pctChange(current: number, previous: number): number | null {
-  if (previous <= 0) {
-    return current > 0 ? 100 : 0;
-  }
-  return Math.round(((current - previous) / previous) * 100);
 }
 
 export function computeAnalytics(
@@ -480,15 +917,9 @@ export function computeAnalytics(
     const isVerified = order.status === 'verified' || order.status === 'shipped';
     const isPending = order.status === 'pending_verification';
 
-    if (!isCancelled) {
-      grossRevenue += order.totalAmount;
-    }
-    if (isVerified) {
-      verifiedRevenue += order.totalAmount;
-    }
-    if (isPending) {
-      pendingRevenue += order.totalAmount;
-    }
+    if (!isCancelled) grossRevenue += order.totalAmount;
+    if (isVerified) verifiedRevenue += order.totalAmount;
+    if (isPending) pendingRevenue += order.totalAmount;
 
     const ms = extractOrderTimestampMs(order) || nowMs;
     const d = new Date(ms);
@@ -507,7 +938,6 @@ export function computeAnalytics(
         catEntry.revenue += lineRev;
         catEntry.units += item.quantity;
         categoryMap.set(cat, catEntry);
-
         sizeSoldMap.set(item.size, (sizeSoldMap.get(item.size) || 0) + item.quantity);
 
         const pKey = item.productId || item.sku || item.name;
@@ -536,9 +966,7 @@ export function computeAnalytics(
       prevGross += o.totalAmount;
       prevNonCancelled += 1;
     }
-    if (o.status === 'verified' || o.status === 'shipped') {
-      prevVerified += o.totalAmount;
-    }
+    if (o.status === 'verified' || o.status === 'shipped') prevVerified += o.totalAmount;
   }
   const prevAov = prevNonCancelled > 0 ? Math.round(prevGross / prevNonCancelled) : 0;
 
@@ -549,7 +977,7 @@ export function computeAnalytics(
     }
   }
   const allSizes = Array.from(new Set([...sizeSoldMap.keys(), ...sizeStockMap.keys()]));
-  const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'OS'];
+  const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', 'OS'];
   allSizes.sort((a, b) => {
     const ia = sizeOrder.indexOf(a);
     const ib = sizeOrder.indexOf(b);
@@ -685,14 +1113,10 @@ export function computeSnapAlignment(
     }
   };
 
-  // 1. Page center X
   checkX(pageCenterX, movingCenterX, 'center');
-
-  // 2. Original axis lines (dx=0, dy=0)
   checkX(baseRect.centerX, movingCenterX, 'origin');
   checkY(baseRect.centerY, movingCenterY, 'origin');
 
-  // 3. Neighboring sibling edges & centers
   for (const sib of siblingRects) {
     checkX(sib.left, movingLeft, 'sibling');
     checkX(sib.right, movingRight, 'sibling');
@@ -714,10 +1138,6 @@ export function computeSnapAlignment(
   };
 }
 
-/**
- * Single just-deleted text memory helper.
- * Strictly stores ONLY 1 item (overwrites any previous deleted item) and clears immediately upon restore.
- */
 export function recordSingleDeletedText(
   nextDeleted: LastDeletedTextMemory
 ): LastDeletedTextMemory {
@@ -736,6 +1156,61 @@ export function escapeCsvCell(value: string | number): string {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+export function buildBulkOrdersCsv(orders: BulkOrder[]): string {
+  const headers = [
+    'Захиалгын дугаар',
+    'Төлөв',
+    'Огноо',
+    'Зориулалт',
+    'Байгууллага / Анги',
+    'Хариуцах хүн',
+    'Утас',
+    'И-мэйл',
+    'Хэрэгтэй хугацаа',
+    'Нийт ширхэг',
+    'Бөөний хөнгөлөлт (%)',
+    'Захиалсан загварууд',
+    'Дизайн тайлбар',
+    'Дизайн холбоос',
+    'Төлбөрийн хэлбэр',
+    'Нийт дүн',
+    'Урьдчилгаа (50%)',
+    'Админ тэмдэглэл',
+  ];
+  const rows = orders.map((o) => {
+    const dateStr = new Date(extractOrderTimestampMs(o) || Date.now()).toISOString();
+    const itemsStr = o.items
+      .map(
+        (i) =>
+          `${i.name} [${i.color} / ${i.customization}] (${formatSizeBreakdownText(i.sizeBreakdown)}) = ${i.totalQty} ш`
+      )
+      .join('; ');
+    return [
+      o.orderNumber,
+      o.status,
+      dateStr,
+      o.occasion,
+      o.organizationName,
+      o.contactName,
+      o.contactPhone,
+      o.contactEmail,
+      o.targetDate || '',
+      o.totalPieces,
+      o.volumeDiscountPercent,
+      itemsStr,
+      o.designNotes || '',
+      o.designLink || '',
+      o.paymentMode,
+      o.totalAmount,
+      o.depositAmount,
+      o.adminNote || '',
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+  return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\n');
 }
 
 export function buildOrdersCsv(orders: Order[]): string {
@@ -825,5 +1300,3 @@ export function replaceLegacyBrandText(value: string): string {
       return 'arvisque';
     });
 }
-
-

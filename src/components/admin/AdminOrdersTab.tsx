@@ -1,31 +1,33 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Printer, Save, Search, Trash2 } from 'lucide-react';
+import { Download, ExternalLink, Printer, Save, Search, Trash2 } from 'lucide-react';
 import {
-  deleteOrderById,
-  updateOrderAdminNote,
-  updateOrderStatusTransactional,
+  deleteBulkOrderById,
+  updateBulkOrderAdminNote,
+  updateBulkOrderStatus,
 } from '../../lib/firestoreService';
 import {
-  aggregateCustomerHistory,
-  buildOrdersCsv,
+  buildBulkOrdersCsv,
   extractOrderTimestampMs,
   formatMnt,
-  isNoSizeKey,
+  formatSizeBreakdownText,
 } from '../../utils/storeLogic';
-import { ORDER_STATUS_META } from '../OrderTrackingModal';
-import { BRAND_ASSETS } from '../../data/defaults';
-import type { Order, OrderStatus, StoreConfig } from '../../types/store';
+import {
+  BULK_ORDER_STATUS_META,
+  BULK_PAYMENT_MODE_LABELS,
+} from '../OrderTrackingModal';
+import { BRAND_ASSETS, BULK_OCCASION_META } from '../../data/defaults';
+import type { BulkOrder, BulkOrderStatus, StoreConfig } from '../../types/store';
 
 export function AdminOrdersTab({
   orders,
   storeConfig,
   showToast,
 }: {
-  orders: Order[];
+  orders: BulkOrder[];
   storeConfig: StoreConfig;
   showToast: (msg: string) => void;
 }) {
-  const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | BulkOrderStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(
     orders[0]?.id || null
@@ -41,11 +43,10 @@ export function AdminOrdersTab({
       if (!q) return true;
       return (
         o.orderNumber.toLowerCase().includes(q) ||
-        o.customerName.toLowerCase().includes(q) ||
-        o.customerPhone.includes(q) ||
-        o.customerEmail.toLowerCase().includes(q) ||
-        o.senderBank.toLowerCase().includes(q) ||
-        o.transferMemo.toLowerCase().includes(q)
+        o.organizationName.toLowerCase().includes(q) ||
+        o.contactName.toLowerCase().includes(q) ||
+        o.contactPhone.includes(q) ||
+        o.contactEmail.toLowerCase().includes(q)
       );
     });
   }, [orders, statusFilter, searchQuery]);
@@ -60,21 +61,12 @@ export function AdminOrdersTab({
     setConfirmDeleteId(null);
   }, [selectedOrder?.id, selectedOrder?.adminNote]);
 
-  const customerHistory = useMemo(() => {
-    if (!selectedOrder) return null;
-    return aggregateCustomerHistory(
-      orders,
-      selectedOrder.customerPhone,
-      selectedOrder.customerEmail
-    );
-  }, [orders, selectedOrder]);
-
-  const handleStatusChange = async (order: Order, nextStatus: OrderStatus) => {
+  const handleStatusChange = async (order: BulkOrder, nextStatus: BulkOrderStatus) => {
     setBusyAction(true);
     try {
-      await updateOrderStatusTransactional(order.id, nextStatus, noteDraft);
+      await updateBulkOrderStatus(order.id, nextStatus, noteDraft, order.orderNumber);
       showToast(
-        `${order.orderNumber} захиалгын төлөв "${ORDER_STATUS_META[nextStatus].label}" боллоо.`
+        `${order.orderNumber} захиалгын төлөв "${BULK_ORDER_STATUS_META[nextStatus].label}" боллоо.`
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Төлөв шинэчлэхэд алдаа гарлаа.');
@@ -87,8 +79,8 @@ export function AdminOrdersTab({
     if (!selectedOrder) return;
     setBusyAction(true);
     try {
-      await updateOrderAdminNote(selectedOrder.id, noteDraft);
-      showToast('Админ тэмдэглэлийг хадгаллаа.');
+      await updateBulkOrderAdminNote(selectedOrder.id, noteDraft, selectedOrder.orderNumber);
+      showToast('Студийн тэмдэглэлийг хадгаллаа.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Тэмдэглэл хадгалахад алдаа гарлаа.');
     } finally {
@@ -96,13 +88,13 @@ export function AdminOrdersTab({
     }
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
+  const handleDeleteOrder = async (orderId: string, orderNumber?: string) => {
     setBusyAction(true);
     try {
-      await deleteOrderById(orderId);
+      await deleteBulkOrderById(orderId, orderNumber);
       setConfirmDeleteId(null);
       setSelectedOrderId(null);
-      showToast('Захиалгыг устгалаа.');
+      showToast('Бөөний захиалгыг устгалаа.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Устгахад алдаа гарлаа.');
     } finally {
@@ -111,12 +103,12 @@ export function AdminOrdersTab({
   };
 
   const handleExportCsv = () => {
-    const csv = buildOrdersCsv(filteredOrders);
+    const csv = buildBulkOrdersCsv(filteredOrders);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `arvisque-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `arvisque-bulk-orders-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -124,11 +116,12 @@ export function AdminOrdersTab({
   const cur = storeConfig.currency;
 
   const statusCounts = useMemo(() => {
-    const counts: Record<'all' | OrderStatus, number> = {
+    const counts: Record<'all' | BulkOrderStatus, number> = {
       all: orders.length,
-      pending_verification: 0,
-      verified: 0,
-      shipped: 0,
+      quote_requested: 0,
+      design_approved: 0,
+      in_production: 0,
+      ready_for_delivery: 0,
       cancelled: 0,
     };
     for (const o of orders) {
@@ -139,15 +132,16 @@ export function AdminOrdersTab({
 
   return (
     <div className="space-y-5">
-      {/* Unified Filter Toolbar */}
+      {/* Filter Toolbar */}
       <div className="bg-[#111319]/90 backdrop-blur-md border border-[#272A34] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 no-print">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
               ['all', 'Бүгд'],
-              ['pending_verification', 'Шалгаж байна'],
-              ['verified', 'Баталгаажсан'],
-              ['shipped', 'Хүргэлтэд'],
+              ['quote_requested', 'Шинэ хүсэлт'],
+              ['design_approved', 'Загвар баталсан'],
+              ['in_production', 'Үйлдвэрлэлд'],
+              ['ready_for_delivery', 'Бэлэн болсон'],
               ['cancelled', 'Цуцлагдсан'],
             ] as const
           ).map(([status, label]) => {
@@ -183,7 +177,7 @@ export function AdminOrdersTab({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Дугаар, нэр, утас, и-мэйл, банк..."
+              placeholder="Байгууллага, анги, дугаар, утас..."
               className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
@@ -201,15 +195,15 @@ export function AdminOrdersTab({
 
       {/* Master-Detail Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 no-print items-start">
-        {/* Left Orders List */}
-        <div className="lg:col-span-5 bg-[#111319]/90 border border-[#272A34] divide-y divide-[#272A34] lg:max-h-[720px] overflow-y-auto">
+        {/* Left Bulk Orders List */}
+        <div className="lg:col-span-5 bg-[#111319]/90 border border-[#272A34] divide-y divide-[#272A34] lg:max-h-[760px] overflow-y-auto">
           {filteredOrders.length === 0 ? (
             <div className="p-12 text-center text-xs text-[#A1A6B3]">
-              Шүүлтүүрт тохирох захиалга олдсонгүй.
+              Шүүлтүүрт тохирох бөөний захиалга олдсонгүй.
             </div>
           ) : (
             filteredOrders.map((order) => {
-              const meta = ORDER_STATUS_META[order.status];
+              const meta = BULK_ORDER_STATUS_META[order.status] || BULK_ORDER_STATUS_META.quote_requested;
               const active = selectedOrder?.id === order.id;
               return (
                 <button
@@ -222,28 +216,30 @@ export function AdminOrdersTab({
                       : 'border-l-transparent hover:bg-[#090A0E]/55'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold text-[#F3F4F6]">
-                      {order.orderNumber}
-                    </span>
-                    <span className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums">
-                      {formatMnt(order.totalAmount, cur)}
-                    </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#F3F4F6] truncate">
+                        {order.organizationName}
+                      </p>
+                      <p className="font-mono text-[11px] text-[#A1A6B3] mt-0.5">
+                        {order.orderNumber} · {BULK_OCCASION_META[order.occasion]?.shortLabel}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums">
+                        {formatMnt(order.totalAmount, cur)}
+                      </p>
+                      <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
+                        {order.totalPieces} ш
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 mt-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2 mt-2 text-xs">
                     <span className="text-[#A1A6B3] truncate">
-                      {order.customerName} · {order.customerPhone}
+                      {order.contactName} · {order.contactPhone}
                     </span>
                     <span className={`font-medium shrink-0 text-[11px] ${meta.colorClass}`}>
                       {meta.label}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-[#A1A6B3]/70 font-mono">
-                    <span>{order.senderBank}</span>
-                    <span>
-                      {new Date(extractOrderTimestampMs(order) || Date.now()).toLocaleDateString(
-                        'mn-MN'
-                      )}
                     </span>
                   </div>
                 </button>
@@ -252,12 +248,12 @@ export function AdminOrdersTab({
           )}
         </div>
 
-        {/* Right Order Detail Panel */}
+        {/* Right Detail Panel */}
         <div className="lg:col-span-7 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6">
           {!selectedOrder ? (
             <div className="py-20 text-center space-y-2">
               <p className="text-sm text-[#A1A6B3]">
-                Дэлгэрэнгүй харах захиалгаа зүүн талаас сонгоно уу.
+                Дэлгэрэнгүй харах бөөний захиалгаа зүүн талаас сонгоно уу.
               </p>
             </div>
           ) : (
@@ -265,27 +261,19 @@ export function AdminOrdersTab({
               {/* Top Header */}
               <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#272A34]">
                 <div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="font-mono text-xl font-bold text-[#F3F4F6]">
-                      {selectedOrder.orderNumber}
-                    </h3>
-                    <span
-                      className={`px-2 py-0.5 border border-current/25 bg-[#090A0E] text-[11px] font-semibold ${
-                        ORDER_STATUS_META[selectedOrder.status].colorClass
-                      }`}
-                    >
-                      {ORDER_STATUS_META[selectedOrder.status].label}
+                  <h3 className="font-display text-xl font-semibold text-[#F3F4F6]">
+                    {selectedOrder.organizationName}
+                  </h3>
+                  <p className="text-xs font-mono text-[#A1A6B3] mt-1">
+                    {selectedOrder.orderNumber} · {BULK_OCCASION_META[selectedOrder.occasion]?.shortLabel} ·{' '}
+                    <span className={`font-semibold ${BULK_ORDER_STATUS_META[selectedOrder.status].colorClass}`}>
+                      {BULK_ORDER_STATUS_META[selectedOrder.status].label}
                     </span>
-                  </div>
-                  <p className="text-xs text-[#A1A6B3] font-mono mt-1.5">
-                    Агуулахаас хассан эсэх:{' '}
-                    <strong
-                      className={
-                        selectedOrder.stockDeducted ? 'text-emerald-400' : 'text-[#F3F4F6]'
-                      }
-                    >
-                      {selectedOrder.stockDeducted ? 'Тийм (Хасагдсан)' : 'Үгүй'}
-                    </strong>
+                  </p>
+                  <p className="text-xs font-mono text-[#38BDF8] mt-1 tabular-nums">
+                    Нийт {selectedOrder.totalPieces} ширхэг
+                    {selectedOrder.volumeDiscountPercent > 0 && ` (-${selectedOrder.volumeDiscountPercent}%)`}
+                    {selectedOrder.targetDate && ` · Хэрэгтэй өдөр: ${selectedOrder.targetDate}`}
                   </p>
                 </div>
 
@@ -295,64 +283,59 @@ export function AdminOrdersTab({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-xs text-[#F3F4F6] transition-colors cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5 text-[#38BDF8]" />
-                  <span>Хүргэлтийн хуудас хэвлэх</span>
+                  <span>Үйлдвэрлэлийн хуудас хэвлэх</span>
                 </button>
               </div>
 
-              {/* Atomic Status Transition Buttons */}
+              {/* Production Pipeline Status Buttons */}
               <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-2.5">
                 <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#A1A6B3]">
-                  Төлөв өөрчлөх (Агуулахын үлдэгдэл автоматаар шинэчлэгдэнэ)
+                  Үйлдвэрлэлийн үе шат шинэчлэх
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {(
                     [
-                      'pending_verification',
-                      'verified',
-                      'shipped',
+                      'quote_requested',
+                      'design_approved',
+                      'in_production',
+                      'ready_for_delivery',
                       'cancelled',
-                    ] as OrderStatus[]
+                    ] as BulkOrderStatus[]
                   ).map((st) => {
                     const active = selectedOrder.status === st;
-                    const activeClasses =
-                      st === 'verified'
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/60'
-                        : st === 'shipped'
-                        ? 'bg-[#2E90FA]/20 text-[#38BDF8] border-[#2E90FA]/70'
-                        : st === 'cancelled'
-                        ? 'bg-red-500/20 text-red-300 border-red-500/60'
-                        : 'bg-amber-500/20 text-amber-300 border-amber-500/60';
                     return (
                       <button
                         key={st}
                         type="button"
                         disabled={busyAction || active}
                         onClick={() => handleStatusChange(selectedOrder, st)}
-                        className={`py-2 px-2.5 text-xs font-semibold border transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                        className={`py-2 px-2 text-[11px] font-semibold border transition-colors cursor-pointer disabled:cursor-not-allowed ${
                           active
-                            ? activeClasses
+                            ? 'bg-[#2E90FA]/20 text-white border-[#38BDF8]'
                             : 'bg-[#111319] text-[#A1A6B3] border-[#272A34] hover:border-[#38BDF8]/50 hover:text-[#F3F4F6]'
                         }`}
                       >
-                        {ORDER_STATUS_META[st].label}
+                        {BULK_ORDER_STATUS_META[st].label}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Customer & Transfer Details Grid */}
+              {/* Contact, Delivery & Payment Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-2">
                   <p className="font-mono uppercase text-[#38BDF8] text-[11px] pb-1.5 border-b border-[#272A34]">
-                    Хүргэлтийн хаяг ба Захиалагч
+                    Хариуцах хүн & Хүлээн авах хаяг
                   </p>
                   <div className="space-y-1">
                     <p className="text-[#F3F4F6] font-semibold text-sm">
-                      {selectedOrder.customerName}
+                      {selectedOrder.contactName}
                     </p>
-                    <p className="font-mono text-[#A1A6B3]">{selectedOrder.customerPhone}</p>
-                    <p className="text-[#A1A6B3]">{selectedOrder.customerEmail}</p>
+                    <p className="font-mono text-[#A1A6B3] tabular-nums">
+                      {selectedOrder.contactPhone}
+                    </p>
+                    <p className="text-[#A1A6B3]">{selectedOrder.contactEmail}</p>
                   </div>
                   <p className="text-[#F3F4F6] pt-2 border-t border-[#272A34]/70 leading-relaxed">
                     {selectedOrder.address.city}, {selectedOrder.address.district},{' '}
@@ -368,117 +351,122 @@ export function AdminOrdersTab({
 
                 <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-2">
                   <p className="font-mono uppercase text-[#38BDF8] text-[11px] pb-1.5 border-b border-[#272A34]">
-                    Шилжүүлгийн мэдээлэл
+                    Төлбөр & Дизайн материал
                   </p>
-                  <div className="space-y-2 pt-0.5">
-                    <div className="flex justify-between gap-2">
-                      <span className="text-[#A1A6B3]">Банк</span>
-                      <span className="text-[#F3F4F6] font-medium text-right">
-                        {selectedOrder.senderBank}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="text-[#A1A6B3]">Данс эзэмшигч</span>
-                      <span className="text-[#F3F4F6] font-medium text-right">
-                        {selectedOrder.senderAccountName}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="text-[#A1A6B3]">Гүйлгээний утга</span>
-                      <span className="font-mono text-[#F3F4F6] font-semibold text-right">
-                        {selectedOrder.transferMemo}
-                      </span>
-                    </div>
-                    {selectedOrder.transferNote && (
-                      <div className="pt-1.5 border-t border-[#272A34]/70">
-                        <span className="text-[#A1A6B3]">Тайлбар: </span>
-                        <span className="text-[#F3F4F6]">{selectedOrder.transferNote}</span>
-                      </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[#F3F4F6] font-medium">
+                      {BULK_PAYMENT_MODE_LABELS[selectedOrder.paymentMode]}
+                    </p>
+                    {selectedOrder.senderBank && (
+                      <p className="text-[#A1A6B3]">
+                        Банк: <span className="text-[#F3F4F6]">{selectedOrder.senderBank}</span> (
+                        {selectedOrder.senderAccountName})
+                      </p>
                     )}
+                    {selectedOrder.transferMemo && (
+                      <p className="font-mono text-[#A1A6B3]">
+                        Утга: <span className="text-[#F3F4F6]">{selectedOrder.transferMemo}</span>
+                      </p>
+                    )}
+                    {selectedOrder.designNotes && (
+                      <p className="text-[#F3F4F6] pt-2 border-t border-[#272A34]/70 leading-relaxed">
+                        <span className="text-[#A1A6B3]">Дизайн хүсэлт: </span>
+                        {selectedOrder.designNotes}
+                      </p>
+                    )}
+                    {selectedOrder.designLink &&
+                      (/^https?:\/\//i.test(selectedOrder.designLink.trim()) ? (
+                        <a
+                          href={selectedOrder.designLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-[#38BDF8] hover:underline pt-1 break-all"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                          <span>Лого / Файлын холбоос нээх</span>
+                        </a>
+                      ) : (
+                        <p className="text-[#F3F4F6] pt-1">
+                          <span className="text-[#A1A6B3]">Чат / IG нэр: </span>
+                          <span className="font-mono text-[#38BDF8]">{selectedOrder.designLink}</span>
+                        </p>
+                      ))}
                   </div>
                 </div>
               </div>
 
-              {/* Customer Order History Summary */}
-              {customerHistory && (
-                <div className="bg-[#090A0E] border border-[#272A34] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 text-xs">
-                  <div>
-                    <p className="font-mono uppercase text-[11px] text-[#A1A6B3]">
-                      Хэрэглэгчийн захиалгын түүх
-                    </p>
-                    <p className="text-[#A1A6B3] mt-0.5">
-                      Давхцсан нийт{' '}
-                      <strong className="text-[#F3F4F6] font-mono">
-                        {customerHistory.totalOrders}
-                      </strong>{' '}
-                      захиалга
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[11px] text-[#A1A6B3]">Баталгаажсан нийт дүн</p>
-                    <p className="font-mono text-base font-bold text-emerald-400 tabular-nums mt-0.5">
-                      {formatMnt(customerHistory.verifiedLifetimeSpend, cur)}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Line Items Snapshot */}
+              {/* Batches & Size Breakdown Snapshot */}
               <div className="space-y-2 text-xs">
-                <p className="font-mono uppercase text-[11px] text-[#A1A6B3]">Захиалсан бараа</p>
+                <p className="font-mono uppercase text-[11px] text-[#A1A6B3]">
+                  Үйлдвэрлэлийн багц ба Хэмжээний задаргаа
+                </p>
                 <div className="border border-[#272A34] divide-y divide-[#272A34] bg-[#090A0E]/50">
                   {selectedOrder.items.map((item, idx) => (
-                    <div
-                      key={`${item.sku}-${idx}`}
-                      className="px-4 py-3 flex items-center justify-between gap-3"
-                    >
-                      <div>
-                        <p className="text-[#F3F4F6] font-medium">{item.name}</p>
-                        <p className="text-[#A1A6B3] font-mono text-[11px] mt-0.5">
-                          {item.sku} · {item.category}
-                          {!isNoSizeKey(item.size) && ` · Хэмжээ: ${item.size}`} × {item.quantity}
-                        </p>
+                    <div key={`${item.sku}-${idx}`} className="px-4 py-3 space-y-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[#F3F4F6] font-semibold">
+                            {item.name}{' '}
+                            <span className="font-mono text-[11px] text-[#A1A6B3]">({item.sku})</span>
+                          </p>
+                          <p className="text-[#A1A6B3] mt-0.5">
+                            Өнгө: <strong className="text-[#F3F4F6]">{item.color}</strong> · Хийц:{' '}
+                            <strong className="text-[#F3F4F6]">{item.customization}</strong>
+                          </p>
+                        </div>
+                        <span className="font-mono text-[#F3F4F6] tabular-nums shrink-0 font-semibold">
+                          {formatMnt(item.lineTotal, cur)}
+                        </span>
                       </div>
-                      <span className="font-mono text-[#F3F4F6] tabular-nums shrink-0">
-                        {formatMnt(item.unitPrice * item.quantity, cur)}
-                      </span>
+                      <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
+                        {formatSizeBreakdownText(item.sizeBreakdown)} = {item.totalQty} ш (нэгж{' '}
+                        {formatMnt(item.unitPrice, cur)})
+                      </p>
+                      {item.customNote && (
+                        <p className="text-[11px] text-amber-300">
+                          Загварын тэмдэглэл: {item.customNote}
+                        </p>
+                      )}
                     </div>
                   ))}
                   <div className="px-4 py-3.5 bg-[#090A0E] space-y-1.5">
                     <div className="flex justify-between text-[#A1A6B3]">
-                      <span>Барааны дүн</span>
+                      <span>Суурь дүн ({selectedOrder.totalPieces} ш)</span>
                       <span className="font-mono tabular-nums">
                         {formatMnt(selectedOrder.subtotal, cur)}
                       </span>
                     </div>
                     {selectedOrder.discountAmount > 0 && (
                       <div className="flex justify-between text-emerald-400">
-                        <span>Промо хөнгөлөлт ({selectedOrder.promoCode})</span>
+                        <span>
+                          Нийт хөнгөлөлт (-{selectedOrder.volumeDiscountPercent}%
+                          {selectedOrder.promoCode ? ` + ${selectedOrder.promoCode}` : ''})
+                        </span>
                         <span className="font-mono tabular-nums">
                           -{formatMnt(selectedOrder.discountAmount, cur)}
                         </span>
                       </div>
                     )}
-                    <div className="flex justify-between text-[#A1A6B3]">
-                      <span>Хүргэлт</span>
-                      <span className="font-mono tabular-nums">
-                        {formatMnt(selectedOrder.shippingFee, cur)}
-                      </span>
-                    </div>
                     <div className="flex justify-between text-sm font-bold text-[#F3F4F6] pt-2 border-t border-[#272A34]">
                       <span>Нийт дүн</span>
                       <span className="font-mono tabular-nums">
                         {formatMnt(selectedOrder.totalAmount, cur)}
                       </span>
                     </div>
+                    <div className="flex justify-between text-xs text-[#38BDF8]">
+                      <span>Урьдчилгаа (50%)</span>
+                      <span className="font-mono tabular-nums">
+                        {formatMnt(selectedOrder.depositAmount, cur)}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Editable Admin Notes */}
+              {/* Editable Studio Admin Note */}
               <div className="space-y-2 pt-1">
                 <label htmlFor="admin-order-note" className="block text-xs text-[#A1A6B3]">
-                  Админ тэмдэглэл (Хэрэглэгчийн захиалга хянах хэсэгт харагдана)
+                  Студийн тэмдэглэл (Захиалагчийн "Захиалга хянах" хэсэгт харагдана)
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -486,7 +474,7 @@ export function AdminOrdersTab({
                     type="text"
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
-                    placeholder="Жишээ: Хүргэлтийн жолоочийн дугаар 9911-xxxx..."
+                    placeholder="Жишээ: Дижитал жишиг и-мэйлээр илгээсэн. Хатгамлын цех рүү орлоо..."
                     className="flex-1 bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
                   />
                   <button
@@ -501,15 +489,15 @@ export function AdminOrdersTab({
                 </div>
               </div>
 
-              {/* Delete Order with Confirmation */}
+              {/* Delete with Confirmation */}
               <div className="pt-4 border-t border-[#272A34] flex items-center justify-end gap-2">
                 {confirmDeleteId === selectedOrder.id ? (
                   <>
-                    <span className="text-xs text-red-300">Энэ захиалгыг бүрмөсөн устгах уу?</span>
+                    <span className="text-xs text-red-300">Энэ бөөний захиалгыг бүрмөсөн устгах уу?</span>
                     <button
                       type="button"
                       disabled={busyAction}
-                      onClick={() => handleDeleteOrder(selectedOrder.id)}
+                      onClick={() => handleDeleteOrder(selectedOrder.id, selectedOrder.orderNumber)}
                       className="px-3.5 py-1.5 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold cursor-pointer"
                     >
                       Тийм, устгах
@@ -538,43 +526,56 @@ export function AdminOrdersTab({
         </div>
       </div>
 
-      {/* Printable Packing Slip (Visible Only When Printing) */}
+      {/* Printable Production Spec Sheet & Quote Invoice */}
       {selectedOrder && (
         <div className="hidden print-only p-8 bg-white text-black space-y-6">
           <div className="flex items-center justify-between border-b-2 border-black pb-4">
             <img src={BRAND_ASSETS.wordmark} alt="ARVISQUE" className="h-9 w-auto invert" />
             <div className="text-right">
-              <p className="text-xs uppercase font-mono">Хүргэлтийн хуудас / Packing Slip</p>
+              <p className="text-xs uppercase font-mono">Үйлдвэрлэлийн хуудас / Production Spec Sheet</p>
               <p className="font-mono text-xl font-bold">{selectedOrder.orderNumber}</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-6 text-sm">
             <div>
-              <p className="font-bold uppercase text-xs mb-1">Хүлээн авагч</p>
-              <p>{selectedOrder.customerName}</p>
-              <p className="font-mono">{selectedOrder.customerPhone}</p>
+              <p className="font-bold uppercase text-xs mb-1">Захиалагч байгууллага / Анги</p>
+              <p className="font-semibold">{selectedOrder.organizationName}</p>
+              <p>
+                {selectedOrder.contactName} · <span className="font-mono">{selectedOrder.contactPhone}</span>
+              </p>
+              <p>{selectedOrder.contactEmail}</p>
               <p>
                 {selectedOrder.address.city}, {selectedOrder.address.district},{' '}
                 {selectedOrder.address.khoroo}, {selectedOrder.address.building},{' '}
                 {selectedOrder.address.apartment}
               </p>
-              {selectedOrder.address.extraNote && <p>Нэмэлт: {selectedOrder.address.extraNote}</p>}
             </div>
             <div className="text-right">
-              <p className="font-bold uppercase text-xs mb-1">Төлбөр</p>
-              <p>Банк: {selectedOrder.senderBank}</p>
-              <p>Гүйлгээний утга: {selectedOrder.transferMemo}</p>
+              <p className="font-bold uppercase text-xs mb-1">Үйлдвэрлэл & Төлбөр</p>
+              <p>Зориулалт: {BULK_OCCASION_META[selectedOrder.occasion]?.shortLabel}</p>
+              <p>Хэрэгтэй өдөр: {selectedOrder.targetDate || 'Тохиролцоно'}</p>
+              <p>Нийт ширхэг: {selectedOrder.totalPieces} ш</p>
               <p className="font-mono font-bold text-base mt-1">
                 Нийт: {formatMnt(selectedOrder.totalAmount, cur)}
               </p>
+              <p className="font-mono text-xs">
+                Урьдчилгаа: {formatMnt(selectedOrder.depositAmount, cur)}
+              </p>
             </div>
           </div>
+          {selectedOrder.designNotes && (
+            <div className="border border-zinc-400 p-3 text-sm">
+              <p className="font-bold text-xs uppercase mb-1">Дизайн ба Логоны заавар</p>
+              <p>{selectedOrder.designNotes}</p>
+              {selectedOrder.designLink && <p className="font-mono text-xs mt-1">{selectedOrder.designLink}</p>}
+            </div>
+          )}
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="border-b border-black">
-                <th className="py-2">Бараа</th>
-                <th className="py-2">SKU</th>
-                <th className="py-2">Хэмжээ</th>
+                <th className="py-2">Загвар</th>
+                <th className="py-2">Өнгө / Хийц</th>
+                <th className="py-2">Хэмжээний задаргаа</th>
                 <th className="py-2 text-right">Тоо</th>
                 <th className="py-2 text-right">Дүн</th>
               </tr>
@@ -583,16 +584,19 @@ export function AdminOrdersTab({
               {selectedOrder.items.map((it, i) => (
                 <tr key={i} className="border-b border-zinc-300">
                   <td className="py-2">{it.name}</td>
-                  <td className="py-2 font-mono">{it.sku}</td>
-                  <td className="py-2 font-mono">{isNoSizeKey(it.size) ? '—' : it.size}</td>
-                  <td className="py-2 text-right font-mono">{it.quantity}</td>
-                  <td className="py-2 text-right font-mono">
-                    {formatMnt(it.unitPrice * it.quantity, cur)}
+                  <td className="py-2">
+                    {it.color} / {it.customization}
                   </td>
+                  <td className="py-2 font-mono text-xs">{formatSizeBreakdownText(it.sizeBreakdown)}</td>
+                  <td className="py-2 text-right font-mono">{it.totalQty}</td>
+                  <td className="py-2 text-right font-mono">{formatMnt(it.lineTotal, cur)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <p className="text-xs text-zinc-600 font-mono">
+            Огноо: {new Date(extractOrderTimestampMs(selectedOrder) || Date.now()).toLocaleDateString('mn-MN')}
+          </p>
         </div>
       )}
     </div>

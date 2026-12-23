@@ -3,15 +3,21 @@ import assert from 'node:assert/strict';
 import {
   aggregateCustomerHistory,
   applyStockDeltaToProduct,
+  buildBulkOrdersCsv,
   buildOrdersCsv,
   buildTransferMemo,
   calculateBagTotals,
+  calculateBulkQuoteTotals,
   computeAnalytics,
+  computeBulkAnalytics,
+  computeEffectiveProductUnitPrice,
   computeSnapAlignment,
   computeStockTransition,
   consumeSingleDeletedText,
+  distributeGroupSizes,
   emailToAdminDocId,
   formatMnt,
+  getLowestBulkUnitPrice,
   isApparelMeasurementEligible,
   isAuthorizedBootstrapEmail,
   isNoSizeKey,
@@ -22,12 +28,19 @@ import {
   recommendSizeForGarment,
   recordSingleDeletedText,
   replaceLegacyBrandText,
+  resolveProductPriceTiers,
   sanitizePhoneInput,
   validateAndCalculatePromo,
 } from './storeLogic';
-import { BOOTSTRAP_ADMIN_EMAILS, DEFAULT_SIZE_CHARTS, DEFAULT_STORE_CONFIG, SAMPLE_PRODUCTS } from '../data/defaults';
+import {
+  BOOTSTRAP_ADMIN_EMAILS,
+  DEFAULT_BULK_TIERS,
+  DEFAULT_SIZE_CHARTS,
+  DEFAULT_STORE_CONFIG,
+  SAMPLE_PRODUCTS,
+} from '../data/defaults';
 import { MONGOLIA_LOCATIONS, MONGOLIAN_BANKS } from '../data/mongoliaLocations';
-import type { Order, Product } from '../types/store';
+import type { BulkOrder, BulkQuoteItem, Order, Product } from '../types/store';
 
 test('phone sanitization strips non-digits and caps at 8 digits', () => {
   assert.equal(sanitizePhoneInput('+976 8811-409099'), '97688114');
@@ -53,18 +66,18 @@ test('Mongolia locations cover Ulaanbaatar 9 districts + all 21 aimags and 12+ b
 
 test('promo validation enforces active status, min subtotal, percent and fixed caps', () => {
   const promos = DEFAULT_STORE_CONFIG.promoCodes;
-  const tooLow = validateAndCalculatePromo('ARVISQUE10', 80000, promos);
+  const tooLow = validateAndCalculatePromo('GRAD2026', 500000, promos);
   assert.equal(tooLow.valid, false);
 
-  const okPercent = validateAndCalculatePromo('arvisque10', 200000, promos);
+  const okPercent = validateAndCalculatePromo('grad2026', 2000000, promos);
   assert.equal(okPercent.valid, true);
-  assert.equal(okPercent.discountAmount, 20000);
+  assert.equal(okPercent.discountAmount, 100000);
 
-  const okFixed = validateAndCalculatePromo('UB15000', 160000, promos);
-  assert.equal(okFixed.valid, true);
-  assert.equal(okFixed.discountAmount, 15000);
+  const okCorp = validateAndCalculatePromo('CORP10', 4000000, promos);
+  assert.equal(okCorp.valid, true);
+  assert.equal(okCorp.discountAmount, 400000);
 
-  const badCode = validateAndCalculatePromo('NOTREAL', 200000, promos);
+  const badCode = validateAndCalculatePromo('NOTREAL', 2000000, promos);
   assert.equal(badCode.valid, false);
 });
 
@@ -84,7 +97,15 @@ test('bag totals apply flat shipping below threshold and free shipping at/above 
   assert.equal(below.shippingFee, 5000);
   assert.equal(below.total, 90000);
 
-  const above = calculateBagTotals([{ ...item, quantity: 3 }], 5000, 180000, DEFAULT_STORE_CONFIG.promoCodes[0]);
+  const customPromo = {
+    id: 'p-10',
+    code: 'TEST10',
+    type: 'percent' as const,
+    value: 10,
+    minSubtotal: 100000,
+    active: true,
+  };
+  const above = calculateBagTotals([{ ...item, quantity: 3 }], 5000, 180000, customPromo);
   assert.equal(above.subtotal, 255000);
   assert.equal(above.shippingFee, 0);
   assert.equal(above.discountAmount, 25500);
@@ -97,7 +118,7 @@ test('sizing recommendation prioritizes custom size chart and detects out-of-ran
   assert.equal(rec.isCustomChart, true);
   assert.equal(rec.recommendedSize, 'M');
   assert.equal(rec.outOfRange, false);
-  assert.equal(rec.matchedRow?.chest, 63);
+  assert.equal(rec.matchedRow?.chest, 61);
 
   const oob = recommendSizeForGarment(220, 145, hoodie, DEFAULT_SIZE_CHARTS);
   assert.equal(oob.outOfRange, true);
@@ -264,5 +285,142 @@ test('BOOTSTRAP_ADMIN_EMAILS authorizes baasankhuu.ma@gmail.com and baasankhuu14
   assert.equal(isAuthorizedBootstrapEmail('random@gmail.com', BOOTSTRAP_ADMIN_EMAILS), false);
   assert.equal(isAuthorizedBootstrapEmail(null, BOOTSTRAP_ADMIN_EMAILS), false);
 });
+
+test('bulk quote totals, tier discounts, group size distribution, and bulk analytics work accurately', () => {
+  const dist = distributeGroupSizes(40, 'unisex', ['XS', 'S', 'M', 'L', 'XL', '2XL']);
+  const sum = Object.values(dist).reduce((acc, q) => acc + q, 0);
+  assert.equal(sum, 40);
+
+  const item: BulkQuoteItem = {
+    id: 'line-1',
+    productId: 'arv-heavy-hoodie',
+    sku: 'ARV-HD-480',
+    name: 'Eclipse Hoodie',
+    category: 'Малгайтай цамц',
+    imageUrl: '',
+    baseUnitPrice: 100000,
+    minOrderQty: 15,
+    color: 'Нүүрсэн хар',
+    customization: 'Цээжний хатгамал',
+    customNote: 'МУИС 2026',
+    sizeBreakdown: { S: 10, M: 20, L: 20 },
+    totalQty: 50,
+  };
+
+  const totals = calculateBulkQuoteTotals([item], DEFAULT_BULK_TIERS, null, 50);
+  assert.equal(totals.totalPieces, 50);
+  assert.equal(totals.volumeDiscountPercent, 18);
+  assert.equal(totals.rawSubtotal, 5000000);
+  assert.equal(totals.volumeSavings, 900000);
+  assert.equal(totals.total, 4100000);
+  assert.equal(totals.depositAmount, 2050000);
+
+  const now = Date.now();
+  const sampleBulkOrders: BulkOrder[] = [
+    {
+      id: 'b1',
+      orderNumber: 'ARV-261222-B001',
+      userId: '',
+      status: 'in_production',
+      occasion: 'graduation',
+      organizationName: 'МУИС МТЭС 2026',
+      contactName: 'Бат',
+      contactEmail: 'bat@num.edu.mn',
+      contactPhone: '88114090',
+      targetDate: '2026-05-20',
+      designNotes: 'Цээж лого',
+      designLink: '',
+      address: {
+        city: 'Улаанбаатар хот',
+        district: 'Сүхбаатар дүүрэг',
+        khoroo: '8-р хороо',
+        building: '1',
+        apartment: '',
+        extraNote: '',
+      },
+      paymentMode: 'deposit_transfer',
+      senderBank: 'Хаан банк',
+      senderAccountName: 'Бат',
+      transferMemo: 'МУИС 88114090',
+      items: [
+        {
+          productId: 'arv-heavy-hoodie',
+          sku: 'ARV-HD-480',
+          name: 'Eclipse Hoodie',
+          category: 'Малгайтай цамц',
+          color: 'Нүүрсэн хар',
+          customization: 'Цээжний хатгамал',
+          customNote: '',
+          sizeBreakdown: { S: 10, M: 20, L: 20 },
+          totalQty: 50,
+          baseUnitPrice: 100000,
+          unitPrice: 82000,
+          lineTotal: 4100000,
+        },
+      ],
+      totalPieces: 50,
+      volumeDiscountPercent: 18,
+      subtotal: 4100000,
+      discountAmount: 0,
+      promoCode: '',
+      totalAmount: 4100000,
+      depositAmount: 2050000,
+      adminNote: '',
+      createdAtMs: now - 3600_000,
+    },
+  ];
+
+  const analytics = computeBulkAnalytics(sampleBulkOrders, 30, now);
+  assert.equal(analytics.totalPiecesOrdered, 50);
+  assert.equal(analytics.confirmedRevenue, 4100000);
+  assert.equal(analytics.statusCounts.in_production, 1);
+  assert.ok(buildBulkOrdersCsv(sampleBulkOrders).includes('ARV-261222-B001'));
+});
+
+test('per-product priceTiers resolve exact per-quantity prices and fall back to global tiers cleanly', () => {
+  const customTiers = [
+    { minQty: 15, unitPrice: 115000, label: '15–29 ш' },
+    { minQty: 30, unitPrice: 105000, label: '30–49 ш' },
+    { minQty: 50, unitPrice: 95000, label: '50–99 ш' },
+    { minQty: 100, unitPrice: 85000, label: '100+ ш' },
+  ];
+
+  const resolved = resolveProductPriceTiers(115000, customTiers, DEFAULT_BULK_TIERS);
+  assert.equal(resolved.length, 4);
+  assert.equal(resolved[3].unitPrice, 85000);
+  assert.equal(resolved[3].discountPercent, 26);
+
+  const at35 = computeEffectiveProductUnitPrice(115000, 35, customTiers, DEFAULT_BULK_TIERS);
+  assert.equal(at35.unitPrice, 105000);
+  assert.equal(at35.nextTier?.minQty, 50);
+  assert.equal(at35.piecesToNextTier, 15);
+
+  assert.equal(getLowestBulkUnitPrice(115000, DEFAULT_BULK_TIERS, customTiers), 85000);
+
+  const tieredItem: BulkQuoteItem = {
+    id: 'line-tier',
+    productId: 'arv-heavy-hoodie',
+    sku: 'ARV-HD-480',
+    name: 'Eclipse Hoodie',
+    category: 'Малгайтай цамц',
+    imageUrl: '',
+    baseUnitPrice: 115000,
+    priceTiers: customTiers,
+    minOrderQty: 15,
+    color: 'Нүүрсэн хар',
+    customization: 'Чатаар тохирно',
+    customNote: '',
+    sizeBreakdown: { M: 50, L: 50 },
+    totalQty: 100,
+  };
+
+  const totals = calculateBulkQuoteTotals([tieredItem], DEFAULT_BULK_TIERS, null, 50);
+  assert.equal(totals.totalPieces, 100);
+  assert.equal(totals.total, 8500000);
+  assert.equal(totals.volumeSavings, 3000000);
+  assert.equal(totals.depositAmount, 4250000);
+});
+
+
 
 

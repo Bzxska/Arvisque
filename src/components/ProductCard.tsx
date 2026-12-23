@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
-import { formatMnt } from '../utils/storeLogic';
+import { DEFAULT_BULK_TIERS } from '../data/defaults';
+import { formatMnt, resolveProductPriceTiers } from '../utils/storeLogic';
 import type { Product } from '../types/store';
 
 interface ProductCardProps {
@@ -11,12 +12,23 @@ export function ProductCard({ product }: ProductCardProps) {
   const { storeConfig, setSelectedProduct } = useStore();
   const [imgFailed, setImgFailed] = useState(false);
 
+  const globalTiers =
+    storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
+      ? storeConfig.bulkDiscountTiers
+      : DEFAULT_BULK_TIERS;
+  const resolvedTiers = resolveProductPriceTiers(product.price, product.priceTiers, globalTiers);
+  const entryTier = resolvedTiers[0];
+  const bestTier = resolvedTiers[resolvedTiers.length - 1];
+  const moq = product.minOrderQty ?? entryTier?.minQty ?? storeConfig.defaultMoq ?? 15;
+  const lowestPrice = bestTier ? bestTier.unitPrice : product.price;
+  const entryPrice = entryTier ? entryTier.unitPrice : product.price;
+
   return (
     <article className="group flex flex-col items-center text-center">
       <button
         type="button"
         onClick={() => setSelectedProduct(product)}
-        aria-label={`${product.name} дэлгэрэнгүй үзэх`}
+        aria-label={`${product.name} үнийн сонголт ба захиалга нээх`}
         className="w-full text-center cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
       >
         <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#111319] border border-[#272A34] group-hover:border-[#2E90FA]/70 transition-colors duration-300">
@@ -56,13 +68,22 @@ export function ProductCard({ product }: ProductCardProps) {
           />
         </div>
 
-        <h3 className="mt-4 text-sm sm:text-[15px] font-medium text-[#F3F4F6] group-hover:text-white leading-snug tracking-[-0.01em]">
+        <p className="mt-3.5 text-[11px] font-mono text-[#A1A6B3] tabular-nums">
+          {moq}+ ш доод тоо · {product.category}
+        </p>
+
+        <h3 className="mt-1 text-sm sm:text-[15px] font-medium text-[#F3F4F6] group-hover:text-white leading-snug tracking-[-0.01em]">
           {product.name}
         </h3>
 
-        <p className="mt-1 text-sm text-[#A1A6B3] tabular-nums">
-          {formatMnt(product.price, storeConfig.currency)}
-        </p>
+        <div className="mt-1.5 space-y-0.5 font-mono tabular-nums">
+          <p className="text-sm text-[#38BDF8] font-semibold">
+            {formatMnt(lowestPrice, storeConfig.currency)} – {formatMnt(entryPrice, storeConfig.currency)}
+          </p>
+          <p className="text-[11px] text-[#A1A6B3]">
+            {bestTier ? `${bestTier.minQty}+ ш` : '100+ ш'} · {resolvedTiers.length} үнийн сонголт
+          </p>
+        </div>
       </button>
     </article>
   );
