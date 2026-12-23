@@ -1,4 +1,4 @@
-export type StorefrontView = 'home' | 'collection' | 'sizing' | 'admin';
+export type StorefrontView = 'home' | 'collection' | 'made' | 'sizing' | 'admin';
 
 export type OrderStatus =
   | 'pending_verification'
@@ -245,13 +245,33 @@ export interface VisualStyleOverride {
 
 export interface CustomTextBlock {
   id: string;
-  view: 'home' | 'collection' | 'sizing';
+  view: 'home' | 'collection' | 'made' | 'sizing';
   text: string;
   x: number;
   y: number;
   fontFamily: FontStyleKey;
   fontSize: number;
   color?: string;
+}
+
+export interface PastWork {
+  id: string;
+  title: string;
+  clientName: string;
+  occasion: BulkOccasion;
+  garmentSummary: string;
+  customizationMethod: string;
+  quantityProduced: number;
+  yearLabel: string;
+  description: string;
+  imageUrl: string;
+  galleryImages: string[];
+  baseProductId: string;
+  featured: boolean;
+  active: boolean;
+  displayOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface StoreConfig {

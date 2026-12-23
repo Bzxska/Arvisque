@@ -98,6 +98,38 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPastWork(data) {
+      return data.keys().hasAll([
+          'title', 'clientName', 'occasion', 'garmentSummary',
+          'customizationMethod', 'quantityProduced', 'yearLabel', 'description',
+          'imageUrl', 'galleryImages', 'baseProductId', 'featured', 'active',
+          'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'clientName', 'occasion', 'garmentSummary',
+          'customizationMethod', 'quantityProduced', 'yearLabel', 'description',
+          'imageUrl', 'galleryImages', 'baseProductId', 'featured', 'active',
+          'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 140
+        && data.occasion in ['graduation', 'corporate', 'club_team', 'event', 'hospitality', 'other']
+        && data.garmentSummary is string && data.garmentSummary.size() >= 1 && data.garmentSummary.size() <= 140
+        && data.customizationMethod is string && data.customizationMethod.size() >= 1 && data.customizationMethod.size() <= 140
+        && data.quantityProduced is number && data.quantityProduced >= 1 && data.quantityProduced <= 100000
+        && data.yearLabel is string && data.yearLabel.size() >= 1 && data.yearLabel.size() <= 32
+        && data.description is string && data.description.size() <= 2000
+        && data.imageUrl is string && data.imageUrl.size() <= 600000
+        && data.galleryImages is list && data.galleryImages.size() <= 4
+        && (data.galleryImages.size() == 0 || (data.galleryImages[0] is string && data.galleryImages[0].size() <= 600000))
+        && data.baseProductId is string && data.baseProductId.size() <= 128
+        && data.featured is bool
+        && data.active is bool
+        && data.displayOrder is number && data.displayOrder >= -10000 && data.displayOrder <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAddress(addr) {
       return addr is map
         && addr.keys().hasAll(['city', 'district', 'khoroo', 'building', 'apartment', 'extraNote'])
@@ -302,6 +334,23 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && isAdmin();
       allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // --- Collection: pastWorks (Completed Bulk Apparel Showcase) ---
+    match /pastWorks/{workId} {
+      allow get: if isValidId(workId);
+      allow list: if true;
+      allow create: if isValidId(workId)
+        && isValidPastWork(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(workId)
+        && isValidPastWork(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isValidId(workId) && isAdmin();
     }
 
     // --- Collection: bulkOrders ---

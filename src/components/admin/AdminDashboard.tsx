@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Copy,
   FileEdit,
+  Images,
   LogIn,
   LogOut,
   Package,
@@ -22,6 +23,7 @@ import {
 import { AdminAnalyticsTab } from './AdminAnalyticsTab';
 import { AdminOrdersTab } from './AdminOrdersTab';
 import { AdminInventoryTab } from './AdminInventoryTab';
+import { AdminPastWorksTab } from './AdminPastWorksTab';
 import { AdminContentAndChartsTab } from './AdminContentAndChartsTab';
 import { AdminAccessTab, AdminSettingsTab } from './AdminSettingsAndAccessTabs';
 import type { AdminEmailInvite, AdminUser, BulkOrder } from '../../types/store';
@@ -30,6 +32,7 @@ type AdminTab =
   | 'analytics'
   | 'orders'
   | 'inventory'
+  | 'works'
   | 'content'
   | 'settings'
   | 'access';
@@ -44,7 +47,9 @@ export function AdminDashboard() {
     switchAccount,
     signOutUser,
     navigate,
+    products,
     firestoreProducts,
+    firestorePastWorks,
     storeConfig,
     showToast,
   } = useStore();
@@ -242,6 +247,12 @@ export function AdminDashboard() {
       icon: <Package className="w-3.5 h-3.5" />,
       count: firestoreProducts.length,
     },
+    {
+      id: 'works',
+      label: 'Бүтээсэн ажлууд',
+      icon: <Images className="w-3.5 h-3.5" />,
+      count: firestorePastWorks.length,
+    },
     { id: 'content', label: 'Текст ба Хэмжээ', icon: <FileEdit className="w-3.5 h-3.5" /> },
     { id: 'settings', label: 'Үнэ ба Тохиргоо', icon: <Settings className="w-3.5 h-3.5" /> },
     {
@@ -370,6 +381,13 @@ export function AdminDashboard() {
           <AdminInventoryTab
             firestoreProducts={firestoreProducts}
             storeConfig={storeConfig}
+            showToast={showToast}
+          />
+        )}
+        {activeTab === 'works' && (
+          <AdminPastWorksTab
+            firestorePastWorks={firestorePastWorks}
+            products={products}
             showToast={showToast}
           />
         )}

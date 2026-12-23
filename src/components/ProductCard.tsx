@@ -6,9 +6,11 @@ import type { Product } from '../types/store';
 
 interface ProductCardProps {
   product: Product;
+  selectedTierIdx?: number;
+  onSelect?: (product: Product) => void;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, selectedTierIdx, onSelect }: ProductCardProps) {
   const { storeConfig, setSelectedProduct } = useStore();
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -19,6 +21,11 @@ export function ProductCard({ product }: ProductCardProps) {
   const resolvedTiers = resolveProductPriceTiers(product.price, product.priceTiers, globalTiers);
   const entryTier = resolvedTiers[0];
   const bestTier = resolvedTiers[resolvedTiers.length - 1];
+  const activeTier =
+    selectedTierIdx !== undefined
+      ? resolvedTiers[Math.min(selectedTierIdx, Math.max(0, resolvedTiers.length - 1))] ||
+        entryTier
+      : undefined;
   const moq = product.minOrderQty ?? entryTier?.minQty ?? storeConfig.defaultMoq ?? 15;
   const lowestPrice = bestTier ? bestTier.unitPrice : product.price;
   const entryPrice = entryTier ? entryTier.unitPrice : product.price;
@@ -27,7 +34,7 @@ export function ProductCard({ product }: ProductCardProps) {
     <article className="group flex flex-col items-center text-center">
       <button
         type="button"
-        onClick={() => setSelectedProduct(product)}
+        onClick={() => (onSelect ? onSelect(product) : setSelectedProduct(product))}
         aria-label={`${product.name} үнийн сонголт ба захиалга нээх`}
         className="w-full text-center cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
       >
@@ -68,7 +75,7 @@ export function ProductCard({ product }: ProductCardProps) {
           />
         </div>
 
-        <p className="mt-3.5 text-[11px] font-mono text-[#A1A6B3] tabular-nums">
+        <p className="mt-3 text-[11px] font-mono text-[#A1A6B3] tabular-nums">
           {moq}+ ш доод тоо · {product.category}
         </p>
 
@@ -77,12 +84,25 @@ export function ProductCard({ product }: ProductCardProps) {
         </h3>
 
         <div className="mt-1.5 space-y-0.5 font-mono tabular-nums">
-          <p className="text-sm text-[#38BDF8] font-semibold">
-            {formatMnt(lowestPrice, storeConfig.currency)} – {formatMnt(entryPrice, storeConfig.currency)}
-          </p>
-          <p className="text-[11px] text-[#A1A6B3]">
-            {bestTier ? `${bestTier.minQty}+ ш` : '100+ ш'} · {resolvedTiers.length} үнийн сонголт
-          </p>
+          {activeTier ? (
+            <>
+              <p className="text-sm text-[#38BDF8] font-semibold">
+                {formatMnt(activeTier.unitPrice, storeConfig.currency)} / ш
+              </p>
+              <p className="text-[11px] text-[#A1A6B3]">
+                {activeTier.label || `${activeTier.minQty}+ ш`} багц
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-[#38BDF8] font-semibold">
+                {formatMnt(lowestPrice, storeConfig.currency)} – {formatMnt(entryPrice, storeConfig.currency)}
+              </p>
+              <p className="text-[11px] text-[#A1A6B3]">
+                {bestTier ? `${bestTier.minQty}+ ш` : '100+ ш'} · {resolvedTiers.length} үнийн сонголт
+              </p>
+            </>
+          )}
         </div>
       </button>
     </article>

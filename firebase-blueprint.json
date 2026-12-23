@@ -281,12 +281,60 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "role", "addedBy", "createdAt"]
+    },
+    "PastWork": {
+      "title": "PastWork",
+      "description": "Completed bulk apparel production showcase project displayed in the studio portfolio and gallery.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "occasion": {
+          "type": "string",
+          "enum": ["graduation", "corporate", "club_team", "event", "hospitality", "other"]
+        },
+        "garmentSummary": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "customizationMethod": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "quantityProduced": { "type": "number" },
+        "yearLabel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "imageUrl": { "type": "string", "maxLength": 600000 },
+        "galleryImages": { "type": "array" },
+        "baseProductId": { "type": "string", "maxLength": 128 },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "displayOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "clientName",
+        "occasion",
+        "garmentSummary",
+        "customizationMethod",
+        "quantityProduced",
+        "yearLabel",
+        "description",
+        "imageUrl",
+        "galleryImages",
+        "baseProductId",
+        "featured",
+        "active",
+        "displayOrder",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
       "description": "Publicly readable custom blank apparel catalog managed by verified admins."
+    },
+    "/pastWorks/{workId}": {
+      "schema": { "$ref": "#/entities/PastWork" },
+      "description": "Publicly readable showcase of completed bulk apparel projects managed by verified admins."
     },
     "/bulkOrders/{orderId}": {
       "schema": { "$ref": "#/entities/BulkOrder" },

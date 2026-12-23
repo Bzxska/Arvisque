@@ -35,7 +35,7 @@ const TEXT_COLOR_SWATCHES = [
 export function CustomTextBlocksLayer({
   currentView,
 }: {
-  currentView: 'home' | 'collection' | 'sizing';
+  currentView: 'home' | 'collection' | 'made' | 'sizing';
 }) {
   const {
     activeCustomBlocks,
@@ -274,8 +274,8 @@ export function LiveVisualEditorOverlay() {
 
   if (!visualEditMode) return null;
 
-  const currentStorefrontView: 'home' | 'collection' | 'sizing' =
-    view === 'collection' || view === 'sizing' ? view : 'home';
+  const currentStorefrontView: 'home' | 'collection' | 'made' | 'sizing' =
+    view === 'collection' || view === 'made' || view === 'sizing' ? view : 'home';
 
   const viewBlockCount = draftCustomBlocks.filter(
     (b) => b.view === currentStorefrontView
@@ -355,6 +355,7 @@ export function LiveVisualEditorOverlay() {
               [
                 ['home', 'Нүүр'],
                 ['collection', 'Цуглуулга'],
+                ['made', 'Бүтээлүүд'],
                 ['sizing', 'Хэмжээ'],
               ] as const
             ).map(([v, label]) => (

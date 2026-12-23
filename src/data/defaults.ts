@@ -2,6 +2,7 @@ import type {
   BulkOccasion,
   BulkPriceTier,
   EditableCopyMeta,
+  PastWork,
   Product,
   SizeChartMode,
   SizeChartRow,
@@ -15,6 +16,7 @@ export const BOOTSTRAP_ADMIN_EMAILS: readonly string[] = [
 ];
 
 export const BRAND_ASSETS = {
+  topLeftLogo: '/assets/arvisque-logo.png',
   wordmark: '/assets/aistudio/image_a76cee6d.png',
   heroPlanet: '/assets/aistudio/image_21833816.png',
   orbitalStar: '/assets/aistudio/image_23cddd12.png',
@@ -31,6 +33,13 @@ export const PRODUCT_STUDIO_IMAGES = {
   tee: '/src/assets/images/vesquex_boxy_tee_1795086618904.jpg',
   cargo: '/src/assets/images/vesquex_cargo_pants_1795086618589.jpg',
   jacket: '/src/assets/images/vesquex_zip_jacket_1795086617473.jpg',
+};
+
+export const MADE_WORK_IMAGES = {
+  graduationVarsity: '/src/assets/images/made_grad_varsity_embroidery_1798027969745.jpg',
+  corporateWelcome: '/src/assets/images/made_corporate_welcome_kit_1798027972092.jpg',
+  esportsTeam: '/src/assets/images/made_esports_team_kit_1798027971907.jpg',
+  eventCrewTees: '/src/assets/images/made_event_crew_tees_1798027972873.jpg',
 };
 
 export const DEFAULT_GARMENT_COLORS: string[] = [
@@ -136,6 +145,7 @@ export const DEFAULT_SIZE_CHARTS: Record<SizeChartMode, SizeChartRow[]> = {
 export const EDITABLE_COPY_FIELDS: EditableCopyMeta[] = [
   { key: 'nav_home', section: 'Дээд цэс (Navbar)', label: 'Цэс: Нүүр' },
   { key: 'nav_collection', section: 'Дээд цэс (Navbar)', label: 'Цэс: Загварууд' },
+  { key: 'nav_made', section: 'Дээд цэс (Navbar)', label: 'Цэс: Бүтээлүүд' },
   { key: 'nav_sizing', section: 'Дээд цэс (Navbar)', label: 'Цэс: Хэмжээ' },
   { key: 'nav_tracking', section: 'Дээд цэс (Navbar)', label: 'Цэс: Захиалга хянах' },
   { key: 'hero_eyebrow', section: 'Нүүр — Hero', label: 'Дээд шошго' },
@@ -157,6 +167,11 @@ export const EDITABLE_COPY_FIELDS: EditableCopyMeta[] = [
   { key: 'featured_heading', section: 'Нүүр — Суурь загварууд', label: 'Загваруудын хэсгийн гарчиг' },
   { key: 'featured_subtitle', section: 'Нүүр — Суурь загварууд', label: 'Загваруудын хэсгийн тайлбар' },
   { key: 'featured_link_label', section: 'Нүүр — Суурь загварууд', label: 'Бүх загвар харах товч' },
+  { key: 'made_home_heading', section: 'Нүүр — Бүтээсэн бүтээлүүд', label: 'Бүтээсэн ажлын гарчиг' },
+  { key: 'made_home_subtitle', section: 'Нүүр — Бүтээсэн бүтээлүүд', label: 'Бүтээсэн ажлын тайлбар' },
+  { key: 'made_home_link_label', section: 'Нүүр — Бүтээсэн бүтээлүүд', label: 'Бүх бүтээл үзэх товч' },
+  { key: 'made_page_heading', section: 'Бүтээсэн бүтээлүүд хуудас', label: 'Хуудасны гарчиг' },
+  { key: 'made_page_subtitle', section: 'Бүтээсэн бүтээлүүд хуудас', label: 'Хуудасны тайлбар', multiline: true },
   { key: 'guide_heading', section: 'Нүүр — Үйлдвэрлэлийн алхам', label: 'Захиалгын алхмын гарчиг' },
   { key: 'guide_step_1_num', section: 'Нүүр — Үйлдвэрлэлийн алхам', label: 'Алхам 1 дугаар' },
   { key: 'guide_step_1_title', section: 'Нүүр — Үйлдвэрлэлийн алхам', label: 'Алхам 1 гарчиг' },
@@ -193,6 +208,7 @@ export const EDITABLE_COPY_FIELDS: EditableCopyMeta[] = [
   { key: 'footer_tagline', section: 'Хөл хэсэг (Footer)', label: 'Брэндийн уриа' },
   { key: 'footer_nav_home', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Нүүр' },
   { key: 'footer_nav_collection', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Загварууд' },
+  { key: 'footer_nav_made', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Бүтээлүүд' },
   { key: 'footer_nav_sizing', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Хэмжээ' },
   { key: 'footer_nav_tracking', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Захиалга хянах' },
   { key: 'footer_nav_admin', section: 'Хөл хэсэг (Footer)', label: 'Холбоос: Админ' },
@@ -203,6 +219,7 @@ export const EDITABLE_COPY_FIELDS: EditableCopyMeta[] = [
 export const DEFAULT_COPY: Record<string, string> = {
   nav_home: 'Нүүр',
   nav_collection: 'Загварууд',
+  nav_made: 'Бүтээлүүд',
   nav_sizing: 'Хэмжээ',
   nav_tracking: 'Захиалга хянах',
   hero_eyebrow: 'УЛААНБААТАР · БӨӨНИЙ ҮЙЛДВЭРЛЭЛ',
@@ -227,6 +244,13 @@ export const DEFAULT_COPY: Record<string, string> = {
   featured_subtitle:
     'Тоо ширхгээс хамаарсан үнийн сонголтуудаа харьцуулж загвараа сонгоорой. Дизайн, лого, хатгамлыг захиалга бүртгэсний дараа чатаар тохирно.',
   featured_link_label: 'Бүх загвар & Үнийн сонголтыг үзэх',
+  made_home_heading: 'Бидний бүтээсэн бүтээлүүд',
+  made_home_subtitle:
+    'Төгсөх анги, компани, спорт баг болон арга хэмжээнд зориулж чатаар дизайн тохирч үйлдвэрлэсэн бодит багцуудын жишээ.',
+  made_home_link_label: 'Бүх бүтээсэн ажлуудыг үзэх',
+  made_page_heading: 'Бүтээсэн бүтээлүүд',
+  made_page_subtitle:
+    'ARVISQUE студид оёдол, хатгамал, торгон хэвлэлээр гүйцэтгэсэн төгсөлт, байгууллага, багийн бодит захиалгуудын архив.',
   guide_heading: 'Бөөний захиалга өгөх 3 алхам',
   guide_step_1_num: '01',
   guide_step_1_title: 'Тоо ширхэг ба үнийн сонголтоо бүртгүүлэх',
@@ -270,6 +294,7 @@ export const DEFAULT_COPY: Record<string, string> = {
   footer_tagline: 'Улаанбаатарт үйлдвэрлэв. Төгсөлт, Байгууллага, Багийн бөөний хувцас.',
   footer_nav_home: 'Нүүр',
   footer_nav_collection: 'Загварууд',
+  footer_nav_made: 'Бүтээлүүд',
   footer_nav_sizing: 'Хэмжээ',
   footer_nav_tracking: 'Захиалга хянах',
   footer_nav_admin: 'Админ',
@@ -476,3 +501,97 @@ export const SAMPLE_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     customSizeChart: null,
   },
 ];
+
+export const SAMPLE_PAST_WORKS: Omit<PastWork, 'createdAt' | 'updatedAt'>[] = [
+  {
+    id: 'pw-num-cs-26',
+    title: 'МУИС МТЭС ’26 Төгсөлтийн Varsity & Худи багц',
+    clientName: 'МУИС Мэдээллийн Технологийн Сургууль',
+    occasion: 'graduation',
+    garmentSummary: '600GSM Varsity хүрэм · 480GSM Малгайтай цамц',
+    customizationMethod: '3D Chenille & Цээжний нягт хатгамал',
+    quantityProduced: 48,
+    yearLabel: '2026',
+    description:
+      'Төгсөх курсийн 48 оюутны ангид зориулан гишүүн бүрийн нэр, оюутны код болон сургуулийн сүлдийг ханцуй, цээжинд тусгайлан хатгамалдаж үйлдвэрлэсэн багц. Ангийн загвар болон өнгийг Instagram чатаар 2 хоногийн дотор баталгаажуулж, 10 ажлын өдөрт хүлээлгэн өгөв.',
+    imageUrl: MADE_WORK_IMAGES.graduationVarsity,
+    galleryImages: [BRAND_ASSETS.varsityJacket, BRAND_ASSETS.graduationCrew],
+    baseProductId: 'arv-varsity-bomber',
+    featured: true,
+    active: true,
+    displayOrder: 1,
+  },
+  {
+    id: 'pw-gerege-kit',
+    title: 'Гэрэгэ Системс ХХК Ажилтны Welcome Kit',
+    clientName: 'Гэрэгэ Системс ХХК',
+    occasion: 'corporate',
+    garmentSummary: '480GSM Хар цамц · 300GSM Бокси футболка',
+    customizationMethod: 'Тонал хатгамал & Дотор нэхмэл шошго',
+    quantityProduced: 85,
+    yearLabel: '2026',
+    description:
+      'Шинэ болон үндсэн инженер ажилтнуудын улирлын багцад зориулан урласан минимал хар цуглуулга. Брэндийн цэвэр шошго, ханцуйн кобальт лого хатгамал болон хүнд даавуун бокси эсгүүрийг хослуулан үйлдвэрлэсэн.',
+    imageUrl: MADE_WORK_IMAGES.corporateWelcome,
+    galleryImages: [BRAND_ASSETS.corporateMerch, PRODUCT_STUDIO_IMAGES.tee],
+    baseProductId: 'arv-heavy-hoodie',
+    featured: true,
+    active: true,
+    displayOrder: 2,
+  },
+  {
+    id: 'pw-nomads-esports',
+    title: 'Ulaanbaatar Nomads Esports Тэмцээний Иж Бүрдэл',
+    clientName: 'Nomads Esports Баг',
+    occasion: 'club_team',
+    garmentSummary: 'Orbit Канвас хүрэм · Eclipse Малгайтай цамц',
+    customizationMethod: 'Товгор Puff хэвлэл + Мөнгөлөг хатгамал',
+    quantityProduced: 32,
+    yearLabel: '2025',
+    description:
+      'Азийн бүсийн тэмцээнд оролцсон багийн тоглогчид болон аналитик багт зориулсан гадуур хүрэм, худи хослол. Тоглогч бүрийн хоч нэр болон ивээн тэтгэгчдийн логог ар нуруун дээр өндөр нарийвчлалтай товгор хэвлэлээр гүйцэтгэсэн.',
+    imageUrl: MADE_WORK_IMAGES.esportsTeam,
+    galleryImages: [PRODUCT_STUDIO_IMAGES.jacket, PRODUCT_STUDIO_IMAGES.hoodie],
+    baseProductId: 'arv-canvas-jacket',
+    featured: true,
+    active: true,
+    displayOrder: 3,
+  },
+  {
+    id: 'pw-devsummit-crew',
+    title: 'DevSummit Mongolia Зохион Байгуулагчдын Футболка',
+    clientName: 'DevSummit Ulaanbaatar',
+    occasion: 'event',
+    garmentSummary: '300GSM Бокси Футболк (Хар & Саарал)',
+    customizationMethod: 'Давхар давхаргат Торгон хэвлэл (Screen Print)',
+    quantityProduced: 140,
+    yearLabel: '2025',
+    description:
+      '140 илтгэгч болон сайн дурын ажилтнуудад зориулан 100+ ширхгийн хөнгөлөлттэй багцаар үйлдвэрлэсэн зузаан даавуун бокси футболка. Олон удаа угаахад будаг нь арилахгүй усан суурьтай торгон хэвлэл ашиглав.',
+    imageUrl: MADE_WORK_IMAGES.eventCrewTees,
+    galleryImages: [PRODUCT_STUDIO_IMAGES.tee, MADE_WORK_IMAGES.corporateWelcome],
+    baseProductId: 'arv-boxy-tee',
+    featured: true,
+    active: true,
+    displayOrder: 4,
+  },
+  {
+    id: 'pw-sant-class12',
+    title: 'Шинэ Монгол 12-р Ангийн Төгсөлтийн Худи Цуглуулга',
+    clientName: 'Шинэ Монгол Ахлах Сургууль 12Б',
+    occasion: 'graduation',
+    garmentSummary: '480GSM Eclipse Малгайтай Цамц',
+    customizationMethod: 'Хосолсон хатгамал + Нурууны нэрсийн хэвлэл',
+    quantityProduced: 36,
+    yearLabel: '2026',
+    description:
+      '36 сурагч тус бүрийн биеийн өндөр, жингийн тооцоолуураар XS–2XL хэмжээг яг тааруулж авсан ангийн дурсгалын худи. Нуруу хэсэгт нийт 36 сурагчийн нэр, гарын үсгийг цэгцтэй хэвлэсэн.',
+    imageUrl: BRAND_ASSETS.graduationCrew,
+    galleryImages: [MADE_WORK_IMAGES.graduationVarsity, PRODUCT_STUDIO_IMAGES.hoodie],
+    baseProductId: 'arv-heavy-hoodie',
+    featured: false,
+    active: true,
+    displayOrder: 5,
+  },
+];
+

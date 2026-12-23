@@ -12,15 +12,17 @@ test('firestore.rules enforces default-deny catch-all and rules_version 2', () =
 });
 
 test('firestore.rules covers all blueprint collections with validation helpers', () => {
-  for (const col of ['products', 'bulkOrders', 'orderStatusIndex', 'orders', 'storeConfig', 'admins', 'adminEmails']) {
+  for (const col of ['products', 'pastWorks', 'bulkOrders', 'orderStatusIndex', 'orders', 'storeConfig', 'admins', 'adminEmails']) {
     assert.match(rulesText, new RegExp(`match /${col}/\\{`));
   }
   assert.match(rulesText, /function isValidProduct\(data\)/);
+  assert.match(rulesText, /function isValidPastWork\(data\)/);
   assert.match(rulesText, /function isValidBulkOrder\(data\)/);
   assert.match(rulesText, /function isValidOrderTrackingSnapshot\(data, docOrderNumber\)/);
   assert.match(rulesText, /function isValidOrder\(data\)/);
   assert.match(rulesText, /function isValidStoreConfig\(data\)/);
   assert.match(rulesText, /function isValidAdmin\(data, docUid\)/);
+  assert.match(rulesText, /match \/pastWorks\/\{workId\}[\s\S]*?isValidPastWork\(incoming\(\)\)[\s\S]*?isAdmin\(\)/);
 });
 
 test('firestore.rules prevents email spoofing, guest identity forgery, and bulk order status shortcutting', () => {

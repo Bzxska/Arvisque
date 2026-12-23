@@ -56,6 +56,13 @@ export function StoreFooter() {
           </button>
           <button
             type="button"
+            onClick={() => !visualEditMode && navigate('made')}
+            className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <EditableText copyKey="footer_nav_made" as="span" />
+          </button>
+          <button
+            type="button"
             onClick={() => !visualEditMode && navigate('sizing')}
             className="hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
           >

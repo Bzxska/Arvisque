@@ -22,6 +22,7 @@ import {
   DEFAULT_CUSTOMIZATION_OPTIONS,
   DEFAULT_GARMENT_COLORS,
   DEFAULT_STORE_CONFIG,
+  SAMPLE_PAST_WORKS,
   SAMPLE_PRODUCTS,
 } from '../data/defaults';
 import {
@@ -42,6 +43,7 @@ import type {
   Order,
   OrderStatus,
   OrderTrackingSnapshot,
+  PastWork,
   Product,
   StoreConfig,
 } from '../types/store';
@@ -309,6 +311,100 @@ export async function seedSampleCatalog(): Promise<void> {
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'storeConfig/main');
+  }
+}
+
+// --- Past Works Portfolio Service (/pastWorks) ---
+
+export function subscribePastWorks(
+  onData: (works: PastWork[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(collection(db, 'pastWorks'), orderBy('displayOrder', 'asc'), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: PastWork[] = snap.docs.map((d) => {
+        const raw = d.data() as Omit<PastWork, 'id'>;
+        return {
+          ...raw,
+          id: d.id,
+          title: replaceLegacyBrandText(raw.title || ''),
+          clientName: replaceLegacyBrandText(raw.clientName || ''),
+          garmentSummary: replaceLegacyBrandText(raw.garmentSummary || ''),
+          customizationMethod: replaceLegacyBrandText(raw.customizationMethod || ''),
+          description: replaceLegacyBrandText(raw.description || ''),
+          galleryImages: Array.isArray(raw.galleryImages) ? raw.galleryImages : [],
+        };
+      });
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'pastWorks');
+      } catch (wrapped) {
+        onError?.(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function createOrUpdatePastWork(
+  work: Omit<PastWork, 'createdAt' | 'updatedAt'>,
+  isNew: boolean
+): Promise<void> {
+  const safeId = work.id.replace(/[^a-zA-Z0-9_-]/g, '') || `pw-${Date.now()}`;
+  const ref = doc(db, 'pastWorks', safeId);
+
+  const validOccasions = ['graduation', 'corporate', 'club_team', 'event', 'hospitality', 'other'] as const;
+  const occasion = validOccasions.includes(work.occasion) ? work.occasion : 'other';
+
+  const basePayload = {
+    title: String(work.title || 'Захиалгат бүтээл').trim().slice(0, 160),
+    clientName: String(work.clientName || 'Байгууллага').trim().slice(0, 140),
+    occasion,
+    garmentSummary: String(work.garmentSummary || 'Бөөний хувцас').trim().slice(0, 140),
+    customizationMethod: String(work.customizationMethod || 'Хатгамал & Хэвлэл').trim().slice(0, 140),
+    quantityProduced: Math.max(1, Math.min(100000, Math.round(Number(work.quantityProduced) || 15))),
+    yearLabel: String(work.yearLabel || '2026').trim().slice(0, 32),
+    description: String(work.description || '').trim().slice(0, 2000),
+    imageUrl: String(work.imageUrl || '').trim().slice(0, 600000),
+    galleryImages: (work.galleryImages || [])
+      .map((g) => String(g || '').trim().slice(0, 600000))
+      .filter(Boolean)
+      .slice(0, 4),
+    baseProductId: String(work.baseProductId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128),
+    featured: Boolean(work.featured),
+    active: Boolean(work.active),
+    displayOrder: Math.max(-10000, Math.min(100000, Math.round(Number(work.displayOrder) || 0))),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    if (isNew) {
+      await setDoc(ref, {
+        ...basePayload,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, basePayload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `pastWorks/${safeId}`);
+  }
+}
+
+export async function deletePastWorkById(workId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'pastWorks', workId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `pastWorks/${workId}`);
+  }
+}
+
+export async function seedSamplePastWorks(): Promise<void> {
+  for (const item of SAMPLE_PAST_WORKS) {
+    await createOrUpdatePastWork(item, true);
   }
 }
 

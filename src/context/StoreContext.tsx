@@ -4,6 +4,7 @@ import { auth, googleProvider } from '../lib/firebase';
 import {
   checkIsDelegatedAdmin,
   saveStoreConfig,
+  subscribePastWorks,
   subscribeProducts,
   subscribeStoreConfig,
 } from '../lib/firestoreService';
@@ -11,6 +12,7 @@ import {
   BOOTSTRAP_ADMIN_EMAILS,
   DEFAULT_BULK_TIERS,
   DEFAULT_STORE_CONFIG,
+  SAMPLE_PAST_WORKS,
   SAMPLE_PRODUCTS,
 } from '../data/defaults';
 import {
@@ -31,6 +33,7 @@ import type {
   CustomTextBlock,
   FontStyleKey,
   LastDeletedTextMemory,
+  PastWork,
   Product,
   PromoCode,
   StoreConfig,
@@ -61,6 +64,10 @@ interface StoreContextValue {
   products: Product[];
   firestoreProducts: Product[];
   productsLoading: boolean;
+  pastWorks: PastWork[];
+  firestorePastWorks: PastWork[];
+  pastWorksLoading: boolean;
+  isUsingPreviewPastWorks: boolean;
   storeConfig: StoreConfig;
   configLoading: boolean;
   isUsingPreviewCatalog: boolean;
@@ -89,6 +96,8 @@ interface StoreContextValue {
   // Overlays / Modals
   selectedProduct: Product | null;
   setSelectedProduct: (p: Product | null) => void;
+  selectedPastWork: PastWork | null;
+  setSelectedPastWork: (w: PastWork | null) => void;
   selectedInitialQty: number | null;
   openProductWithQty: (p: Product, qty?: number | null) => void;
   isBagOpen: boolean;
@@ -104,7 +113,7 @@ interface StoreContextValue {
 
   // Live Visual On-Page Text Editor (Admin-Only)
   visualEditMode: boolean;
-  enterVisualEditMode: (initialView?: 'home' | 'collection' | 'sizing') => void;
+  enterVisualEditMode: (initialView?: 'home' | 'collection' | 'made' | 'sizing') => void;
   exitVisualEditMode: () => void;
   draftCopy: Record<string, string>;
   draftVisualStyles: Record<string, VisualStyleOverride>;
@@ -119,7 +128,7 @@ interface StoreContextValue {
   updateDraftCopy: (key: string, nextVal: string) => void;
   deleteDraftCopy: (key: string) => void;
   updateDraftVisualStyle: (key: string, patch: Partial<VisualStyleOverride>) => void;
-  addCustomTextBlock: (targetView: 'home' | 'collection' | 'sizing') => { ok: boolean; message?: string };
+  addCustomTextBlock: (targetView: 'home' | 'collection' | 'made' | 'sizing') => { ok: boolean; message?: string };
   updateCustomTextBlock: (id: string, patch: Partial<CustomTextBlock>) => void;
   deleteCustomTextBlock: (id: string) => void;
   undoLastDeletedText: () => void;
@@ -146,6 +155,7 @@ const SIZING_STORAGE_KEY = 'vesquex_sizing_v1';
 function parsePathToView(pathname: string): StorefrontView {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/collection') return 'collection';
+  if (clean === '/made') return 'made';
   if (clean === '/sizing') return 'sizing';
   if (clean === '/admin') return 'admin';
   return 'home';
@@ -166,6 +176,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const [firestoreProducts, setFirestoreProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
+  const [firestorePastWorks, setFirestorePastWorks] = useState<PastWork[]>([]);
+  const [pastWorksLoading, setPastWorksLoading] = useState(true);
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(DEFAULT_STORE_CONFIG);
   const [configLoading, setConfigLoading] = useState(true);
 
@@ -213,6 +225,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
 
   const [selectedProduct, setSelectedProductState] = useState<Product | null>(null);
+  const [selectedPastWork, setSelectedPastWork] = useState<PastWork | null>(null);
   const [selectedInitialQty, setSelectedInitialQty] = useState<number | null>(null);
   const setSelectedProduct = useCallback((p: Product | null) => {
     setSelectedProductState(p);
@@ -302,7 +315,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       (isAuthorizedBootstrapEmail(user.email, BOOTSTRAP_ADMIN_EMAILS) || isDelegatedAdmin)
   );
 
-  // Public Firestore listeners (products + storeConfig/main)
+  // Public Firestore listeners (products + pastWorks + storeConfig/main)
   useEffect(() => {
     const unsubProducts = subscribeProducts(
       (list) => {
@@ -311,6 +324,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       () => {
         setProductsLoading(false);
+      }
+    );
+    const unsubPastWorks = subscribePastWorks(
+      (list) => {
+        setFirestorePastWorks(list);
+        setPastWorksLoading(false);
+      },
+      () => {
+        setPastWorksLoading(false);
       }
     );
     const unsubConfig = subscribeStoreConfig(
@@ -324,6 +346,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     );
     return () => {
       unsubProducts();
+      unsubPastWorks();
       unsubConfig();
     };
   }, []);
@@ -379,20 +402,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const isUsingPreviewCatalog = !productsLoading && firestoreProducts.length === 0;
+  const isUsingPreviewPastWorks = !pastWorksLoading && firestorePastWorks.length === 0;
 
   const products = useMemo<Product[]>(() => {
     if (firestoreProducts.length > 0) return firestoreProducts;
     return SAMPLE_PRODUCTS as Product[];
   }, [firestoreProducts]);
 
-  // Keep selectedProduct synced with live catalog updates
+  const pastWorks = useMemo<PastWork[]>(() => {
+    if (firestorePastWorks.length > 0) return firestorePastWorks;
+    return SAMPLE_PAST_WORKS as PastWork[];
+  }, [firestorePastWorks]);
+
+  // Keep selectedProduct and selectedPastWork synced with live updates
   useEffect(() => {
     if (!selectedProduct) return;
     const updated = products.find((p) => p.id === selectedProduct.id);
     if (updated && updated !== selectedProduct) {
       setSelectedProduct(updated);
     }
-  }, [products, selectedProduct]);
+  }, [products, selectedProduct, setSelectedProduct]);
+
+  useEffect(() => {
+    if (!selectedPastWork) return;
+    const updated = pastWorks.find((w) => w.id === selectedPastWork.id);
+    if (updated && updated !== selectedPastWork) {
+      setSelectedPastWork(updated);
+    }
+  }, [pastWorks, selectedPastWork]);
 
   const formatAuthError = (err: unknown): string => {
     const code = (err as { code?: string })?.code || '';
@@ -591,7 +628,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // --- Live Visual On-Page Text Editor actions ---
   const enterVisualEditMode = useCallback(
-    (initialView: 'home' | 'collection' | 'sizing' = 'home') => {
+    (initialView: 'home' | 'collection' | 'made' | 'sizing' = 'home') => {
       if (!isAdmin) return;
       setDraftCopy({ ...storeConfig.copy });
       setDraftVisualStyles({ ...storeConfig.visualStyles });
@@ -670,7 +707,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addCustomTextBlock = useCallback(
-    (targetView: 'home' | 'collection' | 'sizing'): { ok: boolean; message?: string } => {
+    (targetView: 'home' | 'collection' | 'made' | 'sizing'): { ok: boolean; message?: string } => {
       const countInView = draftCustomBlocks.filter((b) => b.view === targetView).length;
       if (countInView >= 30) {
         const msg = 'Энэ хуудсанд хамгийн ихдээ 30 нэмэлт текст блок оруулах боломжтой.';
@@ -806,6 +843,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     products,
     firestoreProducts,
     productsLoading,
+    pastWorks,
+    firestorePastWorks,
+    pastWorksLoading,
+    isUsingPreviewPastWorks,
     storeConfig,
     configLoading,
     isUsingPreviewCatalog,
@@ -828,6 +869,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     removePromoCode,
     selectedProduct,
     setSelectedProduct,
+    selectedPastWork,
+    setSelectedPastWork,
     selectedInitialQty,
     openProductWithQty,
     isBagOpen,
