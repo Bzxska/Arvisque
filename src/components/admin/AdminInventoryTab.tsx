@@ -93,7 +93,7 @@ function buildDefaultProductPriceTiers(basePrice: number): ProductPriceTier[] {
 function createEmptyProductForm(
   defaultCategory: string,
   nextOrder: number,
-  defaultMoq = 15
+  defaultMoq = 1
 ): ProductFormState {
   return {
     id: `arvisque-${Date.now()}`,
@@ -300,7 +300,7 @@ export function AdminInventoryTab({
             { size: 'S', minHeight: 160, maxHeight: 170, minWeight: 50, maxWeight: 62, chest: 58, shoulder: 54, length: 66, sleeve: 58 },
             { size: 'M', minHeight: 170, maxHeight: 178, minWeight: 61, maxWeight: 74, chest: 61, shoulder: 57, length: 69, sleeve: 60 },
           ],
-      minOrderQty: p.minOrderQty ?? storeConfig.defaultMoq ?? 15,
+      minOrderQty: p.minOrderQty ?? storeConfig.defaultMoq ?? 1,
       priceTiers:
         p.priceTiers && p.priceTiers.length > 0
           ? p.priceTiers.map((t) => ({ ...t }))
@@ -652,7 +652,7 @@ export function AdminInventoryTab({
                 createEmptyProductForm(
                   storeConfig.categories[0] || 'Малгайтай цамц',
                   firestoreProducts.length + 1,
-                  storeConfig.defaultMoq ?? 15
+                  storeConfig.defaultMoq ?? 1
                 )
               )
             }
@@ -690,7 +690,7 @@ export function AdminInventoryTab({
                     ? storeConfig.bulkDiscountTiers
                     : DEFAULT_BULK_TIERS;
                   const lowestBulk = getLowestBulkUnitPrice(p.price, tiers, p.priceTiers);
-                  const moq = p.minOrderQty ?? storeConfig.defaultMoq ?? 15;
+                  const moq = p.minOrderQty ?? storeConfig.defaultMoq ?? 1;
                   return (
                   <tr key={p.id} className="hover:bg-[#090A0E]/45 transition-colors">
                     <td className="py-3.5 px-5">

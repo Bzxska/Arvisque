@@ -31,7 +31,7 @@ export function AdminSettingsTab({
         ? storeConfig.bulkDiscountTiers
         : DEFAULT_BULK_TIERS,
     depositPercent: storeConfig.depositPercent ?? 50,
-    defaultMoq: storeConfig.defaultMoq ?? 15,
+    defaultMoq: storeConfig.defaultMoq ?? 1,
     leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
   });
   const [saving, setSaving] = useState(false);
@@ -51,7 +51,7 @@ export function AdminSettingsTab({
           ? storeConfig.bulkDiscountTiers
           : DEFAULT_BULK_TIERS,
       depositPercent: storeConfig.depositPercent ?? 50,
-      defaultMoq: storeConfig.defaultMoq ?? 15,
+      defaultMoq: storeConfig.defaultMoq ?? 1,
       leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
     });
   }, [storeConfig]);
@@ -231,9 +231,9 @@ export function AdminSettingsTab({
               type="number"
               min={1}
               max={1000}
-              value={draft.defaultMoq ?? 15}
+              value={draft.defaultMoq ?? 1}
               onChange={(e) =>
-                setDraft({ ...draft, defaultMoq: Math.max(1, Number(e.target.value) || 15) })
+                setDraft({ ...draft, defaultMoq: Math.max(1, Number(e.target.value) || 1) })
               }
               className="w-full bg-[#090A0E] border border-[#272A34] px-3.5 py-2.5 font-mono text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />

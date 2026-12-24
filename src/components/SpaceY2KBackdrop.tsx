@@ -359,7 +359,7 @@ export function Y2KLuminousHorizonBand({ className = '' }: { className?: string 
   return (
     <div
       aria-hidden="true"
-      className={`relative w-full py-6 sm:py-8 overflow-x-clip flex items-center justify-center ${className}`}
+      className={`relative w-full py-3 sm:py-4 overflow-x-clip flex items-center justify-center ${className}`}
     >
       {/* Focused Atmospheric Cobalt-Ice Spectral Light Bloom Radiating Around The Seam */}
       <div
@@ -721,12 +721,12 @@ export function Y2KSectionDivider() {
 
 /** Hero 4-Point Sparkle Stars Distributed Across Full Page Scroll Height */
 const HERO_FLARE_STARS = [
-  { x: '7%', y: '3%', size: 15, color: '#F3F4F6', flare: '#38BDF8', opacity: 0.9, pulse: true, delay: '0s' },
-  { x: '24%', y: '6%', size: 11, color: '#38BDF8', flare: '#2E90FA', opacity: 0.8, pulse: false, delay: '0.6s' },
-  { x: '78%', y: '4%', size: 14, color: '#38BDF8', flare: '#38BDF8', opacity: 0.86, pulse: true, delay: '1.4s' },
-  { x: '91%', y: '10%', size: 17, color: '#F3F4F6', flare: '#38BDF8', opacity: 0.92, pulse: true, delay: '0.8s' },
-  { x: '11%', y: '18%', size: 12, color: '#2E90FA', flare: '#38BDF8', opacity: 0.82, pulse: false, delay: '0s' },
-  { x: '87%', y: '23%', size: 15, color: '#38BDF8', flare: '#2E90FA', opacity: 0.88, pulse: true, delay: '2.1s' },
+  { x: '5%', y: '1.5%', size: 13, color: '#F3F4F6', flare: '#38BDF8', opacity: 0.78, pulse: true, delay: '0s' },
+  { x: '93%', y: '2%', size: 14, color: '#38BDF8', flare: '#38BDF8', opacity: 0.8, pulse: true, delay: '1.4s' },
+  { x: '9%', y: '14%', size: 13, color: '#2E90FA', flare: '#38BDF8', opacity: 0.78, pulse: false, delay: '0s' },
+  { x: '90%', y: '15%', size: 15, color: '#F3F4F6', flare: '#38BDF8', opacity: 0.86, pulse: true, delay: '0.8s' },
+  { x: '11%', y: '23%', size: 12, color: '#2E90FA', flare: '#38BDF8', opacity: 0.82, pulse: false, delay: '0s' },
+  { x: '87%', y: '26%', size: 15, color: '#38BDF8', flare: '#2E90FA', opacity: 0.88, pulse: true, delay: '2.1s' },
   { x: '9%', y: '34%', size: 14, color: '#F3F4F6', flare: '#38BDF8', opacity: 0.84, pulse: true, delay: '1.1s' },
   { x: '90%', y: '41%', size: 13, color: '#38BDF8', flare: '#2E90FA', opacity: 0.82, pulse: false, delay: '0s' },
   { x: '14%', y: '51%', size: 15, color: '#38BDF8', flare: '#38BDF8', opacity: 0.85, pulse: true, delay: '1.9s' },
@@ -834,13 +834,13 @@ export function SpaceY2KBackdrop({ subtle = false }: SpaceY2KBackdropProps) {
       {/* 4. Multi-Depth Sweeping Orbital Arcs Distributed Vertically Down The Scroll */}
       {!subtle && (
         <>
-          <div className="absolute top-[1%] inset-x-0">
+          <div className="absolute top-[3.5%] inset-x-0 opacity-50">
             <CelestialOrbitalBand idSuffix="top" />
           </div>
-          <div className="absolute top-[37%] inset-x-0 opacity-90">
+          <div className="absolute top-[38%] inset-x-0 opacity-85">
             <CelestialOrbitalBand idSuffix="mid" flip />
           </div>
-          <div className="absolute top-[70%] inset-x-0 opacity-85">
+          <div className="absolute top-[71%] inset-x-0 opacity-85">
             <CelestialOrbitalBand idSuffix="bot" />
           </div>
         </>
@@ -887,51 +887,51 @@ export function SpaceY2KBackdrop({ subtle = false }: SpaceY2KBackdropProps) {
           </div>
         ))}
 
-      {/* 7. Illuminated Deep-Space Objects (Visible on BOTH Mobile & Desktop, Scaled Cleanly, Scrolling With Page) */}
+      {/* 7. Illuminated Deep-Space Objects (All Kept Visible Around Hero & Down Page — Spaced Clear Of Content) */}
       {!subtle && (
         <div>
-          {/* Upper-Left: Cobalt-Ice Solar Eclipse & Astrolabe */}
-          <div className="absolute left-[-22px] sm:left-[2%] top-[3.5%] origin-top-left scale-[0.58] sm:scale-[0.86] lg:scale-100 opacity-[0.65] sm:opacity-[0.74]">
+          {/* Upper-Left Corner: Cobalt-Ice Solar Eclipse & Astrolabe (Clear Above/Left Of Garments) */}
+          <div className="absolute left-[-28px] sm:left-[1.2%] top-[1.2%] origin-top-left scale-[0.48] sm:scale-[0.76] lg:scale-[0.94] opacity-[0.65] sm:opacity-[0.76]">
             <Y2KSpaceEclipse />
           </div>
 
-          {/* Upper-Right: Illuminated Ringed Saturn Planet */}
-          <div className="absolute right-[-26px] sm:right-[2%] top-[5.5%] origin-top-right scale-[0.58] sm:scale-[0.86] lg:scale-100 opacity-[0.72] sm:opacity-[0.8]">
+          {/* Upper-Right Corner: Illuminated Ringed Saturn Planet (Clear Above/Right Of Garments) */}
+          <div className="absolute right-[-34px] sm:right-[1%] top-[1.4%] origin-top-right scale-[0.48] sm:scale-[0.76] lg:scale-[0.94] opacity-[0.7] sm:opacity-[0.82]">
             <Y2KSpaceSaturn />
           </div>
 
           {/* Upper-Mid-Right: Luminous Shooting Comet */}
-          <div className="absolute right-[0%] sm:right-[9%] top-[19.5%] origin-top-right scale-[0.62] sm:scale-[0.88] lg:scale-100 opacity-[0.62] sm:opacity-[0.68]">
+          <div className="absolute right-[0%] sm:right-[6%] top-[19.5%] origin-top-right scale-[0.58] sm:scale-[0.86] lg:scale-100 opacity-[0.6] sm:opacity-[0.68]">
             <Y2KSpaceComet />
           </div>
 
           {/* Mid-Left: Illuminated Orbital Satellite */}
-          <div className="absolute left-[-14px] sm:left-[2%] top-[32%] origin-top-left scale-[0.62] sm:scale-[0.88] lg:scale-100 opacity-[0.58] sm:opacity-[0.64]">
+          <div className="absolute left-[-16px] sm:left-[2%] top-[39%] origin-top-left scale-[0.6] sm:scale-[0.88] lg:scale-100 opacity-[0.56] sm:opacity-[0.64]">
             <Y2KSpaceSatellite />
           </div>
 
           {/* Mid-Right: Glowing Spiral Nebula / Galaxy */}
-          <div className="absolute right-[-18px] sm:right-[2%] top-[45%] origin-top-right scale-[0.62] sm:scale-[0.88] lg:scale-100 opacity-[0.62] sm:opacity-[0.68]">
+          <div className="absolute right-[-18px] sm:right-[2%] top-[50%] origin-top-right scale-[0.6] sm:scale-[0.88] lg:scale-100 opacity-[0.6] sm:opacity-[0.68]">
             <Y2KSpaceSpiralGalaxy />
           </div>
 
           {/* Lower-Left: Illuminated Astronomical Constellation Map */}
-          <div className="absolute left-[-10px] sm:left-[3%] top-[59%] origin-top-left scale-[0.65] sm:scale-[0.9] lg:scale-100 opacity-[0.58] sm:opacity-[0.64]">
+          <div className="absolute left-[-10px] sm:left-[3%] top-[62%] origin-top-left scale-[0.64] sm:scale-[0.9] lg:scale-100 opacity-[0.58] sm:opacity-[0.64]">
             <Y2KConstellation />
           </div>
 
           {/* Lower-Right: Lit Vertical Planetary Alignment */}
-          <div className="absolute right-[-8px] sm:right-[3%] top-[71%] origin-top-right scale-[0.65] sm:scale-[0.9] lg:scale-100 opacity-[0.62] sm:opacity-[0.68]">
+          <div className="absolute right-[-8px] sm:right-[3%] top-[73%] origin-top-right scale-[0.64] sm:scale-[0.9] lg:scale-100 opacity-[0.62] sm:opacity-[0.68]">
             <Y2KPlanetaryAlignment />
           </div>
 
           {/* Near-Bottom-Left: Counter-Streaking Luminous Comet */}
-          <div className="absolute left-[1%] sm:left-[9%] top-[84%] origin-top-left scale-[0.6] sm:scale-[0.88] lg:scale-100 opacity-[0.54] sm:opacity-[0.6]">
+          <div className="absolute left-[1%] sm:left-[9%] top-[84.5%] origin-top-left scale-[0.6] sm:scale-[0.88] lg:scale-100 opacity-[0.54] sm:opacity-[0.6]">
             <Y2KSpaceComet flip />
           </div>
 
           {/* Near-Bottom-Right: Deep-Space Wireframe Globe */}
-          <div className="absolute right-[2%] sm:right-[5%] top-[90%] origin-top-right scale-[0.68] sm:scale-95 lg:scale-100 opacity-[0.5] sm:opacity-[0.58]">
+          <div className="absolute right-[2%] sm:right-[5%] top-[91%] origin-top-right scale-[0.66] sm:scale-95 lg:scale-100 opacity-[0.5] sm:opacity-[0.58]">
             <Y2KWireframeGlobe size={88} stroke="#A1A6B3" accent="#38BDF8" />
           </div>
         </div>

@@ -69,15 +69,14 @@ export function ProductDetailModal() {
     setFeedback(null);
     setSelectedColor(selectedProduct.availableColors?.[0] || DEFAULT_GARMENT_COLORS[0]);
 
-    const moq = selectedProduct.minOrderQty ?? storeConfig.defaultMoq ?? 15;
-    const targetStartQty = selectedInitialQty && selectedInitialQty >= 1 ? selectedInitialQty : Math.max(moq, 20);
+    const targetStartQty = selectedInitialQty && selectedInitialQty >= 1 ? selectedInitialQty : 1;
     if (isNoSizeProduct(selectedProduct)) {
       const key = selectedProduct.sizes[0] || NO_SIZE_KEY;
       setSizeBreakdown({ [key]: targetStartQty });
     } else {
       setSizeBreakdown(distributeGroupSizes(targetStartQty, 'unisex', selectedProduct.sizes));
     }
-  }, [selectedProduct?.id, selectedInitialQty, storeConfig.defaultMoq]);
+  }, [selectedProduct?.id, selectedInitialQty]);
 
   useEffect(() => {
     if (!selectedProduct) return;
@@ -92,7 +91,7 @@ export function ProductDetailModal() {
 
   const noSize = isNoSizeProduct(selectedProduct);
   const apparelEligible = isApparelMeasurementEligible(selectedProduct);
-  const moq = selectedProduct.minOrderQty ?? resolvedTiers[0]?.minQty ?? storeConfig.defaultMoq ?? 15;
+  const moq = 1;
   const batchQty = sumSizeBreakdown(sizeBreakdown);
   const combinedQty = bulkTotalPieces + batchQty;
 
@@ -259,7 +258,7 @@ export function ProductDetailModal() {
               {/* Header */}
               <div className="space-y-1.5 pr-8">
                 <p className="text-xs font-mono text-[#A1A6B3] tabular-nums">
-                  {selectedProduct.category} · {selectedProduct.sku} · Доод тоо {moq} ш
+                  {selectedProduct.category} · {selectedProduct.sku}
                 </p>
                 <h2
                   id="pdp-title"
@@ -476,11 +475,6 @@ export function ProductDetailModal() {
                 </div>
               </div>
 
-              {combinedQty > 0 && combinedQty < moq && (
-                <p className="text-xs text-amber-400">
-                  Бөөний захиалгын доод тоо {moq} ширхэг байна. Та энэ багцыг нэмээд өөр загваруудтай хольж нийт {moq}+ ширхэг бүрдүүлэх боломжтой.
-                </p>
-              )}
 
               {feedback && <p className="text-xs text-amber-400">{feedback}</p>}
 

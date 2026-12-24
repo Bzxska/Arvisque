@@ -27,7 +27,6 @@ export function ProductCard({ product, selectedTierIdx, onSelect }: ProductCardP
       ? resolvedTiers[Math.min(selectedTierIdx, Math.max(0, resolvedTiers.length - 1))] ||
         entryTier
       : undefined;
-  const moq = product.minOrderQty ?? entryTier?.minQty ?? storeConfig.defaultMoq ?? 15;
   const lowestPrice = bestTier ? bestTier.unitPrice : product.price;
   const entryPrice = entryTier ? entryTier.unitPrice : product.price;
 
@@ -72,7 +71,7 @@ export function ProductCard({ product, selectedTierIdx, onSelect }: ProductCardP
 
         {!activeTier && (
           <p className="mt-3 text-[11px] font-mono text-[#A1A6B3] tabular-nums">
-            {moq}+ ш · {product.category}
+            {product.category}
           </p>
         )}
 

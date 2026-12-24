@@ -5,7 +5,6 @@ import {
   Check,
   Copy,
   MessageCircle,
-  Search,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BULK_OCCASION_META, DEFAULT_BULK_TIERS } from '../data/defaults';
@@ -15,7 +14,6 @@ import { CustomTextBlocksLayer } from './LiveVisualEditorOverlay';
 import {
   Y2KBarcodeObject,
   Y2KChromeBurst,
-  Y2KChromeWing,
   Y2KGlobeTrio,
   Y2KInterlockingRings,
   Y2KLuminousHorizonBand,
@@ -23,8 +21,8 @@ import {
   Y2KOrbitalStarSigil,
   Y2KStarGlyph,
   Y2KTargetReticle,
-  Y2KWireframeGlobe,
 } from './SpaceY2KBackdrop';
+import { Y2KHeroApparelArc } from './Y2KApparelObjects';
 
 const HOW_MADE_STEPS = [
   { num: '01', titleKey: 'process_step_1_title', specKey: 'process_step_1_spec' },
@@ -47,7 +45,6 @@ export function HomePage() {
     storeConfig,
     navigate,
     setSelectedPastWork,
-    setIsTrackingOpen,
     visualEditMode,
   } = useStore();
 
@@ -79,7 +76,7 @@ export function HomePage() {
     [storeConfig.bulkDiscountTiers]
   );
 
-  const minSliderQty = Math.max(1, tiers[0]?.minQty ?? 15);
+  const minSliderQty = 1;
   const maxSliderQty = Math.max(140, (tiers[tiers.length - 1]?.minQty ?? 100) + 40);
   const [simQty, setSimQty] = useState<number>(() => tiers[1]?.minQty ?? 30);
 
@@ -129,7 +126,15 @@ export function HomePage() {
       const x = toX(tier.minQty);
       const y = toY(tier.discountPercent);
       if (i === 0) {
-        segments.push(`M ${x.toFixed(1)} ${y.toFixed(1)}`);
+        if (tier.minQty > minSliderQty) {
+          const startX = toX(minSliderQty);
+          const baseY = toY(0);
+          segments.push(`M ${startX.toFixed(1)} ${baseY.toFixed(1)}`);
+          segments.push(`L ${x.toFixed(1)} ${baseY.toFixed(1)}`);
+          segments.push(`L ${x.toFixed(1)} ${y.toFixed(1)}`);
+        } else {
+          segments.push(`M ${x.toFixed(1)} ${y.toFixed(1)}`);
+        }
       } else {
         const prevY = toY(tiers[i - 1].discountPercent);
         segments.push(`L ${x.toFixed(1)} ${prevY.toFixed(1)}`);
@@ -194,110 +199,88 @@ export function HomePage() {
     <div className="relative bg-transparent">
       <CustomTextBlocksLayer currentView="home" />
 
-      {/* 1. CENTERED OPEN-CANVAS Y2K HERO WITH VECTOR OBJECTS FRAMING THE TEXT */}
-      <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-14 sm:pt-24 pb-16 sm:pb-24 text-center flex flex-col items-center">
-        {/* Top Centered Y2K Object Crown */}
-        <div className="flex items-center justify-center gap-4 sm:gap-6 mb-8">
-          <Y2KChromeWing stroke="#F3F4F6" accent="#2E90FA" className="w-16 sm:w-24 h-auto shrink-0" />
-          <Y2KWireframeGlobe
-            size={62}
-            stroke="#F3F4F6"
-            accent="#38BDF8"
-            className="shrink-0"
-          />
-          <Y2KChromeWing flip stroke="#F3F4F6" accent="#2E90FA" className="w-16 sm:w-24 h-auto shrink-0" />
-        </div>
+      {/* 1. CENTERED OPEN-CANVAS Y2K HERO WITH 3D APPAREL ARC & SPLIT-HORIZON WORDMARK */}
+      <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-7 sm:pt-10 pb-10 sm:pb-14 text-center flex flex-col items-center">
+        {/* Unique Floating Orbital Arc of 5 Sculpted 3D Y2K Clothing Objects */}
+        <Y2KHeroApparelArc className="mb-2 sm:mb-4" />
 
-        {/* Center Headline Framed Directly By Floating Y2K Objects & Subtle Orbital Light Rim */}
-        <div className="relative w-full max-w-4xl mx-auto py-5 sm:py-6">
-          {/* Subtle Open-Sided Corner Light Brackets Framing Only The Title Zone */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-1 sm:left-4 lg:left-8 w-5 sm:w-8 h-5 sm:h-8 border-t border-l border-[#F3F4F6]/65"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-1 sm:right-4 lg:right-8 w-5 sm:w-8 h-5 sm:h-8 border-t border-r border-[#38BDF8]/80"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-1 sm:left-4 lg:left-8 w-5 sm:w-8 h-5 sm:h-8 border-b border-l border-[#38BDF8]/80"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 right-1 sm:right-4 lg:right-8 w-5 sm:w-8 h-5 sm:h-8 border-b border-r border-[#F3F4F6]/65"
-          />
-
-          {/* Wide Sweeping Tilted Light-Orbit Passing Behind The Headline */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 820 220"
-            fill="none"
-            className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 w-full h-auto opacity-65"
-          >
-            <defs>
-              <linearGradient id="heroTitleOrbitGrad" x1="40" y1="140" x2="780" y2="80" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#2E90FA" stopOpacity="0.1" />
-                <stop offset="35%" stopColor="#38BDF8" stopOpacity="0.55" />
-                <stop offset="65%" stopColor="#F3F4F6" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="#2E90FA" stopOpacity="0.08" />
-              </linearGradient>
-            </defs>
-            <ellipse
-              cx="410"
-              cy="110"
-              rx="380"
-              ry="46"
-              transform="rotate(-5 410 110)"
-              stroke="url(#heroTitleOrbitGrad)"
-              strokeWidth="1.1"
-            />
-          </svg>
-
-          {/* Left Floating Y2K Starburst + Light Line (Scaled Cleanly On Mobile) */}
-          <div
-            aria-hidden="true"
-            className="flex flex-col items-center gap-2 md:gap-4 absolute -left-1 sm:left-0 md:-left-4 lg:-left-10 top-3 md:top-1/2 md:-translate-y-1/2 origin-top-left scale-[0.55] sm:scale-[0.72] md:scale-100 opacity-85 md:opacity-100 pointer-events-none"
-          >
-            <Y2KChromeBurst size={44} color="#F3F4F6" accent="#38BDF8" />
-            <span className="hidden md:block w-px h-10 bg-gradient-to-b from-[#38BDF8]/70 to-transparent" />
-            <Y2KStarGlyph size={14} color="#38BDF8" className="hidden md:block" />
-          </div>
-
-          {/* Right Floating Y2K Target Reticle + Light Line (Scaled Cleanly On Mobile) */}
-          <div
-            aria-hidden="true"
-            className="flex flex-col items-center gap-2 md:gap-4 absolute -right-1 sm:right-0 md:-right-4 lg:-right-10 bottom-3 md:bottom-auto md:top-1/2 md:-translate-y-1/2 origin-bottom-right scale-[0.55] sm:scale-[0.72] md:scale-100 opacity-85 md:opacity-100 pointer-events-none"
-          >
-            <Y2KStarGlyph size={14} color="#F3F4F6" className="hidden md:block" />
-            <span className="hidden md:block w-px h-10 bg-gradient-to-b from-transparent to-[#38BDF8]/70" />
-            <Y2KTargetReticle size={52} stroke="#A1A6B3" accent="#38BDF8" />
-          </div>
-
-          <div className="relative z-10 max-w-3xl mx-auto space-y-6 px-2 sm:px-10">
+        {/* Center Minimalist Modern Hero Title Lockup */}
+        <div className="relative w-full max-w-4xl mx-auto px-1 sm:px-6 py-2 sm:py-3">
+          <div className="relative z-10 flex flex-col items-center">
+            {/* Clean Minimalist Top Eyebrow ("Хувцас Захиалга") */}
             <EditableText
-              copyKey="hero_title"
-              as="h1"
-              className="font-display text-4xl sm:text-5xl lg:text-[3.85rem] font-extrabold tracking-[-0.035em] leading-[1.06] y2k-chrome-text text-center"
+              copyKey="hero_eyebrow"
+              as="p"
+              className="font-mono text-[11px] sm:text-xs font-medium uppercase tracking-[0.26em] text-[#38BDF8] mb-2 sm:mb-2.5 text-center"
             />
 
-            {/* Inline Y2K Orbital Divider Between Title & Copy */}
-            <div className="flex items-center justify-center gap-4">
-              <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#38BDF8]/70" />
-              <Y2KOrbitalLoop className="w-28 sm:w-32 h-auto opacity-90 shrink-0" />
-              <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#38BDF8]/70" />
+            {/* Sculptural Dual-Font Hero Wordmark ("ARVISQUE" Futuristic Space-Couture + "Mongolia" Flowing Calligraphy Script) */}
+            <div className="w-full max-w-4xl mx-auto mb-1 sm:mb-2">
+              <EditableText
+                copyKey="hero_title"
+                as="h1"
+                className="flex flex-col items-center justify-center text-center"
+                renderContent={(rawText) => {
+                  const words = rawText.trim().split(/\s+/).filter(Boolean);
+                  if (words.length <= 1) {
+                    return (
+                      <span className="hero-brand-line-primary text-[clamp(2.2rem,9.2vw,4.75rem)] font-normal tracking-[0.08em] leading-[1.02]">
+                        {rawText}
+                      </span>
+                    );
+                  }
+                  const splitIdx = Math.ceil(words.length / 2);
+                  return (
+                    <>
+                      <span className="hero-brand-line-primary text-[clamp(2.2rem,9.2vw,4.85rem)] font-normal tracking-[0.09em] leading-[1.02]">
+                        {words.slice(0, splitIdx).join(' ')}
+                      </span>
+                      <span className="hero-brand-line-secondary text-[clamp(2.65rem,10.2vw,5.15rem)] font-normal tracking-[0.02em] leading-[0.95] -mt-3 sm:-mt-5">
+                        {words.slice(splitIdx).join(' ')}
+                      </span>
+                    </>
+                  );
+                }}
+              />
             </div>
 
-            <EditableText
-              copyKey="hero_desc"
-              as="p"
-              className="text-sm sm:text-[15px] text-[#A1A6B3] max-w-xl mx-auto leading-relaxed font-sans text-center"
-            />
+            {/* Description Flanked Cleanly By The Kept ChromeBurst & TargetReticle Objects (Zero Collision) */}
+            <div className="relative w-full max-w-3xl mx-auto flex items-center justify-center gap-3 sm:gap-6 px-1">
+              <div
+                aria-hidden="true"
+                className="flex flex-col items-center gap-2 shrink-0 pointer-events-none opacity-85"
+              >
+                <Y2KChromeBurst size={32} color="#F3F4F6" accent="#38BDF8" className="w-7 sm:w-9 h-auto" />
+                <Y2KStarGlyph size={10} color="#38BDF8" />
+              </div>
+
+              <div className="space-y-2.5 max-w-xl">
+                <div className="flex items-center justify-center gap-3">
+                  <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#38BDF8]/70" />
+                  <Y2KOrbitalLoop className="w-20 sm:w-24 h-auto opacity-85 shrink-0" />
+                  <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#38BDF8]/70" />
+                </div>
+
+                <EditableText
+                  copyKey="hero_desc"
+                  as="p"
+                  className="text-xs sm:text-[15px] text-[#A1A6B3] leading-relaxed font-sans text-center"
+                />
+              </div>
+
+              <div
+                aria-hidden="true"
+                className="flex flex-col items-center gap-2 shrink-0 pointer-events-none opacity-85"
+              >
+                <Y2KStarGlyph size={10} color="#F3F4F6" />
+                <Y2KTargetReticle size={36} stroke="#A1A6B3" accent="#38BDF8" className="w-8 sm:w-10 h-auto" />
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Centered Primary & Unique Chamfer-Bordered Secondary Actions */}
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-9">
+        {/* Centered Primary Action */}
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-5">
           {hasActiveProducts ? (
             <EditableActionButton
               type="button"
@@ -321,22 +304,10 @@ export function HomePage() {
               </a>
             )
           )}
-
-          {/* Unique Machined Chamfer-Blade Bordered Secondary CTA */}
-          <button
-            type="button"
-            onClick={() => !visualEditMode && setIsTrackingOpen(true)}
-            className="group y2k-chamfer-frame p-[1px] bg-gradient-to-r from-[#272A34] via-[#38BDF8]/70 to-[#272A34] hover:from-[#38BDF8] hover:via-[#F3F4F6] hover:to-[#2E90FA] transition-colors cursor-pointer"
-          >
-            <span className="y2k-chamfer-core inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#090A0E] text-[#F3F4F6] group-hover:text-white text-xs sm:text-sm font-semibold whitespace-nowrap">
-              <Search className="w-4 h-4 text-[#38BDF8]" />
-              <EditableText copyKey="hero_btn_track" as="span" />
-            </span>
-          </button>
         </div>
 
         {/* Centered Unboxed Occasion Navigation Row + Y2K Graphic Accents */}
-        <div className="w-full max-w-3xl mx-auto mt-14 pt-8 border-t border-[#272A34] space-y-6">
+        <div className="w-full max-w-3xl mx-auto mt-8 pt-6 border-t border-[#272A34] space-y-4">
           <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
             {HERO_OCCASIONS.map((occ) => (
               <button
@@ -362,7 +333,7 @@ export function HomePage() {
             ))}
           </div>
 
-          <div className="flex items-center justify-center gap-5 pt-2">
+          <div className="flex items-center justify-center gap-5 pt-1">
             <Y2KGlobeTrio stroke="#A1A6B3" className="opacity-75" />
             <Y2KStarGlyph size={11} color="#38BDF8" />
             <Y2KBarcodeObject className="opacity-80" />
@@ -375,8 +346,8 @@ export function HomePage() {
 
       {/* 2. CENTERED FEATURED WORK INSIDE A UNIQUE CHAMFERED SPACE-VIEWPORT BORDER */}
       {spotlightWork && (
-        <section className="max-w-4xl mx-auto px-5 sm:px-8 py-12 sm:py-16 text-center">
-          <div className="flex flex-col items-center gap-3 mb-9">
+        <section className="max-w-4xl mx-auto px-5 sm:px-8 py-8 sm:py-10 text-center">
+          <div className="flex flex-col items-center gap-2.5 mb-6">
             <div className="flex items-center justify-center gap-3">
               <Y2KStarGlyph size={12} color="#38BDF8" />
               <EditableText
@@ -400,7 +371,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => !visualEditMode && setSelectedPastWork(spotlightWork)}
-            className="group w-full flex flex-col items-center text-center gap-7 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+            className="group w-full flex flex-col items-center text-center gap-5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
           >
             {/* Unique Diagonal-Cut Chamfered Viewport Frame Border Around Photo */}
             <div className="relative w-full p-2.5 sm:p-3">
@@ -468,7 +439,7 @@ export function HomePage() {
             </div>
 
             {/* Open-Canvas Centered Specimen Copy */}
-            <div className="max-w-2xl mx-auto space-y-3.5">
+            <div className="max-w-2xl mx-auto space-y-2.5">
               <p className="font-mono text-xs text-[#38BDF8] tabular-nums">
                 {spotlightOccasion?.shortLabel} / {spotlightWork.quantityProduced} ш / {spotlightWork.yearLabel}
               </p>
@@ -481,7 +452,7 @@ export function HomePage() {
                 {spotlightWork.garmentSummary}
               </p>
 
-              <div className="pt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-mono text-[#A1A6B3]">
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-mono text-[#A1A6B3]">
                 <span>{spotlightWork.customizationMethod}</span>
                 <Y2KInterlockingRings stroke="#A1A6B3" className="opacity-70" />
                 <EditableText
@@ -496,8 +467,8 @@ export function HomePage() {
       )}
 
       {/* 3. CENTERED OPEN 4-STEP PROCESS WITH UNIQUE DIAMOND-BORDERED INDEX NODES */}
-      <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-20 border-t border-[#272A34] text-center">
-        <div className="flex flex-col items-center gap-2.5 mb-12">
+      <section className="max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-12 border-t border-[#272A34] text-center">
+        <div className="flex flex-col items-center gap-2 mb-8">
           <Y2KOrbitalStarSigil width={62} height={36} />
           <EditableText
             copyKey="process_heading"
@@ -518,11 +489,11 @@ export function HomePage() {
             className="hidden lg:block absolute top-6 left-[12.5%] right-[12.5%] h-px bg-gradient-to-r from-[#272A34] via-[#38BDF8]/65 to-[#272A34]"
           />
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
             {HOW_MADE_STEPS.map((step) => (
               <div
                 key={step.num}
-                className="relative flex flex-col items-center text-center gap-3.5"
+                className="relative flex flex-col items-center text-center gap-3"
               >
                 {/* Unique Rotated Double-Border Diamond Node */}
                 <div className="relative w-12 h-12 flex items-center justify-center bg-[#090A0E]">
@@ -561,8 +532,8 @@ export function HomePage() {
       <Y2KLuminousHorizonBand />
 
       {/* 4. CENTERED DISCOUNT CURVE IN A UNIQUE OPEN-SIDED ASYMMETRIC ORBITAL BRACKET BORDER */}
-      <section className="max-w-4xl mx-auto px-5 sm:px-8 py-12 sm:py-16">
-        <div className="flex flex-col items-center text-center gap-2 mb-10">
+      <section className="max-w-4xl mx-auto px-5 sm:px-8 py-8 sm:py-10">
+        <div className="flex flex-col items-center text-center gap-2 mb-6">
           <div className="flex items-center justify-center gap-3">
             <Y2KStarGlyph size={12} color="#F3F4F6" />
             <EditableText
@@ -580,7 +551,7 @@ export function HomePage() {
         </div>
 
         {/* Unique Open-Sided Sculptural Bracket Border (Top-Left + Bottom-Right Arms, Open Opposite Sides) */}
-        <div className="relative max-w-3xl mx-auto px-5 sm:px-9 py-8 sm:py-10">
+        <div className="relative max-w-3xl mx-auto px-5 sm:px-9 py-6 sm:py-7">
           {/* Top-Left Architectural L-Bracket with Double Notch */}
           <span
             aria-hidden="true"
@@ -613,7 +584,7 @@ export function HomePage() {
             +
           </span>
 
-          <div className="space-y-8">
+          <div className="space-y-5">
             {/* Symmetrical Centered Readouts + Flat Savings Meter */}
             <div className="grid grid-cols-2 sm:grid-cols-3 items-end gap-6 text-center">
               <div>
@@ -864,8 +835,8 @@ export function HomePage() {
       </section>
 
       {/* 5. CENTERED STUDIO CONTACT & BANK BAND WITH UNIQUE NOTCHED TOP/BOTTOM BORDER */}
-      <section className="max-w-4xl mx-auto px-5 sm:px-8 pb-16 sm:pb-20 pt-4 text-center">
-        <div className="relative py-10 px-6 border-y border-[#272A34]">
+      <section className="max-w-4xl mx-auto px-5 sm:px-8 pb-10 sm:pb-12 pt-2 text-center">
+        <div className="relative py-7 px-6 border-y border-[#272A34]">
           {/* Unique Architectural Corner Ticks on Open-Sided Top/Bottom Band */}
           <span
             aria-hidden="true"
@@ -884,7 +855,7 @@ export function HomePage() {
             className="pointer-events-none absolute -bottom-px right-0 w-10 h-2.5 border-b-2 border-r border-[#38BDF8]"
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 items-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-7 items-center">
             <div className="flex flex-col items-center gap-3.5">
               <div className="space-y-1">
                 <EditableText

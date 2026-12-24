@@ -65,7 +65,7 @@ export function subscribeProducts(
           description: replaceLegacyBrandText(raw.description || ''),
           fabricSpec: replaceLegacyBrandText(raw.fabricSpec || ''),
           dropTag: replaceLegacyBrandText(raw.dropTag || ''),
-          minOrderQty: typeof raw.minOrderQty === 'number' && raw.minOrderQty >= 1 ? raw.minOrderQty : 15,
+          minOrderQty: typeof raw.minOrderQty === 'number' && raw.minOrderQty >= 1 ? raw.minOrderQty : 1,
           availableColors:
             Array.isArray(raw.availableColors) && raw.availableColors.length > 0
               ? raw.availableColors
@@ -110,6 +110,19 @@ export function subscribeStoreConfig(
         const normalizedCopy: Record<string, string> = {};
         for (const [k, v] of Object.entries(mergedCopy)) {
           normalizedCopy[k] = typeof v === 'string' ? replaceLegacyBrandText(v) : v;
+        }
+        if (
+          normalizedCopy.hero_title === 'Захиалгат Хувцас & Явц Хянах' ||
+          normalizedCopy.hero_title === 'Хувцас Захиалга' ||
+          normalizedCopy.hero_title === 'Zyvesque Mongolia'
+        ) {
+          normalizedCopy.hero_title = DEFAULT_STORE_CONFIG.copy.hero_title;
+        }
+        if (
+          normalizedCopy.hero_desc ===
+          'Тоо ширхгээс хамаарсан үнийн сонголтоо харж захиалгаа бүртгүүлээд, дизайнаа манай багтай чатаар тохирч, үйлдвэрлэлийн явцаа энэ вэбээр хянаарай.'
+        ) {
+          normalizedCopy.hero_desc = DEFAULT_STORE_CONFIG.copy.hero_desc;
         }
         const normalizedPromos = (
           Array.isArray(raw.promoCodes) ? raw.promoCodes : DEFAULT_STORE_CONFIG.promoCodes
@@ -159,14 +172,20 @@ export function subscribeStoreConfig(
           },
           bulkDiscountTiers:
             Array.isArray(raw.bulkDiscountTiers) && raw.bulkDiscountTiers.length > 0
-              ? raw.bulkDiscountTiers
+              ? raw.bulkDiscountTiers.map((t, idx) =>
+                  idx === 0 && t.minQty === 15 && t.discountPercent === 0 && t.label === '15–29 ш'
+                    ? { ...t, minQty: 1, label: '1–29 ш' }
+                    : t
+                )
               : DEFAULT_BULK_TIERS,
           depositPercent:
             typeof raw.depositPercent === 'number'
               ? raw.depositPercent
               : DEFAULT_STORE_CONFIG.depositPercent,
           defaultMoq:
-            typeof raw.defaultMoq === 'number' ? raw.defaultMoq : DEFAULT_STORE_CONFIG.defaultMoq,
+            typeof raw.defaultMoq === 'number' && raw.defaultMoq !== 15
+              ? raw.defaultMoq
+              : DEFAULT_STORE_CONFIG.defaultMoq,
           leadTimeText: raw.leadTimeText || DEFAULT_STORE_CONFIG.leadTimeText,
         });
       } else {
@@ -204,7 +223,7 @@ export async function saveStoreConfig(config: StoreConfig): Promise<void> {
     customBlocks: (config.customBlocks || []).slice(0, 90),
     bulkDiscountTiers: (config.bulkDiscountTiers || DEFAULT_BULK_TIERS).slice(0, 10),
     depositPercent: Math.max(0, Math.min(100, Number(config.depositPercent ?? 50))),
-    defaultMoq: Math.max(1, Math.min(1000, Number(config.defaultMoq ?? 15))),
+    defaultMoq: Math.max(1, Math.min(1000, Number(config.defaultMoq ?? 1))),
     leadTimeText: String(config.leadTimeText || '7–14 ажлын өдөр').slice(0, 120),
     updatedAt: serverTimestamp(),
   };
@@ -245,7 +264,7 @@ export async function createOrUpdateProduct(
     imageUrl: String(product.imageUrl || '').slice(0, 600000),
     galleryImages: (product.galleryImages || []).filter(Boolean).slice(0, 4),
     customSizeChart: product.customSizeChart ?? null,
-    minOrderQty: Math.max(1, Math.min(10000, Math.floor(Number(product.minOrderQty ?? 15)))),
+    minOrderQty: Math.max(1, Math.min(10000, Math.floor(Number(product.minOrderQty ?? 1)))),
     availableColors: (product.availableColors || DEFAULT_GARMENT_COLORS)
       .map((c) => String(c).trim().slice(0, 60))
       .filter(Boolean)

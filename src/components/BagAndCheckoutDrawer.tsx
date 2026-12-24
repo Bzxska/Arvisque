@@ -130,7 +130,6 @@ export function BagAndCheckoutDrawer() {
     [organizationName, contactName, contactPhone]
   );
 
-  const minMoq = storeConfig.defaultMoq ?? 15;
   const depositPct = storeConfig.depositPercent ?? 50;
   const tiers =
     storeConfig.bulkDiscountTiers && storeConfig.bulkDiscountTiers.length > 0
@@ -180,8 +179,8 @@ export function BagAndCheckoutDrawer() {
     e.preventDefault();
     setFormError(null);
 
-    if (bulkQuoteItems.length === 0 || bulkTotals.totalPieces < minMoq) {
-      setFormError(`Бөөний захиалга дор хаяж ${minMoq} ширхэгээс эхэлнэ.`);
+    if (bulkQuoteItems.length === 0 || bulkTotals.totalPieces < 1) {
+      setFormError('Захиалгын жагсаалтад дор хаяж 1 ширхэг хувцас нэмнэ үү.');
       return;
     }
     if (!organizationName.trim()) {
@@ -358,22 +357,14 @@ export function BagAndCheckoutDrawer() {
                     Захиалгын жагсаалт хоосон байна
                   </p>
                   <p className="text-sm text-[#A1A6B3] max-w-xs mx-auto">
-                    Суурь загваруудаас сонгоод өнгө, хатгамал болон хэмжээний задаргаагаа нэмээрэй ({minMoq}+ ширхэгээс эхэлнэ).
+                    Суурь загваруудаас сонгоод өнгө, хатгамал болон хэмжээний задаргаагаа нэмээрэй.
                   </p>
                 </div>
               ) : (
                 <>
                   {/* Volume Tier Progress Banner */}
                   <div className="bg-[#111319] border border-[#272A34] rounded-2xl p-3.5 text-xs space-y-1">
-                    {bulkTotals.totalPieces < minMoq ? (
-                      <p className="text-amber-400">
-                        Бөөний захиалгын доод тоо ({minMoq} ш) хүрэхэд{' '}
-                        <strong className="font-mono tabular-nums">
-                          {minMoq - bulkTotals.totalPieces} ш
-                        </strong>{' '}
-                        дутуу байна.
-                      </p>
-                    ) : bulkTotals.nextTier ? (
+                    {bulkTotals.nextTier ? (
                       <p className="text-[#A1A6B3]">
                         Одоогийн хөнгөлөлт:{' '}
                         <strong className="font-mono text-[#38BDF8] tabular-nums">
@@ -610,16 +601,14 @@ export function BagAndCheckoutDrawer() {
 
                 <button
                   type="button"
-                  disabled={bulkTotals.totalPieces < minMoq}
+                  disabled={bulkTotals.totalPieces < 1}
                   onClick={() => {
                     setFormError(null);
                     setStep('submit');
                   }}
                   className="w-full py-3.5 rounded-full bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-sm font-semibold transition-colors cursor-pointer"
                 >
-                  {bulkTotals.totalPieces < minMoq
-                    ? `Доод тоо ${minMoq} ширхэг хүрэх шаардлагатай`
-                    : 'Үнийн санал & Захиалга илгээх'}
+                  Үнийн санал & Захиалга илгээх
                 </button>
               </div>
             )}

@@ -21,6 +21,7 @@ interface EditableTextProps {
   copyKey: string;
   as?: 'span' | 'p' | 'h1' | 'h2' | 'h3' | 'div';
   className?: string;
+  renderContent?: (text: string) => React.ReactNode;
 }
 
 /**
@@ -31,7 +32,12 @@ interface EditableTextProps {
  *   - Double-click opens direct inline text editing right on the page.
  *   - Supports custom font family, font size, and color overrides.
  */
-export function EditableText({ copyKey, as = 'span', className = '' }: EditableTextProps) {
+export function EditableText({
+  copyKey,
+  as = 'span',
+  className = '',
+  renderContent,
+}: EditableTextProps) {
   const {
     activeCopy,
     activeVisualStyles,
@@ -238,7 +244,7 @@ export function EditableText({ copyKey, as = 'span', className = '' }: EditableT
       title={visualEditMode ? 'Чирж зөөнө үү · Хоёр товшиж засна уу' : undefined}
       className={`${className} ${editClasses}`.trim()}
     >
-      {text}
+      {renderContent ? renderContent(text) : text}
     </Tag>
   );
 }

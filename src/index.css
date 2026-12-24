@@ -2,6 +2,9 @@
 
 @theme {
   --font-display: "Montserrat", "Manrope", system-ui, -apple-system, sans-serif;
+  --font-brand: "Bruno Ace SC", "Unbounded", "Montserrat", sans-serif;
+  --font-editorial: "Pinyon Script", "Playfair Display", Georgia, serif;
+  --font-y2k: "Unbounded", "Montserrat", system-ui, -apple-system, sans-serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --color-obsidian: #090A0E;
@@ -83,6 +86,54 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.font-y2k {
+  font-family: var(--font-y2k);
+}
+
+.hero-brand-title {
+  font-family: var(--font-brand);
+  display: block;
+  padding: 0.08em 0.2em 0.18em;
+  overflow: visible;
+  background: linear-gradient(
+    102deg,
+    #ffffff 0%,
+    #e0f2fe 26%,
+    #7dd3fc 52%,
+    #38bdf8 76%,
+    #2e90fa 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.hero-brand-line-primary {
+  font-family: var(--font-brand);
+  display: block;
+  padding: 0.06em 0.2em 0.1em;
+  background: linear-gradient(104deg, #ffffff 0%, #f0f9ff 36%, #bae6fd 70%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.22));
+}
+
+.hero-brand-line-secondary {
+  font-family: var(--font-editorial);
+  font-style: normal;
+  display: block;
+  padding: 0.14em 0.42em 0.34em;
+  background: linear-gradient(96deg, #e0f2fe 0%, #7dd3fc 34%, #38bdf8 68%, #2e90fa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(46, 144, 250, 0.32));
 }
 
 /* Luminous eclipse horizon light-filament with focused cobalt-ice spectral highlight */

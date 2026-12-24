@@ -60,7 +60,7 @@ export const DEFAULT_CUSTOMIZATION_OPTIONS: string[] = [
 ];
 
 export const DEFAULT_BULK_TIERS: BulkPriceTier[] = [
-  { minQty: 15, discountPercent: 0, label: '15–29 ш' },
+  { minQty: 1, discountPercent: 0, label: '1–29 ш' },
   { minQty: 30, discountPercent: 10, label: '30–49 ш' },
   { minQty: 50, discountPercent: 18, label: '50–99 ш' },
   { minQty: 100, discountPercent: 25, label: '100+ ш' },
@@ -153,6 +153,7 @@ export const EDITABLE_COPY_FIELDS: EditableCopyMeta[] = [
   { key: 'nav_instagram_label', section: 'Дээд цэс (Navbar)', label: 'Баруун товч: Instagram' },
 
   // Home — Hero
+  { key: 'hero_eyebrow', section: 'Нүүр — Hero', label: 'Дээд бичиг (Жижиг)' },
   { key: 'hero_title', section: 'Нүүр — Hero', label: 'Гол гарчиг' },
   { key: 'hero_desc', section: 'Нүүр — Hero', label: 'Тайлбар текст', multiline: true },
   { key: 'hero_btn_catalog', section: 'Нүүр — Hero', label: 'Үндсэн товч (Загвар байгаа үед)' },
@@ -247,9 +248,9 @@ export const DEFAULT_COPY: Record<string, string> = {
   nav_instagram_label: 'Instagram',
 
   // Home — Hero
-  hero_title: 'Захиалгат Хувцас & Явц Хянах',
-  hero_desc:
-    'Тоо ширхгээс хамаарсан үнийн сонголтоо харж захиалгаа бүртгүүлээд, дизайнаа манай багтай чатаар тохирч, үйлдвэрлэлийн явцаа энэ вэбээр хянаарай.',
+  hero_eyebrow: 'Хувцас Захиалга',
+  hero_title: 'Arvisque Mongolia',
+  hero_desc: 'Загвараа сонгоод чатаар тохирч, захиалгын явцаа эндээс шууд хянаарай.',
   hero_btn_catalog: 'Үнийн сонголт & Загвар үзэх',
   hero_btn_instagram: 'Instagram чатаар захиалах',
   hero_btn_track: 'Захиалга хянах (Код)',
@@ -369,7 +370,7 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   customBlocks: [],
   bulkDiscountTiers: DEFAULT_BULK_TIERS,
   depositPercent: 50,
-  defaultMoq: 15,
+  defaultMoq: 1,
   leadTimeText: '7–14 ажлын өдөр',
 };
 
@@ -390,9 +391,9 @@ export const SAMPLE_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL'],
     sizeStock: { XS: 500, S: 500, M: 500, L: 500, XL: 500, '2XL': 500 },
     totalStock: 3000,
-    minOrderQty: 15,
+    minOrderQty: 1,
     priceTiers: [
-      { minQty: 15, unitPrice: 115000, label: '15–29 ш' },
+      { minQty: 1, unitPrice: 115000, label: '1–29 ш' },
       { minQty: 30, unitPrice: 103000, label: '30–49 ш' },
       { minQty: 50, unitPrice: 94000, label: '50–99 ш' },
       { minQty: 100, unitPrice: 85000, label: '100+ ш' },
@@ -422,9 +423,9 @@ export const SAMPLE_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL'],
     sizeStock: { XS: 500, S: 500, M: 500, L: 500, XL: 500, '2XL': 500 },
     totalStock: 3000,
-    minOrderQty: 15,
+    minOrderQty: 1,
     priceTiers: [
-      { minQty: 15, unitPrice: 185000, label: '15–29 ш' },
+      { minQty: 1, unitPrice: 185000, label: '1–29 ш' },
       { minQty: 30, unitPrice: 165000, label: '30–49 ш' },
       { minQty: 50, unitPrice: 150000, label: '50–99 ш' },
       { minQty: 100, unitPrice: 138000, label: '100+ ш' },
@@ -455,9 +456,9 @@ export const SAMPLE_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL'],
     sizeStock: { XS: 500, S: 500, M: 500, L: 500, XL: 500, '2XL': 500 },
     totalStock: 3000,
-    minOrderQty: 20,
+    minOrderQty: 1,
     priceTiers: [
-      { minQty: 20, unitPrice: 58000, label: '20–29 ш' },
+      { minQty: 1, unitPrice: 58000, label: '1–29 ш' },
       { minQty: 30, unitPrice: 52000, label: '30–49 ш' },
       { minQty: 50, unitPrice: 46000, label: '50–99 ш' },
       { minQty: 100, unitPrice: 41000, label: '100+ ш' },
@@ -484,9 +485,9 @@ export const SAMPLE_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     sizes: ['S', 'M', 'L', 'XL', '2XL'],
     sizeStock: { S: 500, M: 500, L: 500, XL: 500, '2XL': 500 },
     totalStock: 2500,
-    minOrderQty: 15,
+    minOrderQty: 1,
     priceTiers: [
-      { minQty: 15, unitPrice: 165000, label: '15–29 ш' },
+      { minQty: 1, unitPrice: 165000, label: '1–29 ш' },
       { minQty: 30, unitPrice: 148000, label: '30–49 ш' },
       { minQty: 50, unitPrice: 135000, label: '50–99 ш' },
       { minQty: 100, unitPrice: 122000, label: '100+ ш' },
@@ -517,9 +518,9 @@ export const SAMPLE_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     sizes: ['S', 'M', 'L', 'XL'],
     sizeStock: { S: 500, M: 500, L: 500, XL: 500 },
     totalStock: 2000,
-    minOrderQty: 15,
+    minOrderQty: 1,
     priceTiers: [
-      { minQty: 15, unitPrice: 118000, label: '15–29 ш' },
+      { minQty: 1, unitPrice: 118000, label: '1–29 ш' },
       { minQty: 30, unitPrice: 105000, label: '30–49 ш' },
       { minQty: 50, unitPrice: 95000, label: '50–99 ш' },
       { minQty: 100, unitPrice: 86000, label: '100+ ш' },

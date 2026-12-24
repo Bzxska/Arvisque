@@ -157,7 +157,7 @@ export function SizingPage() {
       category: selectedGarment.category,
       imageUrl: selectedGarment.imageUrl,
       baseUnitPrice: selectedGarment.price,
-      minOrderQty: selectedGarment.minOrderQty ?? storeConfig.defaultMoq ?? 15,
+      minOrderQty: 1,
       color: selectedGarment.availableColors?.[0] || DEFAULT_GARMENT_COLORS[0],
       customization:
         selectedGarment.customizationOptions?.[0] || DEFAULT_CUSTOMIZATION_OPTIONS[0],
