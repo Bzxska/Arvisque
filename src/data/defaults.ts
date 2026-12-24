@@ -334,9 +334,9 @@ export const DEFAULT_COPY: Record<string, string> = {
 };
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
-  bankName: 'Хаан банк',
+  bankName: 'Golomt Bank',
   bankAccountHolder: 'ARVISQUE СТУДИО ХХК',
-  bankAccountNumber: '5021 4892 10',
+  bankAccountNumber: 'MN660015002015233943',
   transferInstructions: 'Дизайн баталсны дараа 50% урьдчилгаа шилжүүлнэ.',
   currency: '₮',
   shippingFee: 0,

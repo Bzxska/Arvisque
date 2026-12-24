@@ -123,9 +123,17 @@ export function subscribeStoreConfig(
             text: replaceLegacyBrandText(b.text || ''),
           })
         );
+        const rawAccountCompact = String(raw.bankAccountNumber || '').replace(/\s+/g, '');
+        const isLegacyPlaceholderBank = rawAccountCompact === '' || rawAccountCompact === '5021489210';
         onData({
           ...DEFAULT_STORE_CONFIG,
           ...raw,
+          bankName: isLegacyPlaceholderBank
+            ? DEFAULT_STORE_CONFIG.bankName
+            : raw.bankName || DEFAULT_STORE_CONFIG.bankName,
+          bankAccountNumber: isLegacyPlaceholderBank
+            ? DEFAULT_STORE_CONFIG.bankAccountNumber
+            : raw.bankAccountNumber || DEFAULT_STORE_CONFIG.bankAccountNumber,
           bankAccountHolder: replaceLegacyBrandText(
             raw.bankAccountHolder ?? DEFAULT_STORE_CONFIG.bankAccountHolder
           ),
