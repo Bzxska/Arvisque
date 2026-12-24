@@ -52,6 +52,15 @@
   }
 }
 
+@keyframes y2k-light-breathe {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .y2k-orbit-slow {
   animation: y2k-orbit-spin 110s linear infinite;
 }
@@ -64,12 +73,33 @@
   animation: y2k-star-twinkle 4.5s ease-in-out infinite;
 }
 
-/* Liquid silver-platinum Y2K headline gradient */
+.y2k-light-breathe {
+  animation: y2k-light-breathe 8s ease-in-out infinite;
+}
+
+/* Liquid silver-to-ice Y2K headline gradient catching cosmic light */
 .y2k-chrome-text {
-  background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 48%, #9ca3af 100%);
+  background: linear-gradient(108deg, #f3f4f6 0%, #ffffff 38%, #d4d8e2 66%, #38bdf8 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* Luminous eclipse horizon light-filament with focused cobalt-ice spectral highlight */
+.y2k-horizon-beam {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(46, 144, 250, 0.35) 18%,
+    rgba(56, 189, 248, 0.85) 38%,
+    rgba(243, 244, 246, 0.98) 50%,
+    rgba(56, 189, 248, 0.85) 62%,
+    rgba(46, 144, 250, 0.35) 82%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 18px rgba(56, 189, 248, 0.42),
+    0 0 46px rgba(46, 144, 250, 0.28);
 }
 
 /* Fine editorial stipple / film grain texture */
@@ -106,6 +136,7 @@
   .y2k-orbit-slow,
   .y2k-orbit-reverse,
   .y2k-star-pulse,
+  .y2k-light-breathe,
   .arvisque-aperture-sheen {
     animation: none !important;
     transition: none !important;
@@ -156,28 +187,73 @@
 .atelier-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
+  width: 16px;
+  height: 16px;
+  border-radius: 0px;
+  transform: rotate(45deg);
   background: #F3F4F6;
-  border: 3px solid #2E90FA;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  border: 2px solid #2E90FA;
   cursor: pointer;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease;
 }
 
 .atelier-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: rotate(45deg) scale(1.15);
+  background: #38BDF8;
 }
 
 .atelier-slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
+  width: 16px;
+  height: 16px;
+  border-radius: 0px;
+  transform: rotate(45deg);
   background: #F3F4F6;
-  border: 3px solid #2E90FA;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  border: 2px solid #2E90FA;
   cursor: pointer;
+}
+
+/* Crisp Matte Y2K Architectural Surfaces (Zero Fuzzy Glow) */
+.editorial-glass {
+  background: rgba(17, 19, 25, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid #272A34;
+}
+
+.brutalist-glow {
+  border: 1px solid #272A34;
+}
+
+.editorial-card-hover {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease;
+}
+
+.editorial-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #2E90FA;
+}
+
+/* Y2K Sharp Diagonal Chamfered Panel */
+.y2k-panel-cut {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 20px) 0,
+    100% 20px,
+    100% 100%,
+    20px 100%,
+    0 calc(100% - 20px)
+  );
+}
+
+.y2k-btn-cut {
+  clip-path: polygon(
+    12px 0,
+    100% 0,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0 100%,
+    0 12px
+  );
 }
 
 /* Custom minimal carbon-cobalt scrollbar */
@@ -212,3 +288,4 @@
     display: block !important;
   }
 }
+

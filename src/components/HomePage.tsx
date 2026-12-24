@@ -4,16 +4,27 @@ import {
   ArrowUpRight,
   Check,
   Copy,
-  Images,
   MessageCircle,
   Search,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { BRAND_ASSETS, BULK_OCCASION_META, DEFAULT_BULK_TIERS } from '../data/defaults';
-import { resolveVolumeTier, sanitizePhoneInput } from '../utils/storeLogic';
+import { BULK_OCCASION_META, DEFAULT_BULK_TIERS } from '../data/defaults';
+import { resolveVolumeTier } from '../utils/storeLogic';
 import { EditableActionButton, EditableText } from './EditableText';
 import { CustomTextBlocksLayer } from './LiveVisualEditorOverlay';
-import { Y2KOrbitalStarSigil } from './SpaceY2KBackdrop';
+import {
+  Y2KBarcodeObject,
+  Y2KChromeBurst,
+  Y2KChromeWing,
+  Y2KGlobeTrio,
+  Y2KInterlockingRings,
+  Y2KLuminousHorizonBand,
+  Y2KOrbitalLoop,
+  Y2KOrbitalStarSigil,
+  Y2KStarGlyph,
+  Y2KTargetReticle,
+  Y2KWireframeGlobe,
+} from './SpaceY2KBackdrop';
 
 const HOW_MADE_STEPS = [
   { num: '01', title: 'Чатаар дизайн', spec: 'Лого, өнгө, хатгамал' },
@@ -22,6 +33,13 @@ const HOW_MADE_STEPS = [
   { num: '04', title: 'Оёдол & Хяналт', spec: 'Утасны дугаараар харна' },
 ];
 
+const HERO_OCCASIONS = [
+  { key: 'graduation', num: '01', label: 'Төгсөлт' },
+  { key: 'corporate', num: '02', label: 'Байгууллага' },
+  { key: 'club_team', num: '03', label: 'Клуб - Баг' },
+  { key: 'event', num: '04', label: 'Арга хэмжээ' },
+] as const;
+
 export function HomePage() {
   const {
     products,
@@ -29,14 +47,11 @@ export function HomePage() {
     storeConfig,
     navigate,
     setSelectedPastWork,
-    openTrackingWithPhone,
     setIsTrackingOpen,
     visualEditMode,
   } = useStore();
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [trackPhone, setTrackPhone] = useState('');
-  const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [workImgFailed, setWorkImgFailed] = useState(false);
 
   const hasActiveProducts = useMemo(() => products.some((p) => p.active), [products]);
@@ -79,10 +94,10 @@ export function HomePage() {
   // Compute SVG step-curve coordinates for the number discount chart
   const curveGeometry = useMemo(() => {
     const viewW = 380;
-    const viewH = 138;
+    const viewH = 142;
     const padL = 18;
     const padR = 18;
-    const padT = 26;
+    const padT = 28;
     const padB = 22;
     const plotW = viewW - padL - padR;
     const plotH = viewH - padT - padB;
@@ -141,7 +156,7 @@ export function HomePage() {
     const activeX = toX(effectiveSimQty);
     const activeY = toY(tierResolution.discountPercent);
     const midY = padT + plotH * 0.5;
-    const clampedCalloutX = Math.max(padL + 38, Math.min(viewW - padR - 38, activeX));
+    const clampedCalloutX = Math.max(padL + 42, Math.min(viewW - padR - 42, activeX));
 
     return {
       viewW,
@@ -170,11 +185,6 @@ export function HomePage() {
     }
   };
 
-  const handleTrackSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    openTrackingWithPhone(trackPhone);
-  };
-
   const spotlightOccasion = spotlightWork
     ? BULK_OCCASION_META[spotlightWork.occasion] || BULK_OCCASION_META.other
     : null;
@@ -183,161 +193,247 @@ export function HomePage() {
     <div className="relative bg-transparent">
       <CustomTextBlocksLayer currentView="home" />
 
-      {/* 1. ATMOSPHERIC HERO */}
-      <section className="relative w-full min-h-[75vh] lg:min-h-[82vh] flex items-center justify-center overflow-hidden py-16 sm:py-24 bg-transparent">
+      {/* 1. CENTERED OPEN-CANVAS Y2K HERO WITH VECTOR OBJECTS FRAMING THE TEXT */}
+      <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-14 sm:pt-24 pb-16 sm:pb-24 text-center flex flex-col items-center">
+        {/* Top Centered Y2K Object Crown */}
+        <div className="flex items-center justify-center gap-4 sm:gap-6 mb-8">
+          <Y2KChromeWing stroke="#F3F4F6" accent="#2E90FA" className="w-16 sm:w-24 h-auto shrink-0" />
+          <Y2KWireframeGlobe
+            size={62}
+            stroke="#F3F4F6"
+            accent="#38BDF8"
+            className="shrink-0"
+          />
+          <Y2KChromeWing flip stroke="#F3F4F6" accent="#2E90FA" className="w-16 sm:w-24 h-auto shrink-0" />
+        </div>
 
-        {/* Hero Content Layer */}
-        <div className="relative z-10 max-w-4xl mx-auto px-6 sm:px-8 text-center space-y-7 flex flex-col items-center">
-          <div className="flex items-center justify-center gap-3">
-            <Y2KOrbitalStarSigil
-              width={48}
-              height={26}
-              className="drop-shadow-[0_0_16px_rgba(56,189,248,0.55)]"
+        {/* Center Headline Framed Directly By Floating Y2K Objects & Subtle Orbital Light Rim */}
+        <div className="relative w-full max-w-4xl mx-auto py-5 sm:py-6">
+          {/* Subtle Open-Sided Corner Light Brackets Framing Only The Title Zone */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-1 sm:left-4 lg:left-8 w-5 sm:w-8 h-5 sm:h-8 border-t border-l border-[#F3F4F6]/65"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-1 sm:right-4 lg:right-8 w-5 sm:w-8 h-5 sm:h-8 border-t border-r border-[#38BDF8]/80"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-1 sm:left-4 lg:left-8 w-5 sm:w-8 h-5 sm:h-8 border-b border-l border-[#38BDF8]/80"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 right-1 sm:right-4 lg:right-8 w-5 sm:w-8 h-5 sm:h-8 border-b border-r border-[#F3F4F6]/65"
+          />
+
+          {/* Wide Sweeping Tilted Light-Orbit Passing Behind The Headline */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 820 220"
+            fill="none"
+            className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 w-full h-auto opacity-65"
+          >
+            <defs>
+              <linearGradient id="heroTitleOrbitGrad" x1="40" y1="140" x2="780" y2="80" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#2E90FA" stopOpacity="0.1" />
+                <stop offset="35%" stopColor="#38BDF8" stopOpacity="0.55" />
+                <stop offset="65%" stopColor="#F3F4F6" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#2E90FA" stopOpacity="0.08" />
+              </linearGradient>
+            </defs>
+            <ellipse
+              cx="410"
+              cy="110"
+              rx="380"
+              ry="46"
+              transform="rotate(-5 410 110)"
+              stroke="url(#heroTitleOrbitGrad)"
+              strokeWidth="1.1"
             />
+          </svg>
+
+          {/* Left Floating Y2K Starburst + Light Line (Scaled Cleanly On Mobile) */}
+          <div
+            aria-hidden="true"
+            className="flex flex-col items-center gap-2 md:gap-4 absolute -left-1 sm:left-0 md:-left-4 lg:-left-10 top-3 md:top-1/2 md:-translate-y-1/2 origin-top-left scale-[0.55] sm:scale-[0.72] md:scale-100 opacity-85 md:opacity-100 pointer-events-none"
+          >
+            <Y2KChromeBurst size={44} color="#F3F4F6" accent="#38BDF8" />
+            <span className="hidden md:block w-px h-10 bg-gradient-to-b from-[#38BDF8]/70 to-transparent" />
+            <Y2KStarGlyph size={14} color="#38BDF8" className="hidden md:block" />
           </div>
 
-          <div className="space-y-3">
+          {/* Right Floating Y2K Target Reticle + Light Line (Scaled Cleanly On Mobile) */}
+          <div
+            aria-hidden="true"
+            className="flex flex-col items-center gap-2 md:gap-4 absolute -right-1 sm:right-0 md:-right-4 lg:-right-10 bottom-3 md:bottom-auto md:top-1/2 md:-translate-y-1/2 origin-bottom-right scale-[0.55] sm:scale-[0.72] md:scale-100 opacity-85 md:opacity-100 pointer-events-none"
+          >
+            <Y2KStarGlyph size={14} color="#F3F4F6" className="hidden md:block" />
+            <span className="hidden md:block w-px h-10 bg-gradient-to-b from-transparent to-[#38BDF8]/70" />
+            <Y2KTargetReticle size={52} stroke="#A1A6B3" accent="#38BDF8" />
+          </div>
+
+          <div className="relative z-10 max-w-3xl mx-auto space-y-6 px-2 sm:px-10">
             <EditableText
               copyKey="hero_title"
               as="h1"
-              className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.035em] leading-[1.1] y2k-chrome-text text-center"
+              className="font-display text-4xl sm:text-5xl lg:text-[3.85rem] font-extrabold tracking-[-0.035em] leading-[1.06] y2k-chrome-text text-center"
             />
 
-            <p className="text-xs sm:text-sm text-[#A1A6B3] max-w-xl mx-auto leading-relaxed text-center">
+            {/* Inline Y2K Orbital Divider Between Title & Copy */}
+            <div className="flex items-center justify-center gap-4">
+              <span className="h-px w-10 bg-gradient-to-r from-transparent to-[#38BDF8]/70" />
+              <Y2KOrbitalLoop className="w-28 sm:w-32 h-auto opacity-90 shrink-0" />
+              <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#38BDF8]/70" />
+            </div>
+
+            <p className="text-sm sm:text-[15px] text-[#A1A6B3] max-w-xl mx-auto leading-relaxed font-sans text-center">
               Тоо ширхгээс хамаарсан үнийн сонголтоо харж захиалгаа бүртгүүлээд, дизайнаа манай багтай чатаар тохирч, үйлдвэрлэлийн явцаа энэ вэбээр хянаарай.
             </p>
           </div>
+        </div>
 
-          {/* Primary Action Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {hasActiveProducts ? (
-              <button
-                type="button"
-                onClick={() => !visualEditMode && navigate('collection')}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer shadow-lg"
-              >
-                <span>Үнийн сонголт & Загвар үзэх</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            ) : (
-              storeConfig.instagramUrl && (
-                <a
-                  href={storeConfig.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shadow-lg"
-                >
-                  <MessageCircle className="w-4 h-4 text-[#2E90FA]" />
-                  <span>Instagram чатаар захиалах</span>
-                </a>
-              )
-            )}
-
+        {/* Centered Primary & Unique Chamfer-Bordered Secondary Actions */}
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-9">
+          {hasActiveProducts ? (
             <button
               type="button"
-              onClick={() => !visualEditMode && setIsTrackingOpen(true)}
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-[#090A0E]/85 backdrop-blur-md border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer shadow-lg"
+              onClick={() => !visualEditMode && navigate('collection')}
+              className="y2k-btn-cut inline-flex items-center justify-center gap-2.5 px-8 py-3.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-bold tracking-wide transition-colors whitespace-nowrap cursor-pointer"
             >
+              <span>Үнийн сонголт & Загвар үзэх</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          ) : (
+            storeConfig.instagramUrl && (
+              <a
+                href={storeConfig.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="y2k-btn-cut inline-flex items-center justify-center gap-2.5 px-8 py-3.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-bold tracking-wide transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4 text-[#2E90FA]" />
+                <span>Instagram чатаар захиалах</span>
+              </a>
+            )
+          )}
+
+          {/* Unique Machined Chamfer-Blade Bordered Secondary CTA */}
+          <button
+            type="button"
+            onClick={() => !visualEditMode && setIsTrackingOpen(true)}
+            className="group y2k-chamfer-frame p-[1px] bg-gradient-to-r from-[#272A34] via-[#38BDF8]/70 to-[#272A34] hover:from-[#38BDF8] hover:via-[#F3F4F6] hover:to-[#2E90FA] transition-colors cursor-pointer"
+          >
+            <span className="y2k-chamfer-core inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#090A0E] text-[#F3F4F6] group-hover:text-white text-xs sm:text-sm font-semibold whitespace-nowrap">
               <Search className="w-4 h-4 text-[#38BDF8]" />
               <span>Захиалга хянах (Код)</span>
-            </button>
-          </div>
+            </span>
+          </button>
+        </div>
 
-          {/* Occasion Quick Filter Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-6">
-            {(
-              [
-                ['graduation', 'Төгсөлт'],
-                ['corporate', 'Байгууллага'],
-                ['club_team', 'Клуб - Баг'],
-                ['event', 'Арга хэмжээ'],
-              ] as const
-            ).map(([occKey, label]) => (
+        {/* Centered Unboxed Occasion Navigation Row + Y2K Graphic Accents */}
+        <div className="w-full max-w-3xl mx-auto mt-14 pt-8 border-t border-[#272A34] space-y-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+            {HERO_OCCASIONS.map((occ) => (
               <button
-                key={occKey}
+                key={occ.key}
                 type="button"
                 onClick={() => {
                   if (!visualEditMode) {
                     navigate('made');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#111319]/80 backdrop-blur-sm border border-[#272A34] hover:border-[#38BDF8]/60 text-xs text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
+                className="group inline-flex items-center gap-2 text-center transition-colors cursor-pointer"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
-                <span>{label}</span>
+                <span className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
+                  {occ.num}
+                </span>
+                <span className="font-display text-sm sm:text-base font-semibold text-[#F3F4F6] group-hover:text-[#38BDF8] transition-colors whitespace-nowrap">
+                  {occ.label}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#A1A6B3] group-hover:text-[#38BDF8] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </button>
             ))}
           </div>
-        </div>
-      </section>
 
-      {/* 2. SHARP BLUEPRINT 4-STEP HOW IT'S MADE RAIL */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-8 sm:pb-10">
-        <div className="relative bg-[#111319]/88 backdrop-blur-md border border-[#272A34]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-px -left-px w-2.5 h-2.5 border-t border-l border-[#38BDF8]/80"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-px -right-px w-2.5 h-2.5 border-b border-r border-[#38BDF8]/80"
-          />
-          <div className="px-5 sm:px-6 py-3 border-b border-[#272A34] flex items-center justify-between gap-3">
-            <h2 className="font-display text-sm sm:text-base font-semibold text-[#F3F4F6]">
-              Хэрхэн хийгддэг вэ?
-            </h2>
-            <span className="text-[11px] font-mono text-[#A1A6B3] tabular-nums">
-              4 алхамт үйлдвэрлэл
-            </span>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#272A34]">
-            {HOW_MADE_STEPS.map((step) => (
-              <div key={step.num} className="px-5 py-4 flex items-start gap-3">
-                <span className="font-mono text-xs font-semibold text-[#38BDF8] tabular-nums shrink-0 pt-0.5">
-                  {step.num}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-[#F3F4F6] truncate">
-                    {step.title}
-                  </p>
-                  <p className="text-[11px] text-[#A1A6B3] mt-0.5 truncate">{step.spec}</p>
-                </div>
-              </div>
-            ))}
+          <div className="flex items-center justify-center gap-5 pt-2">
+            <Y2KGlobeTrio stroke="#A1A6B3" className="opacity-75" />
+            <Y2KStarGlyph size={11} color="#38BDF8" />
+            <Y2KBarcodeObject className="opacity-80" />
           </div>
         </div>
       </section>
 
-      {/* 3. ASYMMETRIC DUO: ONE SHARP ARCHIVE SPECIMEN + SWEEPING DISCOUNT CURVE */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-8 sm:pb-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Left: ONLY ONE Example Piece from Previous Collection (Sharp Architectural Specimen) */}
-          {spotlightWork && (
-            <div className="lg:col-span-5 flex flex-col">
-              <div className="flex items-center justify-between gap-3 mb-3 px-0.5">
-                <EditableText
-                  copyKey="made_home_heading"
-                  as="h2"
-                  className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]"
-                />
-                <EditableActionButton
-                  type="button"
-                  copyKey="made_home_link_label"
-                  onClick={() => navigate('made')}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#38BDF8] hover:text-white transition-colors whitespace-nowrap cursor-pointer shrink-0"
-                >
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </EditableActionButton>
-              </div>
+      {/* LUMINOUS ECLIPSE HORIZON LIGHT-SEAM DIVIDER */}
+      <Y2KLuminousHorizonBand />
 
-              <button
-                type="button"
-                onClick={() => setSelectedPastWork(spotlightWork)}
-                className="group relative flex-1 text-left bg-[#111319] border border-[#272A34] hover:border-[#2E90FA]/80 transition-colors overflow-hidden flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+      {/* 2. CENTERED FEATURED WORK INSIDE A UNIQUE CHAMFERED SPACE-VIEWPORT BORDER */}
+      {spotlightWork && (
+        <section className="max-w-4xl mx-auto px-5 sm:px-8 py-12 sm:py-16 text-center">
+          <div className="flex flex-col items-center gap-3 mb-9">
+            <div className="flex items-center justify-center gap-3">
+              <Y2KStarGlyph size={12} color="#38BDF8" />
+              <EditableText
+                copyKey="made_home_heading"
+                as="h2"
+                className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6] text-center"
+              />
+              <Y2KStarGlyph size={12} color="#38BDF8" />
+            </div>
+
+            <EditableActionButton
+              type="button"
+              copyKey="made_home_link_label"
+              onClick={() => navigate('made')}
+              className="inline-flex items-center gap-1.5 text-xs font-mono text-[#38BDF8] hover:text-[#F3F4F6] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+            </EditableActionButton>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSelectedPastWork(spotlightWork)}
+            className="group w-full flex flex-col items-center text-center gap-7 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+          >
+            {/* Unique Diagonal-Cut Chamfered Viewport Frame Border Around Photo */}
+            <div className="relative w-full p-2.5 sm:p-3">
+              {/* Outer Offset Technical Corner Brackets */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 w-7 h-7 border-t-2 border-l-2 border-[#38BDF8]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 w-7 h-7 border-t border-r border-[#A1A6B3]/60"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-0 w-7 h-7 border-b border-l border-[#A1A6B3]/60"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 w-7 h-7 border-b-2 border-r-2 border-[#F3F4F6]"
+              />
+              {/* Top & Bottom Center Star Anchors on Frame */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 bg-[#090A0E] px-2"
               >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#090A0E] border-b border-[#272A34]">
+                <Y2KStarGlyph size={11} color="#38BDF8" />
+              </span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 bg-[#090A0E] px-2"
+              >
+                <Y2KStarGlyph size={11} color="#F3F4F6" />
+              </span>
+
+              {/* Chamfered Bevel Inner Photo Aperture */}
+              <div className="y2k-panel-cut p-[1px] bg-gradient-to-br from-[#38BDF8]/80 via-[#272A34] to-[#F3F4F6]/60 group-hover:from-[#38BDF8] group-hover:to-[#2E90FA] transition-colors">
+                <div className="y2k-panel-cut relative aspect-[16/9] w-full overflow-hidden bg-[#111319]">
                   {!spotlightWork.imageUrl || workImgFailed ? (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#161B26] to-[#090A0E] text-xs font-mono text-[#A1A6B3]">
+                    <div className="w-full h-full flex items-center justify-center bg-[#111319] text-xs font-mono text-[#A1A6B3]">
                       {spotlightWork.clientName}
                     </div>
                   ) : (
@@ -346,351 +442,470 @@ export function HomePage() {
                       alt={spotlightWork.title}
                       referrerPolicy="no-referrer"
                       onError={() => setWorkImgFailed(true)}
-                      className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                      className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.025]"
                     />
                   )}
+
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-[#111319] via-transparent to-transparent"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090A0E]/55 via-transparent to-transparent"
                   />
-                  {/* Contrasting Circular Trigger Inside Sharp Frame */}
+
                   <span
                     aria-hidden="true"
-                    className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#090A0E]/85 border border-white/15 flex items-center justify-center text-[#F3F4F6] group-hover:bg-[#2E90FA] group-hover:border-[#38BDF8] transition-colors"
+                    className="y2k-btn-cut absolute top-4 right-5 w-10 h-10 bg-[#090A0E]/90 group-hover:bg-[#2E90FA] flex items-center justify-center text-[#F3F4F6] transition-colors"
                   >
                     <ArrowUpRight className="w-4 h-4" />
                   </span>
                 </div>
+              </div>
+            </div>
 
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
-                      {spotlightOccasion?.shortLabel} · {spotlightWork.quantityProduced} ш · {spotlightWork.yearLabel}
-                    </p>
-                    <h3 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6] group-hover:text-white leading-snug">
-                      {spotlightWork.title}
-                    </h3>
-                    <p className="text-xs text-[#A1A6B3] line-clamp-1">
-                      {spotlightWork.garmentSummary}
-                    </p>
-                  </div>
+            {/* Open-Canvas Centered Specimen Copy */}
+            <div className="max-w-2xl mx-auto space-y-3.5">
+              <p className="font-mono text-xs text-[#38BDF8] tabular-nums">
+                {spotlightOccasion?.shortLabel} / {spotlightWork.quantityProduced} ш / {spotlightWork.yearLabel}
+              </p>
 
-                  <div className="pt-3 border-t border-[#272A34] flex items-center justify-between gap-3 text-xs font-mono text-[#A1A6B3]">
-                    <span className="truncate">{spotlightWork.customizationMethod}</span>
-                    <span className="text-[#F3F4F6] group-hover:text-[#38BDF8] whitespace-nowrap shrink-0 transition-colors">
-                      Дэлгэрэнгүй →
-                    </span>
-                  </div>
+              <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6] group-hover:text-white leading-tight">
+                {spotlightWork.title}
+              </h3>
+
+              <p className="text-sm text-[#A1A6B3] leading-relaxed">
+                {spotlightWork.garmentSummary}
+              </p>
+
+              <div className="pt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-mono text-[#A1A6B3]">
+                <span>{spotlightWork.customizationMethod}</span>
+                <Y2KInterlockingRings stroke="#A1A6B3" className="opacity-70" />
+                <span className="text-[#F3F4F6] group-hover:text-[#38BDF8] font-semibold transition-colors">
+                  Дэлгэрэнгүй үзэх →
+                </span>
+              </div>
+            </div>
+          </button>
+        </section>
+      )}
+
+      {/* 3. CENTERED OPEN 4-STEP PROCESS WITH UNIQUE DIAMOND-BORDERED INDEX NODES */}
+      <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-20 border-t border-[#272A34] text-center">
+        <div className="flex flex-col items-center gap-2.5 mb-12">
+          <Y2KOrbitalStarSigil width={62} height={36} />
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6]">
+            Хэрхэн хийгддэг вэ?
+          </h2>
+          <p className="font-mono text-xs text-[#A1A6B3] tabular-nums">
+            4 алхамт үйлдвэрлэл / Захиалгаас хүргэлт хүртэл
+          </p>
+        </div>
+
+        <div className="relative">
+          {/* Connecting Orbital Hairline Behind Step Diamonds On Desktop */}
+          <div
+            aria-hidden="true"
+            className="hidden lg:block absolute top-6 left-[12.5%] right-[12.5%] h-px bg-gradient-to-r from-[#272A34] via-[#38BDF8]/65 to-[#272A34]"
+          />
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10">
+            {HOW_MADE_STEPS.map((step) => (
+              <div
+                key={step.num}
+                className="relative flex flex-col items-center text-center gap-3.5"
+              >
+                {/* Unique Rotated Double-Border Diamond Node */}
+                <div className="relative w-12 h-12 flex items-center justify-center bg-[#090A0E]">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-1 rotate-45 border border-[#38BDF8]/80 bg-[#090A0E]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rotate-45 border border-[#272A34]"
+                  />
+                  <span className="relative z-10 font-mono text-xs font-bold text-[#F3F4F6] tabular-nums">
+                    {step.num}
+                  </span>
                 </div>
-              </button>
-            </div>
-          )}
 
-          {/* Right: UNIQUE HYBRID NUMBER DISCOUNTS CURVE (Sharp Architectural + Asymmetric Curved Corner + Precision Ruler) */}
-          <div className={spotlightWork ? 'lg:col-span-7 flex flex-col' : 'lg:col-span-12 flex flex-col'}>
-            <div className="flex items-center justify-between gap-3 mb-3 px-0.5">
-              <h2 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
-                Тооны хөнгөлөлтийн муруй
-              </h2>
-              <span className="font-mono text-xs text-[#A1A6B3] tabular-nums">
-                Тоо нэмэгдэх тусам үнэ буурна
-              </span>
-            </div>
-
-            <div className="flex-1 rounded-none rounded-br-3xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 flex flex-col justify-between gap-5">
-              {/* Top Readout + Segmented Savings Meter */}
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <p className="text-[11px] font-mono text-[#A1A6B3] tabular-nums">
-                    Захиалгын хэмжээ
+                <div className="space-y-1">
+                  <p className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]">
+                    {step.title}
                   </p>
-                  <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="font-display text-3xl sm:text-4xl font-bold text-[#F3F4F6] tabular-nums">
-                      {effectiveSimQty}
-                    </span>
-                    <span className="text-sm font-mono text-[#A1A6B3]">ш</span>
-                  </div>
-                </div>
-
-                {/* Live Savings Rate Gauge */}
-                <div className="flex-1 min-w-[140px] max-w-[200px] hidden sm:block space-y-1.5 pb-1">
-                  <div className="flex justify-between font-mono text-[10px] text-[#A1A6B3] tabular-nums">
-                    <span>Хэмнэлтийн хүч</span>
-                    <span className="text-[#38BDF8]">{savingsMeterPct}%</span>
-                  </div>
-                  <div className="grid grid-cols-10 gap-1 h-1.5">
-                    {Array.from({ length: 10 }).map((_, idx) => {
-                      const filled = idx < Math.round(savingsMeterPct / 10);
-                      return (
-                        <span
-                          key={idx}
-                          className={`h-full transition-colors ${
-                            filled ? 'bg-[#38BDF8]' : 'bg-[#272A34]'
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <p className="text-[11px] font-mono text-[#A1A6B3]">Идэвхжих хөнгөлөлт</p>
-                  <p
-                    className={`font-display text-3xl sm:text-4xl font-bold tabular-nums mt-0.5 ${
-                      tierResolution.discountPercent > 0 ? 'text-[#38BDF8]' : 'text-[#D4D7DF]'
-                    }`}
-                  >
-                    {tierResolution.discountPercent > 0
-                      ? `-${tierResolution.discountPercent}%`
-                      : 'Суурь'}
+                  <p className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed">
+                    {step.spec}
                   </p>
                 </div>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-              {/* Crisp Sharp SVG Stepped Curve Plot + Tactile Slider */}
-              <div className="bg-[#090A0E] border border-[#272A34] p-3.5 sm:p-4">
-                <svg
-                  viewBox={`0 0 ${curveGeometry.viewW} ${curveGeometry.viewH}`}
-                  className="w-full h-32 sm:h-36 overflow-visible select-none"
-                  role="img"
-                  aria-label="Тоо ширхэг ба хөнгөлөлтийн хувийн муруй"
-                >
-                  <defs>
-                    <linearGradient id="discountCurveGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.34" />
-                      <stop offset="100%" stopColor="#2E90FA" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
+      {/* LUMINOUS ECLIPSE HORIZON LIGHT-SEAM DIVIDER */}
+      <Y2KLuminousHorizonBand />
 
-                  {/* Benchmark horizontal hairlines */}
-                  <line
-                    x1={curveGeometry.padL}
-                    y1={curveGeometry.midY}
-                    x2={curveGeometry.viewW - curveGeometry.padR}
-                    y2={curveGeometry.midY}
-                    stroke="#272A34"
-                    strokeDasharray="2 4"
-                    strokeWidth="1"
-                  />
-                  <line
-                    x1={curveGeometry.padL}
-                    y1={curveGeometry.padT + curveGeometry.plotH}
-                    x2={curveGeometry.viewW - curveGeometry.padR}
-                    y2={curveGeometry.padT + curveGeometry.plotH}
-                    stroke="#272A34"
-                    strokeWidth="1"
-                  />
+      {/* 4. CENTERED DISCOUNT CURVE IN A UNIQUE OPEN-SIDED ASYMMETRIC ORBITAL BRACKET BORDER */}
+      <section className="max-w-4xl mx-auto px-5 sm:px-8 py-12 sm:py-16">
+        <div className="flex flex-col items-center text-center gap-2 mb-10">
+          <div className="flex items-center justify-center gap-3">
+            <Y2KStarGlyph size={12} color="#F3F4F6" />
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6]">
+              Тооны хөнгөлөлтийн муруй
+            </h2>
+            <Y2KStarGlyph size={12} color="#F3F4F6" />
+          </div>
+          <p className="font-mono text-xs text-[#A1A6B3] tabular-nums">
+            Тоо нэмэгдэх тусам үнэ буурна
+          </p>
+        </div>
 
-                  {/* Filled area under step curve */}
-                  <path d={curveGeometry.areaPath} fill="url(#discountCurveGrad)" />
+        {/* Unique Open-Sided Sculptural Bracket Border (Top-Left + Bottom-Right Arms, Open Opposite Sides) */}
+        <div className="relative max-w-3xl mx-auto px-5 sm:px-9 py-8 sm:py-10">
+          {/* Top-Left Architectural L-Bracket with Double Notch */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 w-24 sm:w-36 h-16 border-t border-l border-[#38BDF8]/80"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-2 left-2 w-8 h-8 border-t border-l border-[#272A34]"
+          />
+          {/* Bottom-Right Architectural L-Bracket with Double Notch */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 right-0 w-24 sm:w-36 h-16 border-b border-r border-[#F3F4F6]/80"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-2 right-2 w-8 h-8 border-b border-r border-[#272A34]"
+          />
+          {/* Opposite Subtle Corner Crosshairs */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 font-mono text-xs text-[#A1A6B3]/70 leading-none"
+          >
+            +
+          </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-0 font-mono text-xs text-[#38BDF8]/80 leading-none"
+          >
+            +
+          </span>
 
-                  {/* Stepped curve line */}
-                  <path
-                    d={curveGeometry.fullPath}
-                    fill="none"
-                    stroke="#2E90FA"
-                    strokeWidth="2.5"
-                    strokeLinejoin="miter"
-                  />
+          <div className="space-y-8">
+            {/* Symmetrical Centered Readouts + Flat Savings Meter */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 items-end gap-6 text-center">
+              <div>
+                <p className="text-xs font-mono text-[#A1A6B3] tabular-nums">
+                  Захиалгын хэмжээ
+                </p>
+                <div className="flex items-baseline justify-center gap-2 mt-1">
+                  <span className="font-display text-4xl sm:text-5xl font-extrabold text-[#F3F4F6] tabular-nums">
+                    {effectiveSimQty}
+                  </span>
+                  <span className="text-sm font-mono text-[#38BDF8]">ш</span>
+                </div>
+              </div>
 
-                  {/* Active quantity crosshair */}
-                  <line
-                    x1={curveGeometry.activeX}
-                    y1={curveGeometry.padT}
-                    x2={curveGeometry.activeX}
-                    y2={curveGeometry.padT + curveGeometry.plotH}
-                    stroke="#38BDF8"
-                    strokeDasharray="3 3"
-                    strokeWidth="1.2"
-                    opacity="0.75"
-                  />
-
-                  {/* Interactive Tier Nodes */}
-                  {curveGeometry.nodes.map((node) => (
-                    <g
-                      key={node.minQty}
-                      className="cursor-pointer"
-                      onClick={() => setSimQty(node.minQty)}
-                    >
-                      <circle
-                        cx={node.x}
-                        cy={node.y}
-                        r={node.reached ? 5.5 : 4.5}
-                        fill={node.reached ? '#38BDF8' : '#111319'}
-                        stroke={node.reached ? '#F3F4F6' : '#525866'}
-                        strokeWidth="1.8"
+              <div className="col-span-2 sm:col-span-1 order-3 sm:order-none space-y-2 pb-1 sm:pb-2 max-w-xs sm:max-w-none w-full mx-auto">
+                <div className="flex justify-between font-mono text-[11px] text-[#A1A6B3] tabular-nums">
+                  <span>Хэмнэлтийн хүч</span>
+                  <span className="text-[#38BDF8] font-semibold">{savingsMeterPct}%</span>
+                </div>
+                <div className="grid grid-cols-10 gap-1 h-2">
+                  {Array.from({ length: 10 }).map((_, idx) => {
+                    const filled = idx < Math.round(savingsMeterPct / 10);
+                    return (
+                      <span
+                        key={idx}
+                        className={`h-full transition-colors ${
+                          filled ? 'bg-[#38BDF8]' : 'bg-[#272A34]'
+                        }`}
                       />
-                      <text
-                        x={node.x}
-                        y={curveGeometry.viewH - 4}
-                        textAnchor="middle"
-                        fill={node.reached ? '#F3F4F6' : '#A1A6B3'}
-                        fontSize="10"
-                        fontFamily="JetBrains Mono, monospace"
-                      >
-                        {node.minQty}+
-                      </text>
-                      <text
-                        x={node.x}
-                        y={Math.max(12, node.y - 9)}
-                        textAnchor="middle"
-                        fill={node.reached ? '#38BDF8' : '#A1A6B3'}
-                        fontSize="10"
-                        fontWeight="600"
-                        fontFamily="JetBrains Mono, monospace"
-                      >
-                        {node.discountPercent > 0 ? `-${node.discountPercent}%` : '0%'}
-                      </text>
-                    </g>
-                  ))}
+                    );
+                  })}
+                </div>
+              </div>
 
-                  {/* Floating Live Scrub Pill Readout */}
-                  <g transform={`translate(${curveGeometry.clampedCalloutX}, 8)`}>
+              <div>
+                <p className="text-xs font-mono text-[#A1A6B3]">Идэвхжих хөнгөлөлт</p>
+                <p
+                  className={`font-display text-4xl sm:text-5xl font-extrabold tabular-nums mt-1 ${
+                    tierResolution.discountPercent > 0 ? 'text-[#38BDF8]' : 'text-[#F3F4F6]'
+                  }`}
+                >
+                  {tierResolution.discountPercent > 0
+                    ? `-${tierResolution.discountPercent}%`
+                    : 'Суурь'}
+                </p>
+              </div>
+            </div>
+
+            {/* Free-Floating SVG Stepped Curve Plot */}
+            <div className="py-2 space-y-4">
+              <svg
+                viewBox={`0 0 ${curveGeometry.viewW} ${curveGeometry.viewH}`}
+                className="w-full h-36 sm:h-44 overflow-visible select-none"
+                role="img"
+                aria-label="Тоо ширхэг ба хөнгөлөлтийн хувийн муруй"
+              >
+                <defs>
+                  <linearGradient id="discountCurveGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2E90FA" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#2E90FA" stopOpacity="0.01" />
+                  </linearGradient>
+                </defs>
+
+                <line
+                  x1={curveGeometry.padL}
+                  y1={curveGeometry.midY}
+                  x2={curveGeometry.viewW - curveGeometry.padR}
+                  y2={curveGeometry.midY}
+                  stroke="#272A34"
+                  strokeDasharray="3 4"
+                  strokeWidth="1"
+                />
+                <line
+                  x1={curveGeometry.padL}
+                  y1={curveGeometry.padT + curveGeometry.plotH}
+                  x2={curveGeometry.viewW - curveGeometry.padR}
+                  y2={curveGeometry.padT + curveGeometry.plotH}
+                  stroke="#272A34"
+                  strokeWidth="1"
+                />
+
+                <path d={curveGeometry.areaPath} fill="url(#discountCurveGrad)" />
+
+                <path
+                  d={curveGeometry.fullPath}
+                  fill="none"
+                  stroke="#2E90FA"
+                  strokeWidth="2.25"
+                  strokeLinejoin="miter"
+                />
+
+                <line
+                  x1={curveGeometry.activeX}
+                  y1={curveGeometry.padT}
+                  x2={curveGeometry.activeX}
+                  y2={curveGeometry.padT + curveGeometry.plotH}
+                  stroke="#38BDF8"
+                  strokeDasharray="3 3"
+                  strokeWidth="1.2"
+                />
+
+                {/* Sharp Diamond Tier Nodes (No Circular Dots) */}
+                {curveGeometry.nodes.map((node) => (
+                  <g
+                    key={node.minQty}
+                    className="cursor-pointer"
+                    onClick={() => setSimQty(node.minQty)}
+                  >
                     <rect
-                      x="-38"
-                      y="-8"
-                      width="76"
-                      height="17"
-                      rx="8.5"
-                      fill="#111319"
-                      stroke="#38BDF8"
-                      strokeWidth="1"
+                      x={node.x - 4.5}
+                      y={node.y - 4.5}
+                      width="9"
+                      height="9"
+                      transform={`rotate(45 ${node.x} ${node.y})`}
+                      fill={node.reached ? '#38BDF8' : '#090A0E'}
+                      stroke={node.reached ? '#F3F4F6' : '#A1A6B3'}
+                      strokeWidth="1.5"
                     />
                     <text
-                      x="0"
-                      y="3.5"
+                      x={node.x}
+                      y={curveGeometry.viewH - 4}
                       textAnchor="middle"
-                      fill="#F3F4F6"
-                      fontSize="9.5"
-                      fontWeight="700"
+                      fill={node.reached ? '#F3F4F6' : '#A1A6B3'}
+                      fontSize="10"
                       fontFamily="JetBrains Mono, monospace"
                     >
-                      {effectiveSimQty} ш ·{' '}
-                      {tierResolution.discountPercent > 0
-                        ? `-${tierResolution.discountPercent}%`
-                        : '0%'}
+                      {node.minQty}+
+                    </text>
+                    <text
+                      x={node.x}
+                      y={Math.max(12, node.y - 11)}
+                      textAnchor="middle"
+                      fill={node.reached ? '#38BDF8' : '#A1A6B3'}
+                      fontSize="10"
+                      fontWeight="600"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {node.discountPercent > 0 ? `-${node.discountPercent}%` : '0%'}
                     </text>
                   </g>
+                ))}
 
-                  {/* Live scrub ring */}
-                  <circle
-                    cx={curveGeometry.activeX}
-                    cy={curveGeometry.activeY}
-                    r="6"
+                {/* Clean Floating Readout Callout */}
+                <g transform={`translate(${curveGeometry.clampedCalloutX}, 8)`}>
+                  <rect
+                    x="-42"
+                    y="-9"
+                    width="84"
+                    height="18"
+                    rx="0"
+                    fill="#090A0E"
+                    stroke="#38BDF8"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x="0"
+                    y="3.5"
+                    textAnchor="middle"
                     fill="#F3F4F6"
-                    stroke="#2E90FA"
-                    strokeWidth="2.5"
-                  />
-                </svg>
+                    fontSize="9.5"
+                    fontWeight="700"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {effectiveSimQty} ш /{' '}
+                    {tierResolution.discountPercent > 0
+                      ? `-${tierResolution.discountPercent}%`
+                      : '0%'}
+                  </text>
+                </g>
 
-                {/* Thin Sharp Track + Rounded Tactile Thumb Slider */}
-                <div className="pt-2.5 space-y-2">
-                  <input
-                    type="range"
-                    aria-label="Захиалгын тоо ширхэг сонгох"
-                    min={minSliderQty}
-                    max={maxSliderQty}
-                    value={effectiveSimQty}
-                    onChange={(e) => setSimQty(Number(e.target.value))}
-                    className="w-full atelier-slider"
-                  />
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#A1A6B3] tabular-nums">
-                    <span>
-                      {tierResolution.nextTier
-                        ? `Дараагийн -${tierResolution.nextTier.discountPercent}% шатлалд ${tierResolution.piecesToNextTier} ш дутуу`
-                        : 'Хамгийн дээд бөөний хөнгөлөлт идэвхжсэн'}
-                    </span>
-                    <span className="text-[#38BDF8]">{effectiveSimQty} ш</span>
-                  </div>
+                {/* Live Scrub Diamond Marker */}
+                <rect
+                  x={curveGeometry.activeX - 5.5}
+                  y={curveGeometry.activeY - 5.5}
+                  width="11"
+                  height="11"
+                  transform={`rotate(45 ${curveGeometry.activeX} ${curveGeometry.activeY})`}
+                  fill="#F3F4F6"
+                  stroke="#2E90FA"
+                  strokeWidth="2"
+                />
+              </svg>
+
+              {/* Thin Sharp Track + Diamond Thumb Slider */}
+              <div className="pt-2 space-y-2.5">
+                <input
+                  type="range"
+                  aria-label="Захиалгын тоо ширхэг сонгох"
+                  min={minSliderQty}
+                  max={maxSliderQty}
+                  value={effectiveSimQty}
+                  onChange={(e) => setSimQty(Number(e.target.value))}
+                  className="w-full atelier-slider"
+                />
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#A1A6B3] tabular-nums">
+                  <span>
+                    {tierResolution.nextTier
+                      ? `Дараагийн -${tierResolution.nextTier.discountPercent}% шатлалд ${tierResolution.piecesToNextTier} ш дутуу`
+                      : 'Хамгийн дээд бөөний хөнгөлөлт идэвхжсэн'}
+                  </span>
+                  <span className="text-[#38BDF8] font-semibold">{effectiveSimQty} ш</span>
                 </div>
               </div>
+            </div>
 
-              {/* Snap-to-Tier Keys: Sharp Inactive Blocks vs Rounded Highlighted Active Key */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {tiers.map((tier, idx) => {
-                  const nextMin = tiers[idx + 1]?.minQty;
-                  const isCurrent =
-                    effectiveSimQty >= tier.minQty &&
-                    (nextMin === undefined || effectiveSimQty < nextMin);
-                  return (
-                    <button
-                      key={`${tier.minQty}-${idx}`}
-                      type="button"
-                      onClick={() => setSimQty(tier.minQty)}
-                      className={`py-2.5 px-3 border text-center transition-all cursor-pointer ${
-                        isCurrent
-                          ? 'rounded-2xl bg-[#2E90FA]/20 border-[#38BDF8] text-white'
-                          : 'rounded-none bg-[#090A0E] border-[#272A34] text-[#A1A6B3] hover:border-[#38BDF8]/60 hover:text-[#F3F4F6]'
+            {/* Centered Unboxed Snap-to-Tier Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-[#272A34] pt-4">
+              {tiers.map((tier, idx) => {
+                const nextMin = tiers[idx + 1]?.minQty;
+                const isCurrent =
+                  effectiveSimQty >= tier.minQty &&
+                  (nextMin === undefined || effectiveSimQty < nextMin);
+                return (
+                  <button
+                    key={`${tier.minQty}-${idx}`}
+                    type="button"
+                    onClick={() => setSimQty(tier.minQty)}
+                    className={`pb-3 pt-1 text-center border-b-2 transition-colors cursor-pointer ${
+                      isCurrent
+                        ? 'border-[#38BDF8] text-white'
+                        : 'border-transparent text-[#A1A6B3] hover:border-[#272A34] hover:text-[#F3F4F6]'
+                    }`}
+                  >
+                    <span className="block font-mono text-[11px] font-semibold tabular-nums">
+                      {tier.label || `${tier.minQty}+ ш`}
+                    </span>
+                    <span
+                      className={`block font-mono text-base font-bold tabular-nums mt-0.5 ${
+                        isCurrent ? 'text-[#38BDF8]' : 'text-[#F3F4F6]'
                       }`}
                     >
-                      <span className="block font-mono text-[11px] font-semibold tabular-nums">
-                        {tier.label || `${tier.minQty}+ ш`}
-                      </span>
-                      <span
-                        className={`block font-mono text-xs font-bold tabular-nums mt-0.5 ${
-                          isCurrent ? 'text-[#38BDF8]' : 'text-[#D4D7DF]'
-                        }`}
-                      >
-                        {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : 'Суурь'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : 'Суурь'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. COMPACT STUDIO CONTACT & BANK BAR */}
-      <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-10 sm:pb-12">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-[#111319]/88 border border-[#272A34] p-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <p className="text-xs font-medium text-[#F3F4F6]">Чатаар дизайнаа тохирох</p>
-              <p className="font-mono text-[11px] text-[#A1A6B3] tabular-nums">
-                Өдөр бүр 10:00 – 20:00
-              </p>
-            </div>
-            {storeConfig.instagramUrl && (
-              <a
-                href={storeConfig.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold transition-colors whitespace-nowrap"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>Instagram Чат</span>
-              </a>
-            )}
-          </div>
+      {/* 5. CENTERED STUDIO CONTACT & BANK BAND WITH UNIQUE NOTCHED TOP/BOTTOM BORDER */}
+      <section className="max-w-4xl mx-auto px-5 sm:px-8 pb-16 sm:pb-20 pt-4 text-center">
+        <div className="relative py-10 px-6 border-y border-[#272A34]">
+          {/* Unique Architectural Corner Ticks on Open-Sided Top/Bottom Band */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-px left-0 w-10 h-2.5 border-t-2 border-l border-[#38BDF8]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-px right-0 w-10 h-2.5 border-t-2 border-r border-[#F3F4F6]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-px left-0 w-10 h-2.5 border-b-2 border-l border-[#F3F4F6]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-px right-0 w-10 h-2.5 border-b-2 border-r border-[#38BDF8]"
+          />
 
-          <div className="rounded-none rounded-tl-2xl bg-[#111319]/90 border border-[#272A34] p-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-[#A1A6B3]">
-                {storeConfig.bankName} · {storeConfig.depositPercent ?? 50}% урьдчилгаа
-              </p>
-              <p className="font-mono text-sm font-medium text-[#F3F4F6] tabular-nums">
-                {storeConfig.bankAccountNumber} · {storeConfig.bankAccountHolder}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => copyValue('acc', storeConfig.bankAccountNumber)}
-              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs border border-[#272A34] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer shrink-0"
-            >
-              {copiedField === 'acc' ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Хуулсан</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Данс хуулах</span>
-                </>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 items-center">
+            <div className="flex flex-col items-center gap-3.5">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-[#F3F4F6]">Чатаар дизайнаа тохирох</p>
+                <p className="font-mono text-xs text-[#A1A6B3] tabular-nums">
+                  Өдөр бүр 10:00 – 20:00
+                </p>
+              </div>
+              {storeConfig.instagramUrl && (
+                <a
+                  href={storeConfig.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="y2k-btn-cut inline-flex items-center gap-2 px-6 py-2.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-bold transition-colors whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-[#2E90FA]" />
+                  <span>Instagram Чат</span>
+                </a>
               )}
-            </button>
+            </div>
+
+            <div className="flex flex-col items-center gap-3.5 sm:border-l sm:border-[#272A34] sm:pl-10">
+              <div className="space-y-1">
+                <p className="text-xs text-[#A1A6B3]">
+                  {storeConfig.bankName} / {storeConfig.depositPercent ?? 50}% урьдчилгаа
+                </p>
+                <p className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums">
+                  {storeConfig.bankAccountNumber} / {storeConfig.bankAccountHolder}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyValue('acc', storeConfig.bankAccountNumber)}
+                className="y2k-chamfer-frame p-[1px] bg-[#272A34] hover:bg-[#38BDF8] transition-colors cursor-pointer"
+              >
+                <span className="y2k-chamfer-core inline-flex items-center gap-2 px-5 py-2 text-xs font-mono bg-[#090A0E] text-[#F3F4F6]">
+                  {copiedField === 'acc' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Хуулсан</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-[#38BDF8]" />
+                      <span>Данс хуулах</span>
+                    </>
+                  )}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </section>

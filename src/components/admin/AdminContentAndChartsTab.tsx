@@ -26,7 +26,15 @@ export function AdminContentAndChartsTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [activeChartMode, setActiveChartMode] = useState<SizeChartMode>('tops');
+  const [subView, setSubView] = useState<'copy' | 'charts'>('copy');
   const [saving, setSaving] = useState(false);
+
+  const hasUnsavedChanges = useMemo(
+    () =>
+      JSON.stringify(copyDraft) !== JSON.stringify(storeConfig.copy) ||
+      JSON.stringify(chartsDraft) !== JSON.stringify(storeConfig.sizeCharts),
+    [copyDraft, chartsDraft, storeConfig.copy, storeConfig.sizeCharts]
+  );
 
   useEffect(() => {
     setCopyDraft(storeConfig.copy);
@@ -164,36 +172,69 @@ export function AdminContentAndChartsTab({
   const currentRows = chartsDraft[activeChartMode] || [];
 
   return (
-    <div className="space-y-6">
-      {/* Live Visual Editor Launch Banner */}
-      <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#38BDF8]">
-            ВИЗУАЛ ЗАСВАРЛАГЧ
-          </p>
-          <h2 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
-            Шууд дэлгэц дээрх текст засварлагч
-          </h2>
-          <p className="text-xs text-[#A1A6B3]">
-            Дэлгүүрийн бодит нүүр, цуглуулга, хэмжээ хуудсан дээр шууд дарж текст, фонт, хэмжээ, байрлал болон нэмэлт текст блок засах.
-          </p>
+    <div className="space-y-5">
+      {/* Live Visual Editor Launch Banner + Sub-View Switcher */}
+      <div className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-xl bg-[#090A0E] border border-[#272A34] p-1">
+            <button
+              type="button"
+              onClick={() => setSubView('copy')}
+              className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                subView === 'copy'
+                  ? 'bg-[#2E90FA] text-white font-semibold'
+                  : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
+              }`}
+            >
+              Дэлгүүрийн бичвэрүүд
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('charts')}
+              className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                subView === 'charts'
+                  ? 'bg-[#2E90FA] text-white font-semibold'
+                  : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
+              }`}
+            >
+              Хэмжээний хүснэгтүүд
+            </button>
+          </div>
+          {hasUnsavedChanges && (
+            <span className="text-xs font-mono text-amber-300 px-2">
+              Хадгалаагүй өөрчлөлт байна
+            </span>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => enterVisualEditMode('home')}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2E90FA] hover:bg-[#38BDF8] text-white text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0"
-        >
-          <Eye className="w-4 h-4" />
-          <span>Шууд дэлгэц дээр засах</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => enterVisualEditMode('home')}
+            className="rounded-lg inline-flex items-center gap-2 px-4 py-2 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5 text-[#38BDF8]" />
+            <span>Шууд дэлгэц дээр засах</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleSaveAll}
+            className="rounded-lg inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{saving ? 'Хадгалж байна...' : 'Өөрчлөлт хадгалах'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Storefront Copy Editor */}
-      <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5">
+      {subView === 'copy' && (
+      <section className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#272A34] pb-4">
           <div>
-            <h3 className="font-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
+            <h3 className="font-display text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#F3F4F6]">
               Дэлгүүрийн бичвэрүүд
             </h3>
             <p className="text-xs text-[#A1A6B3] mt-0.5">
@@ -206,7 +247,7 @@ export function AdminContentAndChartsTab({
               <button
                 type="button"
                 onClick={handleUndoSingleDeleted}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs cursor-pointer"
+                className="rounded-lg inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Сая устгасан текстийг сэргээх</span>
@@ -220,29 +261,19 @@ export function AdminContentAndChartsTab({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Талбар эсвэл текст хайх..."
-                className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
+                className="w-full rounded-lg bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
               />
             </div>
-
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveAll}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{saving ? 'Хадгалж байна...' : 'Өөрчлөлт хадгалах'}</span>
-            </button>
           </div>
         </div>
 
-        {/* Section Filter Pills */}
+        {/* Section Filter Buttons */}
         {!searchQuery.trim() && (
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSelectedSection('all')}
-              className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+              className={`rounded-lg px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
                 selectedSection === 'all'
                   ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
                   : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:text-[#F3F4F6]'
@@ -255,7 +286,7 @@ export function AdminContentAndChartsTab({
                 key={sec}
                 type="button"
                 onClick={() => setSelectedSection(sec)}
-                className={`px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 text-xs border transition-colors cursor-pointer ${
                   selectedSection === sec
                     ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
                     : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:text-[#F3F4F6]'
@@ -271,9 +302,9 @@ export function AdminContentAndChartsTab({
           {groupedFields.map(([section, fields]) => (
             <div
               key={section}
-              className="bg-[#090A0E]/70 border border-[#272A34] p-5 space-y-4"
+              className="rounded-xl bg-[#090A0E]/70 border border-[#272A34] p-5 space-y-4"
             >
-              <h4 className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#38BDF8] border-b border-[#272A34] pb-2.5">
+              <h4 className="text-xs font-medium text-[#38BDF8] border-b border-[#272A34] pb-2.5">
                 {section}
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -329,12 +360,14 @@ export function AdminContentAndChartsTab({
           ))}
         </div>
       </section>
+      )}
 
       {/* Store-Wide Size Chart Editor */}
-      <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5">
+      {subView === 'charts' && (
+      <section className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#272A34] pb-4">
           <div>
-            <h3 className="font-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
+            <h3 className="font-display text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#F3F4F6]">
               Ангиллын хэмжээний хүснэгтүүд
             </h3>
             <p className="text-xs text-[#A1A6B3] mt-0.5">
@@ -355,10 +388,10 @@ export function AdminContentAndChartsTab({
                 key={mode}
                 type="button"
                 onClick={() => setActiveChartMode(mode)}
-                className={`px-3.5 py-2 text-xs border transition-colors cursor-pointer ${
+                className={`rounded-lg px-3.5 py-2 text-xs border transition-colors cursor-pointer ${
                   activeChartMode === mode
-                    ? 'bg-[#F4F4F6] text-[#090A0E] border-[#F4F4F6] font-semibold'
-                    : 'bg-[#111319] text-[#A1A1AA] border-[#272A34] hover:text-[#F4F4F6]'
+                    ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
+                    : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:text-[#F3F4F6]'
                 }`}
               >
                 {label}
@@ -367,7 +400,7 @@ export function AdminContentAndChartsTab({
           </div>
         </div>
 
-        <div className="bg-[#111319] border border-[#272A34] p-6 sm:p-7 space-y-5 overflow-x-auto">
+        <div className="rounded-xl bg-[#090A0E]/60 border border-[#272A34] p-5 sm:p-6 space-y-5 overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead>
               <tr className="border-b border-[#272A34] text-[#A1A1AA]">
@@ -603,7 +636,7 @@ export function AdminContentAndChartsTab({
             <button
               type="button"
               onClick={() => addChartRow(activeChartMode)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] bg-[#090A0E] hover:border-[#F4F4F6]/40 text-[#F4F4F6] text-xs cursor-pointer"
+              className="rounded-lg inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] bg-[#090A0E] hover:border-[#38BDF8] text-[#F3F4F6] text-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Хэмжээний мөр нэмэх</span>
@@ -613,7 +646,7 @@ export function AdminContentAndChartsTab({
               type="button"
               disabled={saving}
               onClick={handleSaveAll}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#F4F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold cursor-pointer"
+              className="rounded-lg inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{saving ? 'Хадгалж байна...' : 'Хүснэгт хадгалах'}</span>
@@ -621,6 +654,7 @@ export function AdminContentAndChartsTab({
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }

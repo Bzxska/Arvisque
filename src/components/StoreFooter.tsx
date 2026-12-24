@@ -9,10 +9,10 @@ export function StoreFooter() {
   const hasActiveProducts = products.some((p) => p.active);
 
   return (
-    <footer className="relative z-10 border-t border-[#272A34] bg-[#090A0E]/88 backdrop-blur-md no-print">
+    <footer className="relative z-10 border-t border-[#272A34] editorial-glass no-print">
       <div
         aria-hidden="true"
-        className="h-[1px] w-full bg-gradient-to-r from-transparent via-[#2E90FA]/50 to-transparent"
+        className="h-[1px] w-full bg-gradient-to-r from-transparent via-[#2E90FA]/85 to-transparent"
       />
 
       <div className="max-w-6xl mx-auto px-6 sm:px-8 py-14 sm:py-16 flex flex-col items-center text-center gap-7">

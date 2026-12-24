@@ -1,5 +1,15 @@
-import React, { useMemo, useState } from 'react';
-import { Download, ExternalLink, Printer, Save, Search, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Printer,
+  Save,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import {
   deleteBulkOrderById,
   updateBulkOrderAdminNote,
@@ -18,27 +28,61 @@ import {
 import { BRAND_ASSETS, BULK_OCCASION_META } from '../../data/defaults';
 import type { BulkOrder, BulkOrderStatus, StoreConfig } from '../../types/store';
 
+const PIPELINE_STEPS: BulkOrderStatus[] = [
+  'quote_requested',
+  'design_approved',
+  'in_production',
+  'ready_for_delivery',
+];
+
+const QUICK_NOTE_PRESETS = [
+  'Instagram чатаар дизайн баталгаажлаа.',
+  'Урьдчилгаа төлбөр баталгаажлаа, үйлдвэрлэлд орлоо.',
+  'Хатгамал / хэвлэлийн цех дээр явагдаж байна.',
+  'Бэлэн боллоо, хүргэлтээр илгээхэд бэлэн.',
+];
+
 export function AdminOrdersTab({
   orders,
   storeConfig,
   showToast,
+  externalStatusFilter,
+  externalSelectedOrderId,
 }: {
   orders: BulkOrder[];
   storeConfig: StoreConfig;
   showToast: (msg: string) => void;
+  externalStatusFilter?: 'all' | BulkOrderStatus;
+  externalSelectedOrderId?: string | null;
 }) {
-  const [statusFilter, setStatusFilter] = useState<'all' | BulkOrderStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | BulkOrderStatus>(
+    externalStatusFilter || 'all'
+  );
+  const [sortBy, setSortBy] = useState<'newest' | 'amount' | 'pieces'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(
-    orders[0]?.id || null
+    externalSelectedOrderId || orders[0]?.id || null
   );
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [busyAction, setBusyAction] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (externalStatusFilter) {
+      setStatusFilter(externalStatusFilter);
+    }
+  }, [externalStatusFilter]);
+
+  useEffect(() => {
+    if (externalSelectedOrderId) {
+      setSelectedOrderId(externalSelectedOrderId);
+    }
+  }, [externalSelectedOrderId]);
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return orders.filter((o) => {
+    const list = orders.filter((o) => {
       if (statusFilter !== 'all' && o.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -49,17 +93,44 @@ export function AdminOrdersTab({
         o.contactEmail.toLowerCase().includes(q)
       );
     });
-  }, [orders, statusFilter, searchQuery]);
+
+    if (sortBy === 'amount') {
+      return [...list].sort((a, b) => (b.totalAmount || 0) - (a.totalAmount || 0));
+    }
+    if (sortBy === 'pieces') {
+      return [...list].sort((a, b) => (b.totalPieces || 0) - (a.totalPieces || 0));
+    }
+    return list;
+  }, [orders, statusFilter, searchQuery, sortBy]);
+
+  const filteredSummary = useMemo(
+    () => ({
+      count: filteredOrders.length,
+      pieces: filteredOrders.reduce((s, o) => s + (o.totalPieces || 0), 0),
+      value: filteredOrders.reduce((s, o) => s + (o.totalAmount || 0), 0),
+    }),
+    [filteredOrders]
+  );
 
   const selectedOrder = useMemo(
     () => orders.find((o) => o.id === selectedOrderId) || filteredOrders[0] || null,
     [orders, filteredOrders, selectedOrderId]
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
     setNoteDraft(selectedOrder?.adminNote || '');
     setConfirmDeleteId(null);
   }, [selectedOrder?.id, selectedOrder?.adminNote]);
+
+  const copyField = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const handleStatusChange = async (order: BulkOrder, nextStatus: BulkOrderStatus) => {
     setBusyAction(true);
@@ -130,229 +201,344 @@ export function AdminOrdersTab({
     return counts;
   }, [orders]);
 
+  const nextPipelineStatus = useMemo<BulkOrderStatus | null>(() => {
+    if (!selectedOrder) return null;
+    const idx = PIPELINE_STEPS.indexOf(selectedOrder.status);
+    if (idx === -1 || idx >= PIPELINE_STEPS.length - 1) return null;
+    return PIPELINE_STEPS[idx + 1];
+  }, [selectedOrder]);
+
+  const currentStepIndex = selectedOrder ? PIPELINE_STEPS.indexOf(selectedOrder.status) : -1;
+
   return (
-    <div className="space-y-5">
-      {/* Filter Toolbar */}
-      <div className="bg-[#111319]/90 backdrop-blur-md border border-[#272A34] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 no-print">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              ['all', 'Бүгд'],
-              ['quote_requested', 'Шинэ хүсэлт'],
-              ['design_approved', 'Загвар баталсан'],
-              ['in_production', 'Үйлдвэрлэлд'],
-              ['ready_for_delivery', 'Бэлэн болсон'],
-              ['cancelled', 'Цуцлагдсан'],
-            ] as const
-          ).map(([status, label]) => {
-            const active = statusFilter === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
-                    : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:border-[#38BDF8]/50 hover:text-[#F3F4F6]'
-                }`}
-              >
-                <span>{label}</span>
-                <span
-                  className={`font-mono text-[10px] tabular-nums ${
-                    active ? 'text-white/85' : 'text-[#A1A6B3]/70'
+    <div className="space-y-4">
+      {/* Filter & Search Command Strip */}
+      <div className="rounded-2xl bg-[#111319]/92 backdrop-blur-md border border-[#272A34] p-4 space-y-3.5 no-print">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {/* Status Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ['all', 'Бүгд'],
+                ['quote_requested', 'Шинэ хүсэлт'],
+                ['design_approved', 'Загвар баталсан'],
+                ['in_production', 'Үйлдвэрлэлд'],
+                ['ready_for_delivery', 'Бэлэн болсон'],
+                ['cancelled', 'Цуцлагдсан'],
+              ] as const
+            ).map(([status, label]) => {
+              const active = statusFilter === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={`rounded-lg inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-[#2E90FA] text-white border-[#38BDF8] font-semibold'
+                      : 'bg-[#090A0E] text-[#A1A6B3] border-[#272A34] hover:border-[#38BDF8]/50 hover:text-[#F3F4F6]'
                   }`}
                 >
-                  {statusCounts[status]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-72">
-            <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Байгууллага, анги, дугаар, утас..."
-              className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
-            />
+                  <span>{label}</span>
+                  <span
+                    className={`font-mono text-[10px] tabular-nums ${
+                      active ? 'text-white/90' : 'text-[#A1A6B3]/70'
+                    }`}
+                  >
+                    {statusCounts[status]}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#090A0E] hover:border-[#2E90FA] border border-[#272A34] text-xs text-[#F3F4F6] whitespace-nowrap transition-colors cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-[#38BDF8]" />
-            <span>CSV татах ({filteredOrders.length})</span>
-          </button>
+          {/* Search, Sort & Export */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px] sm:w-64 sm:flex-none">
+              <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Байгууллага, код, утас хайх..."
+                className="w-full rounded-lg bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
+              />
+            </div>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'newest' | 'amount' | 'pieces')}
+              aria-label="Эрэмбэлэх"
+              className="rounded-lg bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            >
+              <option value="newest">Шинэ эхэндээ</option>
+              <option value="amount">Дүн ихээс</option>
+              <option value="pieces">Ширхэг ихээс</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="rounded-lg inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#090A0E] hover:border-[#2E90FA] border border-[#272A34] text-xs text-[#F3F4F6] whitespace-nowrap transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <span>CSV ({filteredOrders.length})</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Live Filtered Totals Strip */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 pt-2.5 border-t border-[#272A34]/70 text-xs text-[#A1A6B3]">
+          <span>
+            Шүүгдсэн захиалга:{' '}
+            <strong className="font-mono text-[#F3F4F6] tabular-nums">{filteredSummary.count}</strong>
+          </span>
+          <span>
+            Нийт ширхэг:{' '}
+            <strong className="font-mono text-[#38BDF8] tabular-nums">
+              {filteredSummary.pieces.toLocaleString('en-US')} ш
+            </strong>
+          </span>
+          <span>
+            Нийт үнийн дүн:{' '}
+            <strong className="font-mono text-[#F3F4F6] tabular-nums">
+              {formatMnt(filteredSummary.value, cur)}
+            </strong>
+          </span>
         </div>
       </div>
 
       {/* Master-Detail Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 no-print items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 no-print items-start">
         {/* Left Bulk Orders List */}
-        <div className="lg:col-span-5 bg-[#111319]/90 border border-[#272A34] divide-y divide-[#272A34] lg:max-h-[760px] overflow-y-auto">
-          {filteredOrders.length === 0 ? (
-            <div className="p-12 text-center text-xs text-[#A1A6B3]">
-              Шүүлтүүрт тохирох бөөний захиалга олдсонгүй.
-            </div>
-          ) : (
-            filteredOrders.map((order) => {
-              const meta = BULK_ORDER_STATUS_META[order.status] || BULK_ORDER_STATUS_META.quote_requested;
-              const active = selectedOrder?.id === order.id;
-              return (
-                <button
-                  key={order.id}
-                  type="button"
-                  onClick={() => setSelectedOrderId(order.id)}
-                  className={`w-full text-left px-5 py-4 transition-colors cursor-pointer border-l-2 ${
-                    active
-                      ? 'bg-[#090A0E] border-l-[#2E90FA]'
-                      : 'border-l-transparent hover:bg-[#090A0E]/55'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#F3F4F6] truncate">
-                        {order.organizationName}
-                      </p>
-                      <p className="font-mono text-[11px] text-[#A1A6B3] mt-0.5">
-                        {order.orderNumber} · {BULK_OCCASION_META[order.occasion]?.shortLabel}
-                      </p>
+        <div className="lg:col-span-5 rounded-2xl bg-[#111319]/92 border border-[#272A34] overflow-hidden">
+          <div className="divide-y divide-[#272A34]/80 lg:max-h-[760px] overflow-y-auto">
+            {filteredOrders.length === 0 ? (
+              <div className="p-12 text-center space-y-2">
+                <p className="text-xs text-[#A1A6B3]">
+                  Шүүлтүүрт тохирох бөөний захиалга олдсонгүй.
+                </p>
+                {(statusFilter !== 'all' || searchQuery) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('all');
+                      setSearchQuery('');
+                    }}
+                    className="rounded-lg px-3 py-1.5 text-xs bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] cursor-pointer"
+                  >
+                    Шүүлтүүр цэвэрлэх
+                  </button>
+                )}
+              </div>
+            ) : (
+              filteredOrders.map((order) => {
+                const meta =
+                  BULK_ORDER_STATUS_META[order.status] ||
+                  BULK_ORDER_STATUS_META.quote_requested;
+                const active = selectedOrder?.id === order.id;
+                return (
+                  <button
+                    key={order.id}
+                    type="button"
+                    onClick={() => setSelectedOrderId(order.id)}
+                    className={`w-full text-left px-4 py-3.5 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#2E90FA]/12 ring-1 ring-inset ring-[#2E90FA]/50'
+                        : 'hover:bg-[#090A0E]/60'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#F3F4F6] truncate">
+                          {order.organizationName}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#A1A6B3] mt-0.5 truncate">
+                          {order.orderNumber} · {BULK_OCCASION_META[order.occasion]?.shortLabel}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums">
+                          {formatMnt(order.totalAmount, cur)}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
+                          {order.totalPieces} ш
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-mono text-sm font-semibold text-[#F3F4F6] tabular-nums">
-                        {formatMnt(order.totalAmount, cur)}
-                      </p>
-                      <p className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
-                        {order.totalPieces} ш
-                      </p>
+                    <div className="flex items-center justify-between gap-2 mt-2 text-xs">
+                      <span className="text-[#A1A6B3] truncate">
+                        {order.contactName} · <span className="font-mono">{order.contactPhone}</span>
+                      </span>
+                      <span className={`font-medium shrink-0 text-[11px] ${meta.colorClass}`}>
+                        {meta.label}
+                      </span>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 mt-2 text-xs">
-                    <span className="text-[#A1A6B3] truncate">
-                      {order.contactName} · {order.contactPhone}
-                    </span>
-                    <span className={`font-medium shrink-0 text-[11px] ${meta.colorClass}`}>
-                      {meta.label}
-                    </span>
-                  </div>
-                </button>
-              );
-            })
-          )}
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
 
-        {/* Right Detail Panel */}
-        <div className="lg:col-span-7 bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6">
+        {/* Right Detail Inspector */}
+        <div className="lg:col-span-7 rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6">
           {!selectedOrder ? (
-            <div className="py-20 text-center space-y-2">
+            <div className="py-24 text-center space-y-2">
               <p className="text-sm text-[#A1A6B3]">
                 Дэлгэрэнгүй харах бөөний захиалгаа зүүн талаас сонгоно уу.
               </p>
             </div>
           ) : (
             <div className="space-y-5">
-              {/* Top Header */}
+              {/* Top Header + Quick Next Stage Action */}
               <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#272A34]">
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-[#F3F4F6]">
-                    {selectedOrder.organizationName}
-                  </h3>
-                  <p className="text-xs font-mono text-[#A1A6B3] mt-1">
-                    {selectedOrder.orderNumber} · {BULK_OCCASION_META[selectedOrder.occasion]?.shortLabel} ·{' '}
-                    <span className={`font-semibold ${BULK_ORDER_STATUS_META[selectedOrder.status].colorClass}`}>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-xl font-bold text-[#F3F4F6]">
+                      {selectedOrder.organizationName}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => copyField('orderNum', selectedOrder.orderNumber)}
+                      className="rounded-md inline-flex items-center gap-1 px-2 py-0.5 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] font-mono text-[11px] text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
+                      title="Захиалгын код хуулах"
+                    >
+                      <span>{selectedOrder.orderNumber}</span>
+                      {copiedKey === 'orderNum' ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
+                  </div>
+
+                  <p className="text-xs font-mono text-[#A1A6B3]">
+                    {BULK_OCCASION_META[selectedOrder.occasion]?.shortLabel} ·{' '}
+                    <span
+                      className={`font-semibold ${BULK_ORDER_STATUS_META[selectedOrder.status].colorClass}`}
+                    >
                       {BULK_ORDER_STATUS_META[selectedOrder.status].label}
                     </span>
-                  </p>
-                  <p className="text-xs font-mono text-[#38BDF8] mt-1 tabular-nums">
-                    Нийт {selectedOrder.totalPieces} ширхэг
-                    {selectedOrder.volumeDiscountPercent > 0 && ` (-${selectedOrder.volumeDiscountPercent}%)`}
-                    {selectedOrder.targetDate && ` · Хэрэгтэй өдөр: ${selectedOrder.targetDate}`}
+                    {selectedOrder.targetDate && (
+                      <span className="text-[#38BDF8]"> · Хугацаа: {selectedOrder.targetDate}</span>
+                    )}
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-xs text-[#F3F4F6] transition-colors cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5 text-[#38BDF8]" />
-                  <span>Үйлдвэрлэлийн хуудас хэвлэх</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {nextPipelineStatus && (
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() => handleStatusChange(selectedOrder, nextPipelineStatus)}
+                      className="rounded-lg inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2E90FA] hover:bg-[#38BDF8] disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>{BULK_ORDER_STATUS_META[nextPipelineStatus].label} болгох</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="rounded-lg inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] bg-[#090A0E] hover:border-[#38BDF8] text-xs text-[#F3F4F6] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <span>Хэвлэх</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Production Pipeline Status Buttons */}
-              <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-2.5">
-                <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#A1A6B3]">
-                  Үйлдвэрлэлийн үе шат шинэчлэх
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {(
-                    [
-                      'quote_requested',
-                      'design_approved',
-                      'in_production',
-                      'ready_for_delivery',
-                      'cancelled',
-                    ] as BulkOrderStatus[]
-                  ).map((st) => {
+              {/* Visual 4-Step Production Pipeline + Cancel */}
+              <div className="rounded-xl bg-[#090A0E] border border-[#272A34] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-[#A1A6B3]">Үйлдвэрлэлийн үе шат</p>
+                  {selectedOrder.status !== 'cancelled' && (
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() => handleStatusChange(selectedOrder, 'cancelled')}
+                      className="text-[11px] text-red-400 hover:text-red-300 cursor-pointer"
+                    >
+                      Цуцлах
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {PIPELINE_STEPS.map((st, idx) => {
                     const active = selectedOrder.status === st;
+                    const completed = currentStepIndex > idx;
                     return (
                       <button
                         key={st}
                         type="button"
                         disabled={busyAction || active}
                         onClick={() => handleStatusChange(selectedOrder, st)}
-                        className={`py-2 px-2 text-[11px] font-semibold border transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                        className={`rounded-lg py-2 px-2.5 text-left border transition-colors cursor-pointer disabled:cursor-default ${
                           active
                             ? 'bg-[#2E90FA]/20 text-white border-[#38BDF8]'
+                            : completed
+                            ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/35 hover:border-emerald-400'
                             : 'bg-[#111319] text-[#A1A6B3] border-[#272A34] hover:border-[#38BDF8]/50 hover:text-[#F3F4F6]'
                         }`}
                       >
-                        {BULK_ORDER_STATUS_META[st].label}
+                        <span className="block font-mono text-[10px] opacity-75">
+                          0{idx + 1}
+                        </span>
+                        <span className="block text-[11px] font-semibold mt-0.5 truncate">
+                          {BULK_ORDER_STATUS_META[st].label}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Contact, Delivery & Payment Details */}
+              {/* Contact, Delivery & Payment Details with One-Click Copy */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-2">
-                  <p className="font-mono uppercase text-[#38BDF8] text-[11px] pb-1.5 border-b border-[#272A34]">
-                    Хариуцах хүн & Хүлээн авах хаяг
-                  </p>
+                <div className="rounded-xl bg-[#090A0E] border border-[#272A34] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#272A34]">
+                    <p className="font-medium text-[#38BDF8]">Хариуцах хүн & Хаяг</p>
+                    <button
+                      type="button"
+                      onClick={() => copyField('phone', selectedOrder.contactPhone)}
+                      className="inline-flex items-center gap-1 text-[11px] text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
+                    >
+                      {copiedKey === 'phone' ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                      <span>Утас хуулах</span>
+                    </button>
+                  </div>
                   <div className="space-y-1">
                     <p className="text-[#F3F4F6] font-semibold text-sm">
                       {selectedOrder.contactName}
                     </p>
-                    <p className="font-mono text-[#A1A6B3] tabular-nums">
+                    <p className="font-mono text-[#F3F4F6] tabular-nums">
                       {selectedOrder.contactPhone}
                     </p>
                     {selectedOrder.contactEmail && (
                       <p className="text-[#A1A6B3]">{selectedOrder.contactEmail}</p>
                     )}
                   </div>
-                  <p className="text-[#F3F4F6] pt-2 border-t border-[#272A34]/70 leading-relaxed">
+                  <p className="text-[#A1A6B3] pt-2 border-t border-[#272A34]/70 leading-relaxed">
                     {selectedOrder.address.city}, {selectedOrder.address.district},{' '}
                     {selectedOrder.address.khoroo}, {selectedOrder.address.building},{' '}
                     {selectedOrder.address.apartment}
                   </p>
                   {selectedOrder.address.extraNote && (
-                    <p className="text-amber-300 bg-amber-950/25 border border-amber-500/25 px-2.5 py-1.5">
+                    <p className="rounded-lg text-amber-300 bg-amber-950/25 border border-amber-500/25 px-2.5 py-1.5">
                       Нэмэлт: {selectedOrder.address.extraNote}
                     </p>
                   )}
                 </div>
 
-                <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-2">
-                  <p className="font-mono uppercase text-[#38BDF8] text-[11px] pb-1.5 border-b border-[#272A34]">
+                <div className="rounded-xl bg-[#090A0E] border border-[#272A34] p-4 space-y-2.5">
+                  <p className="font-medium text-[#38BDF8] pb-2 border-b border-[#272A34]">
                     Төлбөр & Дизайн материал
                   </p>
                   <div className="space-y-1.5">
@@ -390,7 +576,9 @@ export function AdminOrdersTab({
                       ) : (
                         <p className="text-[#F3F4F6] pt-1">
                           <span className="text-[#A1A6B3]">Чат / IG нэр: </span>
-                          <span className="font-mono text-[#38BDF8]">{selectedOrder.designLink}</span>
+                          <span className="font-mono text-[#38BDF8]">
+                            {selectedOrder.designLink}
+                          </span>
                         </p>
                       ))}
                   </div>
@@ -399,17 +587,19 @@ export function AdminOrdersTab({
 
               {/* Batches & Size Breakdown Snapshot */}
               <div className="space-y-2 text-xs">
-                <p className="font-mono uppercase text-[11px] text-[#A1A6B3]">
+                <p className="font-medium text-[#A1A6B3]">
                   Үйлдвэрлэлийн багц ба Хэмжээний задаргаа
                 </p>
-                <div className="border border-[#272A34] divide-y divide-[#272A34] bg-[#090A0E]/50">
+                <div className="rounded-xl overflow-hidden border border-[#272A34] divide-y divide-[#272A34] bg-[#090A0E]/55">
                   {selectedOrder.items.map((item, idx) => (
                     <div key={`${item.sku}-${idx}`} className="px-4 py-3 space-y-1">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-[#F3F4F6] font-semibold">
                             {item.name}{' '}
-                            <span className="font-mono text-[11px] text-[#A1A6B3]">({item.sku})</span>
+                            <span className="font-mono text-[11px] text-[#A1A6B3]">
+                              ({item.sku})
+                            </span>
                           </p>
                           <p className="text-[#A1A6B3] mt-0.5">
                             Өнгө: <strong className="text-[#F3F4F6]">{item.color}</strong> · Хийц:{' '}
@@ -465,11 +655,25 @@ export function AdminOrdersTab({
                 </div>
               </div>
 
-              {/* Editable Studio Admin Note */}
-              <div className="space-y-2 pt-1">
+              {/* Editable Studio Admin Note + Quick Presets */}
+              <div className="space-y-2.5 pt-1">
                 <label htmlFor="admin-order-note" className="block text-xs text-[#A1A6B3]">
-                  Студийн тэмдэглэл (Захиалагчийн "Захиалга хянах" хэсэгт харагдана)
+                  Студийн тэмдэглэл (Захиалагчийн &ldquo;Захиалга хянах&rdquo; хэсэгт харагдана)
                 </label>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_NOTE_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setNoteDraft(preset)}
+                      className="rounded-md px-2.5 py-1 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8]/60 text-[11px] text-[#A1A6B3] hover:text-[#F3F4F6] transition-colors cursor-pointer"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="flex gap-2">
                   <input
                     id="admin-order-note"
@@ -477,13 +681,13 @@ export function AdminOrdersTab({
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
                     placeholder="Жишээ: Instagram чатаар загвар баталсан. Хатгамлын цех рүү орлоо..."
-                    className="flex-1 bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+                    className="flex-1 rounded-lg bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
                   />
                   <button
                     type="button"
                     disabled={busyAction}
                     onClick={handleSaveNote}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer"
+                    className="rounded-lg inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Хадгалах</span>
@@ -495,19 +699,21 @@ export function AdminOrdersTab({
               <div className="pt-4 border-t border-[#272A34] flex items-center justify-end gap-2">
                 {confirmDeleteId === selectedOrder.id ? (
                   <>
-                    <span className="text-xs text-red-300">Энэ бөөний захиалгыг бүрмөсөн устгах уу?</span>
+                    <span className="text-xs text-red-300">
+                      Энэ бөөний захиалгыг бүрмөсөн устгах уу?
+                    </span>
                     <button
                       type="button"
                       disabled={busyAction}
                       onClick={() => handleDeleteOrder(selectedOrder.id, selectedOrder.orderNumber)}
-                      className="px-3.5 py-1.5 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold cursor-pointer"
+                      className="rounded-lg px-3.5 py-1.5 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold cursor-pointer"
                     >
                       Тийм, устгах
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
-                      className="px-3.5 py-1.5 border border-[#272A34] text-[#A1A6B3] text-xs cursor-pointer"
+                      className="rounded-lg px-3.5 py-1.5 border border-[#272A34] text-[#A1A6B3] text-xs cursor-pointer"
                     >
                       Болих
                     </button>
@@ -516,7 +722,7 @@ export function AdminOrdersTab({
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(selectedOrder.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs text-red-400 hover:text-red-300 border border-red-500/25 hover:bg-red-950/30 cursor-pointer"
+                    className="rounded-lg inline-flex items-center gap-1.5 px-3.5 py-2 text-xs text-red-400 hover:text-red-300 border border-red-500/25 hover:bg-red-950/30 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Захиалга устгах</span>
@@ -534,7 +740,9 @@ export function AdminOrdersTab({
           <div className="flex items-center justify-between border-b-2 border-black pb-4">
             <img src={BRAND_ASSETS.wordmark} alt="ARVISQUE" className="h-9 w-auto invert" />
             <div className="text-right">
-              <p className="text-xs uppercase font-mono">Үйлдвэрлэлийн хуудас / Production Spec Sheet</p>
+              <p className="text-xs uppercase font-mono">
+                Үйлдвэрлэлийн хуудас / Production Spec Sheet
+              </p>
               <p className="font-mono text-xl font-bold">{selectedOrder.orderNumber}</p>
             </div>
           </div>
@@ -543,7 +751,8 @@ export function AdminOrdersTab({
               <p className="font-bold uppercase text-xs mb-1">Захиалагч байгууллага / Анги</p>
               <p className="font-semibold">{selectedOrder.organizationName}</p>
               <p>
-                {selectedOrder.contactName} · <span className="font-mono">{selectedOrder.contactPhone}</span>
+                {selectedOrder.contactName} ·{' '}
+                <span className="font-mono">{selectedOrder.contactPhone}</span>
               </p>
               {selectedOrder.contactEmail && <p>{selectedOrder.contactEmail}</p>}
               <p>
@@ -569,7 +778,9 @@ export function AdminOrdersTab({
             <div className="border border-zinc-400 p-3 text-sm">
               <p className="font-bold text-xs uppercase mb-1">Дизайн ба Логоны заавар</p>
               <p>{selectedOrder.designNotes}</p>
-              {selectedOrder.designLink && <p className="font-mono text-xs mt-1">{selectedOrder.designLink}</p>}
+              {selectedOrder.designLink && (
+                <p className="font-mono text-xs mt-1">{selectedOrder.designLink}</p>
+              )}
             </div>
           )}
           <table className="w-full text-left border-collapse text-sm">
@@ -589,7 +800,9 @@ export function AdminOrdersTab({
                   <td className="py-2">
                     {it.color} / {it.customization}
                   </td>
-                  <td className="py-2 font-mono text-xs">{formatSizeBreakdownText(it.sizeBreakdown)}</td>
+                  <td className="py-2 font-mono text-xs">
+                    {formatSizeBreakdownText(it.sizeBreakdown)}
+                  </td>
                   <td className="py-2 text-right font-mono">{it.totalQty}</td>
                   <td className="py-2 text-right font-mono">{formatMnt(it.lineTotal, cur)}</td>
                 </tr>
@@ -597,7 +810,10 @@ export function AdminOrdersTab({
             </tbody>
           </table>
           <p className="text-xs text-zinc-600 font-mono">
-            Огноо: {new Date(extractOrderTimestampMs(selectedOrder) || Date.now()).toLocaleDateString('mn-MN')}
+            Огноо:{' '}
+            {new Date(extractOrderTimestampMs(selectedOrder) || Date.now()).toLocaleDateString(
+              'mn-MN'
+            )}
           </p>
         </div>
       )}

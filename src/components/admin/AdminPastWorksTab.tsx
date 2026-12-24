@@ -5,6 +5,7 @@ import {
   Plus,
   Save,
   Search,
+  Star,
   Trash2,
   Upload,
   X,
@@ -83,6 +84,7 @@ export function AdminPastWorksTab({
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const filteredWorks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -210,8 +212,31 @@ export function AdminPastWorksTab({
     }
   };
 
+  const handleQuickToggleWork = async (
+    work: PastWork,
+    patch: Partial<Pick<PastWork, 'active' | 'featured'>>
+  ) => {
+    setTogglingId(work.id);
+    try {
+      await createOrUpdatePastWork({ ...work, ...patch }, false);
+      if (patch.active !== undefined) {
+        showToast(patch.active ? `${work.title} нийтлэгдлээ.` : `${work.title} нуугдлаа.`);
+      } else if (patch.featured !== undefined) {
+        showToast(
+          patch.featured
+            ? `${work.title} нүүр хуудсанд онцлогдлоо.`
+            : `${work.title} онцлохоос хасагдлаа.`
+        );
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Төлөв шинэчлэхэд алдаа гарлаа.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Empty Database One-Click Seed */}
       {firestorePastWorks.length === 0 && (
         <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -236,7 +261,7 @@ export function AdminPastWorksTab({
       )}
 
       {/* Toolbar */}
-      <div className="bg-[#111319]/90 backdrop-blur-md border border-[#272A34] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      <div className="rounded-2xl bg-[#111319]/92 backdrop-blur-md border border-[#272A34] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px] sm:w-64 sm:flex-none">
             <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -245,7 +270,7 @@ export function AdminPastWorksTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Гарчиг, байгууллага хайх..."
-              className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
+              className="w-full rounded-lg bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
 
@@ -253,7 +278,7 @@ export function AdminPastWorksTab({
             value={occasionFilter}
             onChange={(e) => setOccasionFilter(e.target.value as 'all' | BulkOccasion)}
             aria-label="Зориулалтаар шүүх"
-            className="bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            className="rounded-lg bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
           >
             <option value="all">Бүх төрөл</option>
             {OCCASION_KEYS.map((k) => (
@@ -275,7 +300,7 @@ export function AdminPastWorksTab({
               )
             );
           }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
+          className="rounded-lg inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Шинэ бүтээл нэмэх</span>
@@ -283,7 +308,7 @@ export function AdminPastWorksTab({
       </div>
 
       {/* Portfolio Table */}
-      <div className="bg-[#111319]/90 border border-[#272A34] overflow-x-auto">
+      <div className="rounded-2xl bg-[#111319]/92 border border-[#272A34] overflow-x-auto">
         {filteredWorks.length === 0 ? (
           <div className="py-16 px-6 text-center text-xs text-[#A1A6B3]">
             Хайлт болон шүүлтүүрт тохирох бүтээсэн ажил олдсонгүй.
@@ -348,20 +373,41 @@ export function AdminPastWorksTab({
                       </p>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span
-                        className={`text-xs font-medium ${
-                          w.active ? 'text-emerald-400' : 'text-[#A1A6B3]'
-                        }`}
-                      >
-                        {w.active ? 'Нийтэлсэн' : 'Нуусан'}
-                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={togglingId === w.id}
+                          onClick={() => handleQuickToggleWork(w, { active: !w.active })}
+                          className={`rounded-md px-2.5 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
+                            w.active
+                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                              : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3] hover:text-[#F3F4F6]'
+                          }`}
+                        >
+                          {w.active ? 'Нийтэлсэн' : 'Нуусан'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={togglingId === w.id}
+                          title={w.featured ? 'Онцлохоос хасах' : 'Нүүрэнд онцлох'}
+                          aria-label={w.featured ? 'Онцлохоос хасах' : 'Нүүрэнд онцлох'}
+                          onClick={() => handleQuickToggleWork(w, { featured: !w.featured })}
+                          className={`rounded-md p-1.5 border transition-colors cursor-pointer ${
+                            w.featured
+                              ? 'border-[#38BDF8]/50 bg-[#38BDF8]/15 text-[#38BDF8]'
+                              : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3]/60 hover:text-[#F3F4F6]'
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${w.featured ? 'fill-current' : ''}`} />
+                        </button>
+                      </div>
                     </td>
                     <td className="py-3.5 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEditWork(w)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer"
+                          className="rounded-lg inline-flex items-center gap-1 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Засах</span>
@@ -370,7 +416,7 @@ export function AdminPastWorksTab({
                           <button
                             type="button"
                             onClick={() => handleDelete(w.id)}
-                            className="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold cursor-pointer"
+                            className="rounded-lg px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold cursor-pointer"
                           >
                             Устгах?
                           </button>
@@ -379,7 +425,7 @@ export function AdminPastWorksTab({
                             type="button"
                             aria-label={`${w.title} устгах`}
                             onClick={() => setConfirmDeleteId(w.id)}
-                            className="p-1.5 text-[#A1A6B3] hover:text-red-400 border border-[#272A34] bg-[#090A0E] cursor-pointer"
+                            className="rounded-lg p-1.5 text-[#A1A6B3] hover:text-red-400 border border-[#272A34] bg-[#090A0E] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

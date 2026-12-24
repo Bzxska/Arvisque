@@ -39,7 +39,7 @@ export function ProductCard({ product, selectedTierIdx, onSelect }: ProductCardP
         aria-label={`${product.name} үнийн сонголт ба захиалга нээх`}
         className="w-full text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded-2xl"
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#111319] border border-[#272A34] group-hover:border-[#2E90FA]/70 shadow-[0_12px_32px_rgba(0,0,0,0.4)] transition-colors duration-300">
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl editorial-glass editorial-card-hover">
           {product.imageUrl && !imgFailed ? (
             <img
               src={product.imageUrl}

@@ -130,16 +130,25 @@ export function AdminInventoryTab({
   firestoreProducts,
   storeConfig,
   showToast,
+  externalSearch,
 }: {
   firestoreProducts: Product[];
   storeConfig: StoreConfig;
   showToast: (msg: string) => void;
+  externalSearch?: string;
 }) {
   const [viewMode, setViewMode] = useState<'list' | 'matrix'>('list');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(externalSearch || '');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
   const [seeding, setSeeding] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (externalSearch !== undefined && externalSearch !== '') {
+      setSearch(externalSearch);
+    }
+  }, [externalSearch]);
 
   // Category manager state
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -486,8 +495,65 @@ export function AdminInventoryTab({
     }
   };
 
+  const handleQuickToggleProduct = async (
+    product: Product,
+    patch: Partial<Pick<Product, 'active' | 'featured'>>
+  ) => {
+    setTogglingId(product.id);
+    try {
+      await createOrUpdateProduct({ ...product, ...patch }, false);
+      if (patch.active !== undefined) {
+        showToast(
+          patch.active
+            ? `${product.name} дэлгүүрт идэвхжлээ.`
+            : `${product.name} түр нуугдлаа.`
+        );
+      } else if (patch.featured !== undefined) {
+        showToast(
+          patch.featured
+            ? `${product.name} онцлох загвар боллоо.`
+            : `${product.name} онцлохоос хасагдлаа.`
+        );
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Төлөв шинэчлэхэд алдаа гарлаа.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const activeCount = firestoreProducts.filter((p) => p.active).length;
+  const featuredCount = firestoreProducts.filter((p) => p.featured).length;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Quick Catalog Overview Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-xl bg-[#111319]/92 border border-[#272A34] px-4 py-3">
+          <p className="text-[11px] text-[#A1A6B3]">Нийт загвар</p>
+          <p className="font-mono text-xl font-bold text-[#F3F4F6] tabular-nums mt-0.5">
+            {firestoreProducts.length}
+          </p>
+        </div>
+        <div className="rounded-xl bg-[#111319]/92 border border-[#272A34] px-4 py-3">
+          <p className="text-[11px] text-[#A1A6B3]">Дэлгүүрт идэвхтэй</p>
+          <p className="font-mono text-xl font-bold text-emerald-400 tabular-nums mt-0.5">
+            {activeCount}
+          </p>
+        </div>
+        <div className="rounded-xl bg-[#111319]/92 border border-[#272A34] px-4 py-3">
+          <p className="text-[11px] text-[#A1A6B3]">Нүүрэнд онцлох</p>
+          <p className="font-mono text-xl font-bold text-[#38BDF8] tabular-nums mt-0.5">
+            {featuredCount}
+          </p>
+        </div>
+        <div className="rounded-xl bg-[#111319]/92 border border-[#272A34] px-4 py-3">
+          <p className="text-[11px] text-[#A1A6B3]">Нийт ангилал</p>
+          <p className="font-mono text-xl font-bold text-[#F3F4F6] tabular-nums mt-0.5">
+            {storeConfig.categories.length}
+          </p>
+        </div>
+      </div>
       {/* Empty Database One-Click Seeding Banner */}
       {firestoreProducts.length === 0 && (
         <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -512,7 +578,7 @@ export function AdminInventoryTab({
       )}
 
       {/* Unified Toolbar */}
-      <div className="bg-[#111319]/90 backdrop-blur-md border border-[#272A34] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      <div className="rounded-2xl bg-[#111319]/92 backdrop-blur-md border border-[#272A34] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px] sm:w-64 sm:flex-none">
             <Search className="w-4 h-4 text-[#A1A6B3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -521,7 +587,7 @@ export function AdminInventoryTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Нэр, SKU хайх..."
-              className="w-full bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
+              className="w-full rounded-lg bg-[#090A0E] border border-[#272A34] pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder:text-[#A1A6B3]/60 focus:outline-none focus:border-[#2E90FA]"
             />
           </div>
 
@@ -529,7 +595,7 @@ export function AdminInventoryTab({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Ангиллаар шүүх"
-            className="bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            className="rounded-lg bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
           >
             <option value="all">Бүх ангилал</option>
             {storeConfig.categories.map((c) => (
@@ -543,7 +609,7 @@ export function AdminInventoryTab({
             value={stockFilter}
             onChange={(e) => setStockFilter(e.target.value as 'all' | 'low' | 'out')}
             aria-label="Үлдэгдлээр шүүх"
-            className="bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+            className="rounded-lg bg-[#090A0E] border border-[#272A34] px-3 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
           >
             <option value="all">Бүх үлдэгдэл</option>
             <option value="low">Цөөн үлдсэн (1–5)</option>
@@ -552,11 +618,11 @@ export function AdminInventoryTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-[#090A0E] border border-[#272A34] p-0.5">
+          <div className="flex items-center rounded-xl bg-[#090A0E] border border-[#272A34] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer transition-colors ${
+              className={`rounded-lg inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer transition-colors ${
                 viewMode === 'list'
                   ? 'bg-[#2E90FA] text-white font-semibold'
                   : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
@@ -568,7 +634,7 @@ export function AdminInventoryTab({
             <button
               type="button"
               onClick={() => setViewMode('matrix')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer transition-colors ${
+              className={`rounded-lg inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer transition-colors ${
                 viewMode === 'matrix'
                   ? 'bg-[#2E90FA] text-white font-semibold'
                   : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
@@ -590,7 +656,7 @@ export function AdminInventoryTab({
                 )
               )
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
+            className="rounded-lg inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Шинэ загвар нэмэх</span>
@@ -600,7 +666,7 @@ export function AdminInventoryTab({
 
       {/* Product List OR Size-Stock Matrix */}
       {viewMode === 'list' ? (
-        <div className="bg-[#111319]/90 border border-[#272A34] overflow-x-auto">
+        <div className="rounded-2xl bg-[#111319]/92 border border-[#272A34] overflow-x-auto">
           {filteredProducts.length === 0 ? (
             <div className="py-16 px-6 text-center text-xs text-[#A1A6B3]">
               Шүүлтүүрт тохирох бүтээгдэхүүн олдсонгүй.
@@ -682,20 +748,41 @@ export function AdminInventoryTab({
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span
-                        className={`text-xs font-medium ${
-                          p.active ? 'text-emerald-400' : 'text-[#A1A6B3]'
-                        }`}
-                      >
-                        {p.active ? 'Идэвхтэй' : 'Нуусан'}
-                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={togglingId === p.id}
+                          onClick={() => handleQuickToggleProduct(p, { active: !p.active })}
+                          className={`rounded-md px-2.5 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
+                            p.active
+                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                              : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3] hover:text-[#F3F4F6]'
+                          }`}
+                        >
+                          {p.active ? 'Идэвхтэй' : 'Нуусан'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={togglingId === p.id}
+                          title={p.featured ? 'Онцлохоос хасах' : 'Нүүрэнд онцлох'}
+                          aria-label={p.featured ? 'Онцлохоос хасах' : 'Нүүрэнд онцлох'}
+                          onClick={() => handleQuickToggleProduct(p, { featured: !p.featured })}
+                          className={`rounded-md p-1.5 border transition-colors cursor-pointer ${
+                            p.featured
+                              ? 'border-[#38BDF8]/50 bg-[#38BDF8]/15 text-[#38BDF8]'
+                              : 'border-[#272A34] bg-[#090A0E] text-[#A1A6B3]/60 hover:text-[#F3F4F6]'
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${p.featured ? 'fill-current' : ''}`} />
+                        </button>
+                      </div>
                     </td>
                     <td className="py-3.5 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEditProduct(p)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer"
+                          className="rounded-lg inline-flex items-center gap-1 px-3 py-1.5 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Засах</span>
@@ -704,7 +791,7 @@ export function AdminInventoryTab({
                           <button
                             type="button"
                             onClick={() => handleDeleteProduct(p.id)}
-                            className="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold cursor-pointer"
+                            className="rounded-lg px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold cursor-pointer"
                           >
                             Устгах?
                           </button>
@@ -713,7 +800,7 @@ export function AdminInventoryTab({
                             type="button"
                             aria-label={`${p.name} устгах`}
                             onClick={() => setConfirmDeleteProdId(p.id)}
-                            className="p-1.5 text-[#A1A6B3] hover:text-red-400 border border-[#272A34] bg-[#090A0E] cursor-pointer"
+                            className="rounded-lg p-1.5 text-[#A1A6B3] hover:text-red-400 border border-[#272A34] bg-[#090A0E] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -729,7 +816,7 @@ export function AdminInventoryTab({
         </div>
       ) : (
         /* Inline Size-Stock Matrix View */
-        <div className="bg-[#111319]/90 border border-[#272A34] overflow-x-auto">
+        <div className="rounded-2xl bg-[#111319]/92 border border-[#272A34] overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#272A34] bg-[#090A0E]/60 text-[#A1A6B3] font-mono uppercase text-[11px]">
@@ -799,7 +886,7 @@ export function AdminInventoryTab({
       )}
 
       {/* Category Manager */}
-      <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5">
+      <section className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#272A34] pb-4">
           <div>
             <h3 className="text-sm font-semibold text-[#F3F4F6]">Ангиллын удирдлага</h3>
@@ -814,11 +901,11 @@ export function AdminInventoryTab({
               value={newCategoryName}
               onChange={(e) => setNewCategoryName(e.target.value)}
               placeholder="Шинэ ангиллын нэр..."
-              className="flex-1 bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+              className="flex-1 rounded-lg bg-[#090A0E] border border-[#272A34] px-3.5 py-2 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="rounded-lg inline-flex items-center gap-1.5 px-4 py-2 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Нэмэх</span>
@@ -826,7 +913,7 @@ export function AdminInventoryTab({
           </form>
         </div>
 
-        <div className="divide-y divide-[#272A34] border border-[#272A34] bg-[#090A0E]/50">
+        <div className="rounded-xl overflow-hidden divide-y divide-[#272A34] border border-[#272A34] bg-[#090A0E]/50">
           {storeConfig.categories.map((cat, idx) => (
             <div
               key={`${cat}-${idx}`}

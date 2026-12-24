@@ -76,13 +76,13 @@ export function Navbar() {
   return (
     <>
       <header
-        className={`sticky z-40 bg-[#090A0E]/85 backdrop-blur-md border-b border-[#272A34] no-print ${
+        className={`sticky z-40 editorial-glass border-b border-[#272A34] no-print ${
           visualEditMode ? 'top-[49px]' : 'top-0'
         }`}
       >
         <div
           aria-hidden="true"
-          className="h-[1px] w-full bg-gradient-to-r from-transparent via-[#2E90FA]/75 to-transparent"
+          className="h-[1px] w-full bg-gradient-to-r from-transparent via-[#2E90FA]/85 to-transparent"
         />
 
         <div className="max-w-6xl mx-auto px-4 sm:px-8 py-2 sm:py-3 grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-2">
@@ -189,7 +189,7 @@ export function Navbar() {
       {/* Mobile Fixed Bottom Tab Bar */}
       <nav
         aria-label="Гар утасны үндсэн цэс"
-        className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#090A0E]/92 backdrop-blur-md border-t border-[#272A34] pb-[env(safe-area-inset-bottom)] no-print"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-40 editorial-glass border-t border-[#272A34] pb-[env(safe-area-inset-bottom)] no-print"
       >
         <div className={`grid ${mobileGridColsClass} items-stretch h-14`}>
           {navItems.map((item) => {

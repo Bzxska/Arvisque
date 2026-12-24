@@ -85,7 +85,7 @@ export function CollectionPage() {
 
         {/* If Studio Has Not Posted Specific Custom Products Yet */}
         {activeProducts.length === 0 ? (
-          <div className="max-w-2xl mx-auto rounded-3xl bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-8 sm:p-12 text-center space-y-5">
+          <div className="max-w-2xl mx-auto rounded-3xl editorial-glass brutalist-glow p-8 sm:p-12 text-center space-y-5">
             <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F3F4F6]">
               Тусгай захиалгын загвар энд нэмэгдэнэ
             </h2>
@@ -121,7 +121,7 @@ export function CollectionPage() {
               <div
                 role="tablist"
                 aria-label="Загварын ангилал"
-                className="inline-flex items-center justify-center flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[#111319]/90 border border-[#272A34]"
+                className="inline-flex items-center justify-center flex-wrap gap-1.5 p-2 rounded-2xl editorial-glass"
               >
                 {categories.map((cat) => {
                   const active = selectedCategory === cat;

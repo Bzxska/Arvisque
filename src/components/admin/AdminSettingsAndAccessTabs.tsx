@@ -35,6 +35,7 @@ export function AdminSettingsTab({
     leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
   });
   const [saving, setSaving] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<'pricing' | 'promos'>('pricing');
 
   // New promo form
   const [promoCode, setPromoCode] = useState('');
@@ -168,15 +169,44 @@ export function AdminSettingsTab({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Sub-Section Switcher */}
+      <div className="rounded-2xl bg-[#111319]/92 border border-[#272A34] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center rounded-xl bg-[#090A0E] border border-[#272A34] p-1">
+          <button
+            type="button"
+            onClick={() => setSettingsSection('pricing')}
+            className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              settingsSection === 'pricing'
+                ? 'bg-[#2E90FA] text-white font-semibold'
+                : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
+            }`}
+          >
+            Бөөний үнэ & Данс
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsSection('promos')}
+            className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              settingsSection === 'promos'
+                ? 'bg-[#2E90FA] text-white font-semibold'
+                : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
+            }`}
+          >
+            Промо кодууд ({draft.promoCodes.length})
+          </button>
+        </div>
+      </div>
+
       {/* Bulk Pricing Tiers, Bank & Contact Settings */}
+      {settingsSection === 'pricing' && (
       <form
         onSubmit={handleSave}
-        className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-6 text-xs"
+        className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-6 text-xs"
       >
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#272A34] pb-4">
           <div>
-            <h2 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
+            <h2 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]">
               Бөөний үнийн шатлал, Данс ба Холбоо барих
             </h2>
             <p className="text-[#A1A6B3] mt-0.5">
@@ -186,7 +216,7 @@ export function AdminSettingsTab({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] font-semibold cursor-pointer"
+            className="rounded-lg inline-flex items-center gap-1.5 px-5 py-2 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] font-semibold cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? 'Хадгалж байна...' : 'Хадгалах'}</span>
@@ -374,11 +404,13 @@ export function AdminSettingsTab({
           </div>
         </div>
       </form>
+      )}
 
       {/* Partner / School Promo Codes Manager */}
-      <section className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5 text-xs">
+      {settingsSection === 'promos' && (
+      <section className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-5 text-xs">
         <div className="border-b border-[#272A34] pb-4">
-          <h3 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
+          <h3 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]">
             Түнш байгууллага & Сургуулийн кодууд
           </h3>
           <p className="text-[#A1A6B3] mt-0.5">
@@ -388,7 +420,7 @@ export function AdminSettingsTab({
 
         <form
           onSubmit={handleAddPromo}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#090A0E] border border-[#272A34] p-4"
+          className="rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#090A0E] border border-[#272A34] p-4"
         >
           <div>
             <label className="block text-[#A1A6B3] mb-1.5">Код</label>
@@ -494,6 +526,7 @@ export function AdminSettingsTab({
           )}
         </div>
       </section>
+      )}
     </div>
   );
 }
@@ -569,15 +602,15 @@ export function AdminAccessTab({
   };
 
   return (
-    <div className="space-y-6 text-xs">
-      <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 space-y-5">
+    <div className="space-y-5 text-xs">
+      <div className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#272A34] pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-[#090A0E] border border-[#272A34] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#090A0E] border border-[#272A34] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4 text-[#38BDF8]" />
             </div>
             <div>
-              <h2 className="font-display text-lg sm:text-xl font-semibold text-[#F3F4F6]">
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]">
                 Админ эрхийн удирдлага
               </h2>
               <p className="text-[#A1A6B3] mt-0.5">
@@ -589,14 +622,14 @@ export function AdminAccessTab({
           <button
             type="button"
             onClick={() => void onSwitchAccount()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer"
+            className="rounded-lg inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#272A34] bg-[#090A0E] hover:border-[#2E90FA] text-[#F3F4F6] transition-colors cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5 text-[#38BDF8]" />
             <span>Өөр Google хаягаар нэвтрэх</span>
           </button>
         </div>
 
-        <div className="divide-y divide-[#272A34] border border-[#272A34] bg-[#090A0E]">
+        <div className="rounded-xl overflow-hidden divide-y divide-[#272A34] border border-[#272A34] bg-[#090A0E]">
           {BOOTSTRAP_ADMIN_EMAILS.map((adminEmail) => {
             const isPrimaryOwner = adminEmail.toLowerCase() === OWNER_EMAIL.toLowerCase();
             return (
@@ -617,7 +650,7 @@ export function AdminAccessTab({
           })}
         </div>
 
-        <div className="bg-[#090A0E] border border-[#272A34] p-4 space-y-3.5">
+        <div className="rounded-xl bg-[#090A0E] border border-[#272A34] p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex border border-[#272A34] bg-[#111319] p-0.5">
               <button
