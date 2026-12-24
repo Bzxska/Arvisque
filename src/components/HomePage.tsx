@@ -10,7 +10,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { BULK_OCCASION_META, DEFAULT_BULK_TIERS } from '../data/defaults';
 import { resolveVolumeTier } from '../utils/storeLogic';
-import { EditableActionButton, EditableText } from './EditableText';
+import { EditableActionButton, EditableText, useCopyText } from './EditableText';
 import { CustomTextBlocksLayer } from './LiveVisualEditorOverlay';
 import {
   Y2KBarcodeObject,
@@ -27,17 +27,17 @@ import {
 } from './SpaceY2KBackdrop';
 
 const HOW_MADE_STEPS = [
-  { num: '01', title: 'Чатаар дизайн', spec: 'Лого, өнгө, хатгамал' },
-  { num: '02', title: 'Загвар нэмнэ', spec: 'Танд тусгайлан нээнэ' },
-  { num: '03', title: 'Тоо & Хэмжээ', spec: 'Нийт тоо, S–2XL өгнө' },
-  { num: '04', title: 'Оёдол & Хяналт', spec: 'Утасны дугаараар харна' },
-];
+  { num: '01', titleKey: 'process_step_1_title', specKey: 'process_step_1_spec' },
+  { num: '02', titleKey: 'process_step_2_title', specKey: 'process_step_2_spec' },
+  { num: '03', titleKey: 'process_step_3_title', specKey: 'process_step_3_spec' },
+  { num: '04', titleKey: 'process_step_4_title', specKey: 'process_step_4_spec' },
+] as const;
 
 const HERO_OCCASIONS = [
-  { key: 'graduation', num: '01', label: 'Төгсөлт' },
-  { key: 'corporate', num: '02', label: 'Байгууллага' },
-  { key: 'club_team', num: '03', label: 'Клуб - Баг' },
-  { key: 'event', num: '04', label: 'Арга хэмжээ' },
+  { key: 'graduation', num: '01', copyKey: 'hero_occ_1' },
+  { key: 'corporate', num: '02', copyKey: 'hero_occ_2' },
+  { key: 'club_team', num: '03', copyKey: 'hero_occ_3' },
+  { key: 'event', num: '04', copyKey: 'hero_occ_4' },
 ] as const;
 
 export function HomePage() {
@@ -53,6 +53,7 @@ export function HomePage() {
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [workImgFailed, setWorkImgFailed] = useState(false);
+  const curveBaseLabel = useCopyText('curve_base_label') || 'Суурь';
 
   const hasActiveProducts = useMemo(() => products.some((p) => p.active), [products]);
 
@@ -287,33 +288,36 @@ export function HomePage() {
               <span className="h-px w-10 bg-gradient-to-l from-transparent to-[#38BDF8]/70" />
             </div>
 
-            <p className="text-sm sm:text-[15px] text-[#A1A6B3] max-w-xl mx-auto leading-relaxed font-sans text-center">
-              Тоо ширхгээс хамаарсан үнийн сонголтоо харж захиалгаа бүртгүүлээд, дизайнаа манай багтай чатаар тохирч, үйлдвэрлэлийн явцаа энэ вэбээр хянаарай.
-            </p>
+            <EditableText
+              copyKey="hero_desc"
+              as="p"
+              className="text-sm sm:text-[15px] text-[#A1A6B3] max-w-xl mx-auto leading-relaxed font-sans text-center"
+            />
           </div>
         </div>
 
         {/* Centered Primary & Unique Chamfer-Bordered Secondary Actions */}
         <div className="flex flex-wrap items-center justify-center gap-4 pt-9">
           {hasActiveProducts ? (
-            <button
+            <EditableActionButton
               type="button"
-              onClick={() => !visualEditMode && navigate('collection')}
+              copyKey="hero_btn_catalog"
+              onClick={() => navigate('collection')}
               className="y2k-btn-cut inline-flex items-center justify-center gap-2.5 px-8 py-3.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-bold tracking-wide transition-colors whitespace-nowrap cursor-pointer"
             >
-              <span>Үнийн сонголт & Загвар үзэх</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </EditableActionButton>
           ) : (
             storeConfig.instagramUrl && (
               <a
                 href={storeConfig.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => visualEditMode && e.preventDefault()}
                 className="y2k-btn-cut inline-flex items-center justify-center gap-2.5 px-8 py-3.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs sm:text-sm font-bold tracking-wide transition-colors whitespace-nowrap"
               >
                 <MessageCircle className="w-4 h-4 text-[#2E90FA]" />
-                <span>Instagram чатаар захиалах</span>
+                <EditableText copyKey="hero_btn_instagram" as="span" />
               </a>
             )
           )}
@@ -326,7 +330,7 @@ export function HomePage() {
           >
             <span className="y2k-chamfer-core inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#090A0E] text-[#F3F4F6] group-hover:text-white text-xs sm:text-sm font-semibold whitespace-nowrap">
               <Search className="w-4 h-4 text-[#38BDF8]" />
-              <span>Захиалга хянах (Код)</span>
+              <EditableText copyKey="hero_btn_track" as="span" />
             </span>
           </button>
         </div>
@@ -348,9 +352,11 @@ export function HomePage() {
                 <span className="font-mono text-[11px] text-[#38BDF8] tabular-nums">
                   {occ.num}
                 </span>
-                <span className="font-display text-sm sm:text-base font-semibold text-[#F3F4F6] group-hover:text-[#38BDF8] transition-colors whitespace-nowrap">
-                  {occ.label}
-                </span>
+                <EditableText
+                  copyKey={occ.copyKey}
+                  as="span"
+                  className="font-display text-sm sm:text-base font-semibold text-[#F3F4F6] group-hover:text-[#38BDF8] transition-colors whitespace-nowrap"
+                />
                 <ArrowUpRight className="w-3.5 h-3.5 text-[#A1A6B3] group-hover:text-[#38BDF8] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </button>
             ))}
@@ -393,7 +399,7 @@ export function HomePage() {
 
           <button
             type="button"
-            onClick={() => setSelectedPastWork(spotlightWork)}
+            onClick={() => !visualEditMode && setSelectedPastWork(spotlightWork)}
             className="group w-full flex flex-col items-center text-center gap-7 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
           >
             {/* Unique Diagonal-Cut Chamfered Viewport Frame Border Around Photo */}
@@ -478,9 +484,11 @@ export function HomePage() {
               <div className="pt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-mono text-[#A1A6B3]">
                 <span>{spotlightWork.customizationMethod}</span>
                 <Y2KInterlockingRings stroke="#A1A6B3" className="opacity-70" />
-                <span className="text-[#F3F4F6] group-hover:text-[#38BDF8] font-semibold transition-colors">
-                  Дэлгэрэнгүй үзэх →
-                </span>
+                <EditableText
+                  copyKey="made_home_detail_cta"
+                  as="span"
+                  className="text-[#F3F4F6] group-hover:text-[#38BDF8] font-semibold transition-colors"
+                />
               </div>
             </div>
           </button>
@@ -491,12 +499,16 @@ export function HomePage() {
       <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-20 border-t border-[#272A34] text-center">
         <div className="flex flex-col items-center gap-2.5 mb-12">
           <Y2KOrbitalStarSigil width={62} height={36} />
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6]">
-            Хэрхэн хийгддэг вэ?
-          </h2>
-          <p className="font-mono text-xs text-[#A1A6B3] tabular-nums">
-            4 алхамт үйлдвэрлэл / Захиалгаас хүргэлт хүртэл
-          </p>
+          <EditableText
+            copyKey="process_heading"
+            as="h2"
+            className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6]"
+          />
+          <EditableText
+            copyKey="process_subtitle"
+            as="p"
+            className="font-mono text-xs text-[#A1A6B3] tabular-nums"
+          />
         </div>
 
         <div className="relative">
@@ -528,12 +540,16 @@ export function HomePage() {
                 </div>
 
                 <div className="space-y-1">
-                  <p className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]">
-                    {step.title}
-                  </p>
-                  <p className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed">
-                    {step.spec}
-                  </p>
+                  <EditableText
+                    copyKey={step.titleKey}
+                    as="p"
+                    className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]"
+                  />
+                  <EditableText
+                    copyKey={step.specKey}
+                    as="p"
+                    className="text-xs sm:text-sm text-[#A1A6B3] leading-relaxed"
+                  />
                 </div>
               </div>
             ))}
@@ -549,14 +565,18 @@ export function HomePage() {
         <div className="flex flex-col items-center text-center gap-2 mb-10">
           <div className="flex items-center justify-center gap-3">
             <Y2KStarGlyph size={12} color="#F3F4F6" />
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6]">
-              Тооны хөнгөлөлтийн муруй
-            </h2>
+            <EditableText
+              copyKey="curve_heading"
+              as="h2"
+              className="font-display text-2xl sm:text-3xl font-bold text-[#F3F4F6]"
+            />
             <Y2KStarGlyph size={12} color="#F3F4F6" />
           </div>
-          <p className="font-mono text-xs text-[#A1A6B3] tabular-nums">
-            Тоо нэмэгдэх тусам үнэ буурна
-          </p>
+          <EditableText
+            copyKey="curve_subtitle"
+            as="p"
+            className="font-mono text-xs text-[#A1A6B3] tabular-nums"
+          />
         </div>
 
         {/* Unique Open-Sided Sculptural Bracket Border (Top-Left + Bottom-Right Arms, Open Opposite Sides) */}
@@ -597,9 +617,11 @@ export function HomePage() {
             {/* Symmetrical Centered Readouts + Flat Savings Meter */}
             <div className="grid grid-cols-2 sm:grid-cols-3 items-end gap-6 text-center">
               <div>
-                <p className="text-xs font-mono text-[#A1A6B3] tabular-nums">
-                  Захиалгын хэмжээ
-                </p>
+                <EditableText
+                  copyKey="curve_qty_label"
+                  as="p"
+                  className="text-xs font-mono text-[#A1A6B3] tabular-nums"
+                />
                 <div className="flex items-baseline justify-center gap-2 mt-1">
                   <span className="font-display text-4xl sm:text-5xl font-extrabold text-[#F3F4F6] tabular-nums">
                     {effectiveSimQty}
@@ -610,7 +632,7 @@ export function HomePage() {
 
               <div className="col-span-2 sm:col-span-1 order-3 sm:order-none space-y-2 pb-1 sm:pb-2 max-w-xs sm:max-w-none w-full mx-auto">
                 <div className="flex justify-between font-mono text-[11px] text-[#A1A6B3] tabular-nums">
-                  <span>Хэмнэлтийн хүч</span>
+                  <EditableText copyKey="curve_power_label" as="span" />
                   <span className="text-[#38BDF8] font-semibold">{savingsMeterPct}%</span>
                 </div>
                 <div className="grid grid-cols-10 gap-1 h-2">
@@ -629,7 +651,11 @@ export function HomePage() {
               </div>
 
               <div>
-                <p className="text-xs font-mono text-[#A1A6B3]">Идэвхжих хөнгөлөлт</p>
+                <EditableText
+                  copyKey="curve_discount_label"
+                  as="p"
+                  className="text-xs font-mono text-[#A1A6B3]"
+                />
                 <p
                   className={`font-display text-4xl sm:text-5xl font-extrabold tabular-nums mt-1 ${
                     tierResolution.discountPercent > 0 ? 'text-[#38BDF8]' : 'text-[#F3F4F6]'
@@ -637,7 +663,7 @@ export function HomePage() {
                 >
                   {tierResolution.discountPercent > 0
                     ? `-${tierResolution.discountPercent}%`
-                    : 'Суурь'}
+                    : curveBaseLabel}
                 </p>
               </div>
             </div>
@@ -790,9 +816,11 @@ export function HomePage() {
                 />
                 <div className="flex items-center justify-between text-[11px] font-mono text-[#A1A6B3] tabular-nums">
                   <span>
-                    {tierResolution.nextTier
-                      ? `Дараагийн -${tierResolution.nextTier.discountPercent}% шатлалд ${tierResolution.piecesToNextTier} ш дутуу`
-                      : 'Хамгийн дээд бөөний хөнгөлөлт идэвхжсэн'}
+                    {tierResolution.nextTier ? (
+                      `Дараагийн -${tierResolution.nextTier.discountPercent}% шатлалд ${tierResolution.piecesToNextTier} ш дутуу`
+                    ) : (
+                      <EditableText copyKey="curve_max_tier_note" as="span" />
+                    )}
                   </span>
                   <span className="text-[#38BDF8] font-semibold">{effectiveSimQty} ш</span>
                 </div>
@@ -825,7 +853,7 @@ export function HomePage() {
                         isCurrent ? 'text-[#38BDF8]' : 'text-[#F3F4F6]'
                       }`}
                     >
-                      {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : 'Суурь'}
+                      {tier.discountPercent > 0 ? `-${tier.discountPercent}%` : curveBaseLabel}
                     </span>
                   </button>
                 );
@@ -859,20 +887,27 @@ export function HomePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 items-center">
             <div className="flex flex-col items-center gap-3.5">
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-[#F3F4F6]">Чатаар дизайнаа тохирох</p>
-                <p className="font-mono text-xs text-[#A1A6B3] tabular-nums">
-                  Өдөр бүр 10:00 – 20:00
-                </p>
+                <EditableText
+                  copyKey="home_contact_heading"
+                  as="p"
+                  className="text-sm font-semibold text-[#F3F4F6]"
+                />
+                <EditableText
+                  copyKey="home_contact_hours"
+                  as="p"
+                  className="font-mono text-xs text-[#A1A6B3] tabular-nums"
+                />
               </div>
               {storeConfig.instagramUrl && (
                 <a
                   href={storeConfig.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => visualEditMode && e.preventDefault()}
                   className="y2k-btn-cut inline-flex items-center gap-2 px-6 py-2.5 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-bold transition-colors whitespace-nowrap"
                 >
                   <MessageCircle className="w-3.5 h-3.5 text-[#2E90FA]" />
-                  <span>Instagram Чат</span>
+                  <EditableText copyKey="home_contact_btn" as="span" />
                 </a>
               )}
             </div>
@@ -888,7 +923,7 @@ export function HomePage() {
               </div>
               <button
                 type="button"
-                onClick={() => copyValue('acc', storeConfig.bankAccountNumber)}
+                onClick={() => !visualEditMode && copyValue('acc', storeConfig.bankAccountNumber)}
                 className="y2k-chamfer-frame p-[1px] bg-[#272A34] hover:bg-[#38BDF8] transition-colors cursor-pointer"
               >
                 <span className="y2k-chamfer-core inline-flex items-center gap-2 px-5 py-2 text-xs font-mono bg-[#090A0E] text-[#F3F4F6]">
@@ -900,7 +935,7 @@ export function HomePage() {
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5 text-[#38BDF8]" />
-                      <span>Данс хуулах</span>
+                      <EditableText copyKey="home_bank_copy_btn" as="span" />
                     </>
                   )}
                 </span>

@@ -92,7 +92,7 @@ export function MadeWorksCard({
 }
 
 export function MadeWorksPage() {
-  const { pastWorks, setSelectedPastWork, navigate, storeConfig } = useStore();
+  const { pastWorks, setSelectedPastWork, navigate, storeConfig, visualEditMode } = useStore();
   const [selectedOccasion, setSelectedOccasion] = useState<'all' | BulkOccasion>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -238,15 +238,21 @@ export function MadeWorksPage() {
         {/* Bottom Custom Order Prompt */}
         <div className="rounded-3xl bg-[#111319]/90 border border-[#272A34] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5 max-w-xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#38BDF8]">
-              ТАНЫ ДАРААГИЙН ЗАХИАЛГА
-            </p>
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F3F4F6]">
-              Анги эсвэл байгууллагадаа ижил чанартай багц хийлгэх үү?
-            </h2>
-            <p className="text-sm text-[#A1A6B3]">
-              Дизайн, өнгө болон хэмжээгээ Instagram чатаар тохирсны дараа танд зориулсан захиалгын загвар бэлдэж өгнө.
-            </p>
+            <EditableText
+              copyKey="made_cta_kicker"
+              as="p"
+              className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#38BDF8]"
+            />
+            <EditableText
+              copyKey="made_cta_heading"
+              as="h2"
+              className="font-display text-xl sm:text-2xl font-semibold text-[#F3F4F6]"
+            />
+            <EditableText
+              copyKey="made_cta_desc"
+              as="p"
+              className="text-sm text-[#A1A6B3]"
+            />
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {storeConfig.instagramUrl && (
@@ -254,18 +260,19 @@ export function MadeWorksPage() {
                 href={storeConfig.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => visualEditMode && e.preventDefault()}
                 className="inline-flex items-center gap-2 rounded-full px-5 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold whitespace-nowrap transition-colors"
               >
-                <span>Instagram чатаар холбогдох</span>
+                <EditableText copyKey="made_cta_ig_btn" as="span" />
                 <ArrowRight className="w-3.5 h-3.5" />
               </a>
             )}
             <button
               type="button"
-              onClick={() => navigate('sizing')}
+              onClick={() => !visualEditMode && navigate('sizing')}
               className="inline-flex items-center gap-2 rounded-full px-5 py-3 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
             >
-              <span>Хэмжээ шалгах</span>
+              <EditableText copyKey="made_cta_sizing_btn" as="span" />
             </button>
           </div>
         </div>

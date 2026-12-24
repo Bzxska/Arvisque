@@ -119,7 +119,7 @@ export function Navbar() {
           {hasActiveProducts || bulkTotalPieces > 0 ? (
             <button
               type="button"
-              onClick={() => setIsBagOpen(true)}
+              onClick={() => !visualEditMode && setIsBagOpen(true)}
               aria-label={`Захиалгын жагсаалт нээх (${bulkTotalPieces} ширхэг)`}
               className={`col-start-3 row-start-1 sm:row-span-2 justify-self-end self-center inline-flex items-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8] ${
                 bulkTotalPieces > 0
@@ -128,7 +128,7 @@ export function Navbar() {
               }`}
             >
               <ClipboardList className="w-4 h-4 stroke-[1.7] text-[#38BDF8]" />
-              <span className="hidden sm:inline">Захиалга</span>
+              <EditableText copyKey="nav_bag_label" as="span" className="hidden sm:inline" />
               <span
                 data-testid="navbar-bulk-count"
                 className="font-mono text-[11px] font-semibold tabular-nums text-white"
@@ -142,10 +142,11 @@ export function Navbar() {
                 href={storeConfig.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => visualEditMode && e.preventDefault()}
                 className="col-start-3 row-start-1 sm:row-span-2 justify-self-end self-center inline-flex items-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold bg-[#111319]/85 border border-[#272A34] hover:border-[#38BDF8]/70 text-[#F3F4F6] hover:text-white transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-[#38BDF8]" />
-                <span className="hidden sm:inline">Instagram</span>
+                <EditableText copyKey="nav_instagram_label" as="span" className="hidden sm:inline" />
               </a>
             )
           )}
@@ -213,8 +214,8 @@ export function Navbar() {
                   />
                 )}
                 <Icon className="w-[18px] h-[18px] stroke-[1.8]" />
-                <span className="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">
-                  {item.mobileLabel}
+                <span className="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap truncate max-w-[68px]">
+                  <EditableText copyKey={item.copyKey} as="span" />
                 </span>
               </button>
             );

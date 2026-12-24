@@ -14,6 +14,7 @@ export function CollectionPage() {
     bulkTotals,
     setIsBagOpen,
     navigate,
+    visualEditMode,
   } = useStore();
   const [selectedCategory, setSelectedCategory] = useState<string>('Бүгд');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -86,30 +87,35 @@ export function CollectionPage() {
         {/* If Studio Has Not Posted Specific Custom Products Yet */}
         {activeProducts.length === 0 ? (
           <div className="max-w-2xl mx-auto rounded-3xl editorial-glass brutalist-glow p-8 sm:p-12 text-center space-y-5">
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F3F4F6]">
-              Тусгай захиалгын загвар энд нэмэгдэнэ
-            </h2>
-            <p className="text-sm text-[#A1A6B3] leading-relaxed max-w-lg mx-auto">
-              Манай студи бэлэн дэлгүүрийн бараа зардаггүй. Та Instagram чатаар загвараа тохирсны дараа админ танд зориулсан захиалгын загварыг энд нэмж, та тоо ширхэг болон хэмжээгээ оруулна.
-            </p>
+            <EditableText
+              copyKey="collection_no_products_title"
+              as="h2"
+              className="font-display text-xl sm:text-2xl font-semibold text-[#F3F4F6]"
+            />
+            <EditableText
+              copyKey="collection_no_products_desc"
+              as="p"
+              className="text-sm text-[#A1A6B3] leading-relaxed max-w-lg mx-auto"
+            />
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               {storeConfig.instagramUrl && (
                 <a
                   href={storeConfig.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => visualEditMode && e.preventDefault()}
                   className="inline-flex items-center gap-2 rounded-full px-6 py-3 bg-[#F3F4F6] hover:bg-white text-[#090A0E] text-xs font-semibold transition-colors"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Instagram чатаар холбогдох</span>
+                  <EditableText copyKey="collection_no_products_ig_btn" as="span" />
                 </a>
               )}
               <button
                 type="button"
-                onClick={() => navigate('made')}
+                onClick={() => !visualEditMode && navigate('made')}
                 className="inline-flex items-center gap-2 rounded-full px-6 py-3 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-medium transition-colors cursor-pointer"
               >
-                <span>Өмнөх бүтээлүүдийг үзэх</span>
+                <EditableText copyKey="collection_no_products_made_btn" as="span" />
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
