@@ -1,12 +1,29 @@
-import React, { useEffect, useState } from 'react';
-import { LogIn, Mail, Plus, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Database,
+  Download,
+  LogIn,
+  Mail,
+  Plus,
+  Save,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  UserPlus,
+} from 'lucide-react';
 import { BOOTSTRAP_ADMIN_EMAILS, DEFAULT_BULK_TIERS, OWNER_EMAIL } from '../../data/defaults';
+import { activeFirebaseProject } from '../../lib/firebase';
 import {
   addAdminEmail,
   addDelegatedAdmin,
+  exportDatabaseBackup,
+  importDatabaseBackup,
   removeAdminEmail,
   removeDelegatedAdmin,
   saveStoreConfig,
+  type DatabaseBackupPayload,
+  type DatabaseImportSummary,
 } from '../../lib/firestoreService';
 import { formatMnt, isValidEmail } from '../../utils/storeLogic';
 import type {
@@ -35,7 +52,12 @@ export function AdminSettingsTab({
     leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
   });
   const [saving, setSaving] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<'pricing' | 'promos'>('pricing');
+  const [settingsSection, setSettingsSection] = useState<'pricing' | 'promos' | 'migration'>('pricing');
+  const [exportingDb, setExportingDb] = useState(false);
+  const [importingDb, setImportingDb] = useState(false);
+  const [migrationStatus, setMigrationStatus] = useState('');
+  const [importResult, setImportResult] = useState<DatabaseImportSummary | null>(null);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
 
   // New promo form
   const [promoCode, setPromoCode] = useState('');
@@ -168,6 +190,77 @@ export function AdminSettingsTab({
     }
   };
 
+  const handleExportDatabase = async () => {
+    setExportingDb(true);
+    setMigrationStatus('Бүх цуглуулгын өгөгдлийг уншиж байна...');
+    try {
+      const payload = await exportDatabaseBackup(
+        activeFirebaseProject.projectId,
+        activeFirebaseProject.databaseId
+      );
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `arvisque-db-${activeFirebaseProject.projectId}-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      const totalDocs =
+        (payload.storeConfig ? 1 : 0) +
+        payload.products.length +
+        payload.pastWorks.length +
+        payload.bulkOrders.length +
+        payload.orders.length +
+        payload.admins.length +
+        payload.adminEmails.length;
+      setMigrationStatus(
+        `Амжилттай татлаа: ${totalDocs} бичлэг (Загвар ${payload.products.length}, Бүтээл ${payload.pastWorks.length}, Захиалга ${payload.bulkOrders.length + payload.orders.length}).`
+      );
+      showToast('Өгөгдлийн сангийн нөөц файлыг татлаа.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Өгөгдөл татахад алдаа гарлаа.';
+      setMigrationStatus(msg);
+      showToast(msg);
+    } finally {
+      setExportingDb(false);
+    }
+  };
+
+  const handleImportDatabaseFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingDb(true);
+    setImportResult(null);
+    setMigrationStatus('JSON файлыг шалгаж байна...');
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as DatabaseBackupPayload;
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.schemaVersion !== 'number') {
+        throw new Error('Буруу форматын нөөц файл байна.');
+      }
+      const summary = await importDatabaseBackup(parsed, (msg) => setMigrationStatus(msg));
+      setImportResult(summary);
+      setMigrationStatus(
+        summary.errors.length === 0
+          ? 'Бүх өгөгдөл шинэ өгөгдлийн сан руу амжилттай шилжлээ.'
+          : `Өгөгдөл шилжлээ (${summary.errors.length} анхааруулга гарсан).`
+      );
+      showToast('Өгөгдлийн сангийн мэдээллийг амжилттай орууллаа.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Импорт хийхэд алдаа гарлаа.';
+      setMigrationStatus(msg);
+      showToast(msg);
+    } finally {
+      setImportingDb(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Sub-Section Switcher */}
@@ -194,6 +287,17 @@ export function AdminSettingsTab({
             }`}
           >
             Промо кодууд ({draft.promoCodes.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsSection('migration')}
+            className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              settingsSection === 'migration'
+                ? 'bg-[#2E90FA] text-white font-semibold'
+                : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
+            }`}
+          >
+            Өгөгдөл шилжүүлэх
           </button>
         </div>
       </div>
@@ -526,6 +630,106 @@ export function AdminSettingsTab({
           )}
         </div>
       </section>
+      )}
+
+      {/* Database Backup & Cross-Project Migration */}
+      {settingsSection === 'migration' && (
+        <section className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-5 text-xs">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#272A34] pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#090A0E] border border-[#272A34] flex items-center justify-center shrink-0">
+                <Database className="w-4 h-4 text-[#38BDF8]" />
+              </div>
+              <div>
+                <h3 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]">
+                  Өгөгдлийн сан нөөцлөх & Шилжүүлэх
+                </h3>
+                <p className="text-[#A1A6B3] mt-0.5">
+                  Бүх загвар, бүтээсэн ажил, захиалга, тохиргоо болон админ бүртгэлийг JSON файлаар татаж өөр Firebase төсөл рүү шилжүүлнэ.
+                </p>
+              </div>
+            </div>
+            <div className="rounded-lg bg-[#090A0E] border border-[#272A34] px-3 py-2 font-mono text-[11px] text-[#A1A6B3]">
+              Төсөл: <span className="text-[#38BDF8] font-semibold">{activeFirebaseProject.projectId}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-xl bg-[#090A0E] border border-[#272A34] p-4 space-y-3">
+              <div>
+                <p className="font-semibold text-[#F3F4F6] text-sm">1. Одоогийн өгөгдлийг татах (Export)</p>
+                <p className="text-[#A1A6B3] mt-1 leading-relaxed">
+                  Одоо холбогдсон <span className="font-mono text-[#F3F4F6]">{activeFirebaseProject.projectId}</span> өгөгдлийн сангийн бүх мэдээллийг нэг JSON файл болгон компьютертээ хадгална.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={exportingDb || importingDb}
+                onClick={() => void handleExportDatabase()}
+                className="w-full rounded-lg inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] font-semibold cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>{exportingDb ? 'Татаж байна...' : 'Бүх өгөгдөл татах (Export JSON)'}</span>
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-[#090A0E] border border-[#272A34] p-4 space-y-3">
+              <div>
+                <p className="font-semibold text-[#F3F4F6] text-sm">2. Шинэ сан руу оруулах (Import)</p>
+                <p className="text-[#A1A6B3] mt-1 leading-relaxed">
+                  Шинэ төсөл рүү шилжсэний дараа өмнө нь татсан JSON файлаа сонгож бүх мэдээлэл болон захиалгын хяналтын кодуудыг сэргээнэ.
+                </p>
+              </div>
+              <input
+                ref={importFileRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={(e) => void handleImportDatabaseFile(e)}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={exportingDb || importingDb}
+                onClick={() => importFileRef.current?.click()}
+                className="w-full rounded-lg inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-[#2E90FA] hover:bg-[#38BDF8] disabled:opacity-50 text-white font-semibold cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{importingDb ? 'Оруулж байна...' : 'JSON файлаас оруулах (Import)'}</span>
+              </button>
+            </div>
+          </div>
+
+          {migrationStatus && (
+            <div className="rounded-xl bg-[#090A0E] border border-[#272A34] px-4 py-3 text-[#F3F4F6] font-mono text-[11px]">
+              {migrationStatus}
+            </div>
+          )}
+
+          {importResult && (
+            <div className="rounded-xl bg-[#090A0E] border border-emerald-500/35 p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-emerald-300 font-semibold">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Шилжүүлгийн дүн ({activeFirebaseProject.projectId})</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px] text-[#A1A6B3]">
+                <div>Тохиргоо: <span className="text-[#F3F4F6]">{importResult.storeConfig ? 'Тийм' : 'Үгүй'}</span></div>
+                <div>Загвар: <span className="text-[#F3F4F6]">{importResult.products}</span></div>
+                <div>Бүтээл: <span className="text-[#F3F4F6]">{importResult.pastWorks}</span></div>
+                <div>Бөөний захиалга: <span className="text-[#F3F4F6]">{importResult.bulkOrders}</span></div>
+                <div>Өмнөх захиалга: <span className="text-[#F3F4F6]">{importResult.orders}</span></div>
+                <div>Админ (UID): <span className="text-[#F3F4F6]">{importResult.admins}</span></div>
+                <div>Админ (И-мэйл): <span className="text-[#F3F4F6]">{importResult.adminEmails}</span></div>
+              </div>
+              {importResult.errors.length > 0 && (
+                <div className="pt-2 border-t border-[#272A34] space-y-1 text-red-300 font-mono text-[11px] max-h-36 overflow-y-auto">
+                  {importResult.errors.map((err, i) => (
+                    <p key={i}>{err}</p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

@@ -78,6 +78,7 @@ export function AdminDashboard() {
     firestoreProducts,
     firestorePastWorks,
     storeConfig,
+    brandName,
     showToast,
   } = useStore();
 
@@ -319,7 +320,7 @@ export function AdminDashboard() {
 
           <div className="space-y-2">
             <p className="text-[11px] font-mono tracking-[0.16em] text-[#38BDF8]">
-              ARVISQUE · Бөөний удирдлага
+              {brandName} · Бөөний удирдлага
             </p>
             <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#F3F4F6]">
               Админ удирдлагын самбар
@@ -440,7 +441,7 @@ export function AdminDashboard() {
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-mono text-[#38BDF8] tracking-wide">
-              ARVISQUE Studio
+              {brandName}
             </p>
             <p className="font-display text-sm font-bold text-[#F3F4F6]">
               Админ самбар

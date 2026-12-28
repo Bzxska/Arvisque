@@ -1,12 +1,12 @@
 {
-  "projectId": "vesquex-2b51f",
-  "appId": "1:647491884547:web:8f1708f9675f5557b7a036",
-  "apiKey": "AIzaSyD9AfLWF-r2qTxhCIPO7ObW4sfuzV82Uzk",
-  "authDomain": "vesquex-2b51f.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-2fe38bd5-e29e-46e8-aa23-9d103ce30007",
-  "storageBucket": "vesquex-2b51f.firebasestorage.app",
-  "messagingSenderId": "647491884547",
+  "projectId": "arvisque",
+  "appId": "1:1071034999909:web:ba3e67b545e1f15504128c",
+  "apiKey": "AIzaSyCTddDC8AHntCznznX0twPwIWexhRuckjA",
+  "authDomain": "arvisque.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-arvisque-da49a6be-9713-4a8c-8813-bba18342d0bc",
+  "storageBucket": "arvisque.firebasestorage.app",
+  "messagingSenderId": "1071034999909",
   "measurementId": "",
-  "oAuthClientId": "647491884547-h3u819cj1lnjtf5r68ef4jgddi5ta5b4.apps.googleusercontent.com",
+  "oAuthClientId": "1071034999909-25s1jbullee5n1buim9r2mp58po01m3f.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

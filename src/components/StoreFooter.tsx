@@ -5,7 +5,7 @@ import { EditableText } from './EditableText';
 import { Y2KInterlockingRings, Y2KStarGlyph } from './SpaceY2KBackdrop';
 
 export function StoreFooter() {
-  const { navigate, products, setIsTrackingOpen, storeConfig, visualEditMode } = useStore();
+  const { navigate, products, setIsTrackingOpen, storeConfig, brandName, visualEditMode } = useStore();
   const hasActiveProducts = products.some((p) => p.active);
 
   return (
@@ -22,7 +22,7 @@ export function StoreFooter() {
             <div className="h-9 sm:h-10 w-auto flex items-center justify-center">
               <img
                 src={BRAND_ASSETS.wordmark}
-                alt="ARVISQUE"
+                alt={brandName}
                 referrerPolicy="no-referrer"
                 className="h-full w-auto object-contain select-none"
               />

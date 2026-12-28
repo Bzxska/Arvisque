@@ -249,7 +249,7 @@ export const DEFAULT_COPY: Record<string, string> = {
 
   // Home — Hero
   hero_eyebrow: 'Хувцас Захиалга',
-  hero_title: 'Arvisque Mongolia',
+  hero_title: 'Arvisque Clothing',
   hero_desc: 'Загвараа сонгоод чатаар тохирч, захиалгын явцаа эндээс шууд хянаарай.',
   hero_btn_catalog: 'Үнийн сонголт & Загвар үзэх',
   hero_btn_instagram: 'Instagram чатаар захиалах',

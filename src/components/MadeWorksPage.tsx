@@ -203,7 +203,16 @@ export function MadeWorksPage() {
         </div>
 
         {/* Portfolio Grid */}
-        {filteredWorks.length === 0 ? (
+        {activeWorks.length === 0 ? (
+          <div className="rounded-3xl bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-14 text-center space-y-3">
+            <p className="text-base font-medium text-[#F4F4F6]">
+              Одоогоор нийтлэгдсэн бүтээл алга байна.
+            </p>
+            <p className="text-sm text-[#A1A6B3]">
+              Админ самбараас бүтээсэн ажлуудаа нэмэхэд энд шууд шинэчлэгдэн харагдана.
+            </p>
+          </div>
+        ) : filteredWorks.length === 0 ? (
           <div className="rounded-3xl bg-[#111319]/85 backdrop-blur-md border border-[#272A34] p-14 text-center space-y-4">
             <p className="text-base font-medium text-[#F4F4F6]">
               Таны шүүлтүүрт тохирох бүтээл олдсонгүй.

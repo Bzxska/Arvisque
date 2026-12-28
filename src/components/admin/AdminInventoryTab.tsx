@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  Database,
   Edit3,
   Eraser,
   Grid,
@@ -24,7 +23,6 @@ import {
   createOrUpdateProduct,
   deleteProductById,
   saveStoreConfig,
-  seedSampleCatalog,
   updateProductStockInline,
 } from '../../lib/firestoreService';
 import {
@@ -141,7 +139,6 @@ export function AdminInventoryTab({
   const [search, setSearch] = useState(externalSearch || '');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
-  const [seeding, setSeeding] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   React.useEffect(() => {
@@ -195,18 +192,6 @@ export function AdminInventoryTab({
     }
     return Array.from(set);
   }, [firestoreProducts]);
-
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      await seedSampleCatalog();
-      showToast('Жишээ 5 бөөний суурь загвар болон тохиргоог Firestore-д амжилттай үүсгэлээ!');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Жишээ өгөгдөл үүсгэхэд алдаа гарлаа.');
-    } finally {
-      setSeeding(false);
-    }
-  };
 
   // --- Category Manager Handlers ---
   const saveCategories = async (nextCategories: string[]) => {
@@ -554,29 +539,6 @@ export function AdminInventoryTab({
           </p>
         </div>
       </div>
-      {/* Empty Database One-Click Seeding Banner */}
-      {firestoreProducts.length === 0 && (
-        <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-[#F3F4F6]">
-              Firestore бүтээгдэхүүний сан одоогоор хоосон байна
-            </p>
-            <p className="text-xs text-[#A1A6B3]">
-              Нэг товчоор ARVISQUE-ийн 5 бөөний суурь загвар болон анхдагч тохиргоог өгөгдлийн санд үүсгэж эхэлнэ үү.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={seeding}
-            onClick={handleSeed}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer"
-          >
-            <Database className="w-4 h-4" />
-            <span>{seeding ? 'Үүсгэж байна...' : 'Суурь загварын сан үүсгэх (5 загвар)'}</span>
-          </button>
-        </div>
-      )}
-
       {/* Unified Toolbar */}
       <div className="rounded-2xl bg-[#111319]/92 backdrop-blur-md border border-[#272A34] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-2">

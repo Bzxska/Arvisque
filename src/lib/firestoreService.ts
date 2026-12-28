@@ -22,8 +22,6 @@ import {
   DEFAULT_CUSTOMIZATION_OPTIONS,
   DEFAULT_GARMENT_COLORS,
   DEFAULT_STORE_CONFIG,
-  SAMPLE_PAST_WORKS,
-  SAMPLE_PRODUCTS,
 } from '../data/defaults';
 import {
   applyStockDeltaToProduct,
@@ -33,7 +31,6 @@ import {
   extractOrderTimestampMs,
   formatSizeBreakdownText,
   NO_SIZE_KEY,
-  replaceLegacyBrandText,
 } from '../utils/storeLogic';
 import type {
   AdminEmailInvite,
@@ -61,10 +58,10 @@ export function subscribeProducts(
         return {
           ...raw,
           id: d.id,
-          name: replaceLegacyBrandText(raw.name || ''),
-          description: replaceLegacyBrandText(raw.description || ''),
-          fabricSpec: replaceLegacyBrandText(raw.fabricSpec || ''),
-          dropTag: replaceLegacyBrandText(raw.dropTag || ''),
+          name: raw.name || '',
+          description: raw.description || '',
+          fabricSpec: raw.fabricSpec || '',
+          dropTag: raw.dropTag || '',
           minOrderQty: typeof raw.minOrderQty === 'number' && raw.minOrderQty >= 1 ? raw.minOrderQty : 1,
           availableColors:
             Array.isArray(raw.availableColors) && raw.availableColors.length > 0
@@ -102,91 +99,39 @@ export function subscribeStoreConfig(
     (snap) => {
       if (snap.exists()) {
         const raw = snap.data() as Partial<StoreConfig>;
-        // If legacy retail config has not migrated to bulk studio yet, prefer new bulk studio copy defaults
-        const isBulkMigrated = Array.isArray(raw.bulkDiscountTiers) && raw.bulkDiscountTiers.length > 0;
-        const mergedCopy = isBulkMigrated && raw.copy
-          ? { ...DEFAULT_STORE_CONFIG.copy, ...raw.copy }
-          : { ...DEFAULT_STORE_CONFIG.copy };
-        const normalizedCopy: Record<string, string> = {};
-        for (const [k, v] of Object.entries(mergedCopy)) {
-          normalizedCopy[k] = typeof v === 'string' ? replaceLegacyBrandText(v) : v;
-        }
-        if (
-          normalizedCopy.hero_title === 'Захиалгат Хувцас & Явц Хянах' ||
-          normalizedCopy.hero_title === 'Хувцас Захиалга' ||
-          normalizedCopy.hero_title === 'Zyvesque Mongolia'
-        ) {
-          normalizedCopy.hero_title = DEFAULT_STORE_CONFIG.copy.hero_title;
-        }
-        if (
-          normalizedCopy.hero_desc ===
-          'Тоо ширхгээс хамаарсан үнийн сонголтоо харж захиалгаа бүртгүүлээд, дизайнаа манай багтай чатаар тохирч, үйлдвэрлэлийн явцаа энэ вэбээр хянаарай.'
-        ) {
-          normalizedCopy.hero_desc = DEFAULT_STORE_CONFIG.copy.hero_desc;
-        }
-        const normalizedPromos = (
-          Array.isArray(raw.promoCodes) ? raw.promoCodes : DEFAULT_STORE_CONFIG.promoCodes
-        ).map((p) => ({
-          ...p,
-          code: replaceLegacyBrandText(p.code || ''),
-        }));
-        const normalizedBlocks = (Array.isArray(raw.customBlocks) ? raw.customBlocks : []).map(
-          (b) => ({
-            ...b,
-            text: replaceLegacyBrandText(b.text || ''),
-          })
-        );
-        const rawAccountCompact = String(raw.bankAccountNumber || '').replace(/\s+/g, '');
-        const isLegacyPlaceholderBank = rawAccountCompact === '' || rawAccountCompact === '5021489210';
         onData({
           ...DEFAULT_STORE_CONFIG,
           ...raw,
-          bankName: isLegacyPlaceholderBank
-            ? DEFAULT_STORE_CONFIG.bankName
-            : raw.bankName || DEFAULT_STORE_CONFIG.bankName,
-          bankAccountNumber: isLegacyPlaceholderBank
-            ? DEFAULT_STORE_CONFIG.bankAccountNumber
-            : raw.bankAccountNumber || DEFAULT_STORE_CONFIG.bankAccountNumber,
-          bankAccountHolder: replaceLegacyBrandText(
-            raw.bankAccountHolder ?? DEFAULT_STORE_CONFIG.bankAccountHolder
-          ),
-          transferInstructions: isBulkMigrated
-            ? replaceLegacyBrandText(
-                raw.transferInstructions ?? DEFAULT_STORE_CONFIG.transferInstructions
-              )
-            : DEFAULT_STORE_CONFIG.transferInstructions,
-          instagramUrl: replaceLegacyBrandText(
-            raw.instagramUrl ?? DEFAULT_STORE_CONFIG.instagramUrl
-          ),
-          contactEmail: replaceLegacyBrandText(
-            raw.contactEmail ?? DEFAULT_STORE_CONFIG.contactEmail
-          ),
-          copy: normalizedCopy,
+          bankName: raw.bankName ?? DEFAULT_STORE_CONFIG.bankName,
+          bankAccountNumber: raw.bankAccountNumber ?? DEFAULT_STORE_CONFIG.bankAccountNumber,
+          bankAccountHolder: raw.bankAccountHolder ?? DEFAULT_STORE_CONFIG.bankAccountHolder,
+          transferInstructions:
+            raw.transferInstructions ?? DEFAULT_STORE_CONFIG.transferInstructions,
+          instagramUrl: raw.instagramUrl ?? DEFAULT_STORE_CONFIG.instagramUrl,
+          contactPhone: raw.contactPhone ?? DEFAULT_STORE_CONFIG.contactPhone,
+          contactEmail: raw.contactEmail ?? DEFAULT_STORE_CONFIG.contactEmail,
+          copy: raw.copy ? { ...DEFAULT_STORE_CONFIG.copy, ...raw.copy } : { ...DEFAULT_STORE_CONFIG.copy },
           visualStyles: raw.visualStyles ?? {},
-          customBlocks: normalizedBlocks,
+          customBlocks: Array.isArray(raw.customBlocks) ? raw.customBlocks : [],
           categories: Array.isArray(raw.categories) ? raw.categories : DEFAULT_STORE_CONFIG.categories,
-          promoCodes: normalizedPromos,
+          promoCodes: Array.isArray(raw.promoCodes) ? raw.promoCodes : DEFAULT_STORE_CONFIG.promoCodes,
           sizeCharts: {
             ...DEFAULT_STORE_CONFIG.sizeCharts,
             ...(raw.sizeCharts || {}),
           },
           bulkDiscountTiers:
             Array.isArray(raw.bulkDiscountTiers) && raw.bulkDiscountTiers.length > 0
-              ? raw.bulkDiscountTiers.map((t, idx) =>
-                  idx === 0 && t.minQty === 15 && t.discountPercent === 0 && t.label === '15–29 ш'
-                    ? { ...t, minQty: 1, label: '1–29 ш' }
-                    : t
-                )
+              ? raw.bulkDiscountTiers
               : DEFAULT_BULK_TIERS,
           depositPercent:
             typeof raw.depositPercent === 'number'
               ? raw.depositPercent
               : DEFAULT_STORE_CONFIG.depositPercent,
           defaultMoq:
-            typeof raw.defaultMoq === 'number' && raw.defaultMoq !== 15
+            typeof raw.defaultMoq === 'number'
               ? raw.defaultMoq
               : DEFAULT_STORE_CONFIG.defaultMoq,
-          leadTimeText: raw.leadTimeText || DEFAULT_STORE_CONFIG.leadTimeText,
+          leadTimeText: raw.leadTimeText ?? DEFAULT_STORE_CONFIG.leadTimeText,
         });
       } else {
         onData(DEFAULT_STORE_CONFIG);
@@ -326,21 +271,6 @@ export async function deleteProductById(productId: string): Promise<void> {
   }
 }
 
-export async function seedSampleCatalog(): Promise<void> {
-  for (const item of SAMPLE_PRODUCTS) {
-    await createOrUpdateProduct(item, true);
-  }
-  const configRef = doc(db, 'storeConfig', 'main');
-  try {
-    const snap = await getDoc(configRef);
-    if (!snap.exists()) {
-      await saveStoreConfig(DEFAULT_STORE_CONFIG);
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'storeConfig/main');
-  }
-}
-
 // --- Past Works Portfolio Service (/pastWorks) ---
 
 export function subscribePastWorks(
@@ -356,11 +286,11 @@ export function subscribePastWorks(
         return {
           ...raw,
           id: d.id,
-          title: replaceLegacyBrandText(raw.title || ''),
-          clientName: replaceLegacyBrandText(raw.clientName || ''),
-          garmentSummary: replaceLegacyBrandText(raw.garmentSummary || ''),
-          customizationMethod: replaceLegacyBrandText(raw.customizationMethod || ''),
-          description: replaceLegacyBrandText(raw.description || ''),
+          title: raw.title || '',
+          clientName: raw.clientName || '',
+          garmentSummary: raw.garmentSummary || '',
+          customizationMethod: raw.customizationMethod || '',
+          description: raw.description || '',
           galleryImages: Array.isArray(raw.galleryImages) ? raw.galleryImages : [],
         };
       });
@@ -426,12 +356,6 @@ export async function deletePastWorkById(workId: string): Promise<void> {
     await deleteDoc(doc(db, 'pastWorks', workId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `pastWorks/${workId}`);
-  }
-}
-
-export async function seedSamplePastWorks(): Promise<void> {
-  for (const item of SAMPLE_PAST_WORKS) {
-    await createOrUpdatePastWork(item, true);
   }
 }
 
@@ -1036,4 +960,520 @@ export async function removeAdminEmail(docId: string): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `adminEmails/${docId}`);
   }
+}
+
+// --- Full Database Export / Import (Cross-Project Migration) ---
+
+export interface DatabaseBackupDoc {
+  id: string;
+  data: Record<string, unknown>;
+}
+
+export interface DatabaseBackupPayload {
+  schemaVersion: number;
+  exportedAt: string;
+  sourceProjectId: string;
+  sourceDatabaseId: string;
+  storeConfig: Record<string, unknown> | null;
+  products: DatabaseBackupDoc[];
+  pastWorks: DatabaseBackupDoc[];
+  bulkOrders: DatabaseBackupDoc[];
+  orders: DatabaseBackupDoc[];
+  admins: DatabaseBackupDoc[];
+  adminEmails: DatabaseBackupDoc[];
+}
+
+export interface DatabaseImportSummary {
+  storeConfig: boolean;
+  products: number;
+  pastWorks: number;
+  bulkOrders: number;
+  orders: number;
+  admins: number;
+  adminEmails: number;
+  errors: string[];
+}
+
+function serializeFirestoreValue(value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'object') {
+    const maybeTs = value as { toDate?: () => Date; seconds?: number; nanoseconds?: number };
+    if (typeof maybeTs.toDate === 'function') {
+      try {
+        return maybeTs.toDate().toISOString();
+      } catch {
+        return null;
+      }
+    }
+    if (Array.isArray(value)) {
+      return value.map((item) => serializeFirestoreValue(item));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = serializeFirestoreValue(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+export async function exportDatabaseBackup(
+  sourceProjectId: string,
+  sourceDatabaseId: string
+): Promise<DatabaseBackupPayload> {
+  const [configSnap, productsSnap, pastWorksSnap, bulkOrdersSnap, ordersSnap, adminsSnap, adminEmailsSnap] =
+    await Promise.all([
+      getDoc(doc(db, 'storeConfig', 'main')).catch(() => null),
+      getDocs(query(collection(db, 'products'), limit(500))),
+      getDocs(query(collection(db, 'pastWorks'), limit(500))),
+      getDocs(query(collection(db, 'bulkOrders'), limit(500))),
+      getDocs(query(collection(db, 'orders'), limit(500))),
+      getDocs(query(collection(db, 'admins'), limit(200))),
+      getDocs(query(collection(db, 'adminEmails'), limit(200))),
+    ]);
+
+  return {
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    sourceProjectId,
+    sourceDatabaseId,
+    storeConfig:
+      configSnap && configSnap.exists()
+        ? (serializeFirestoreValue(configSnap.data()) as Record<string, unknown>)
+        : null,
+    products: productsSnap.docs.map((d) => ({
+      id: d.id,
+      data: serializeFirestoreValue(d.data()) as Record<string, unknown>,
+    })),
+    pastWorks: pastWorksSnap.docs.map((d) => ({
+      id: d.id,
+      data: serializeFirestoreValue(d.data()) as Record<string, unknown>,
+    })),
+    bulkOrders: bulkOrdersSnap.docs.map((d) => ({
+      id: d.id,
+      data: serializeFirestoreValue(d.data()) as Record<string, unknown>,
+    })),
+    orders: ordersSnap.docs.map((d) => ({
+      id: d.id,
+      data: serializeFirestoreValue(d.data()) as Record<string, unknown>,
+    })),
+    admins: adminsSnap.docs.map((d) => ({
+      id: d.id,
+      data: serializeFirestoreValue(d.data()) as Record<string, unknown>,
+    })),
+    adminEmails: adminEmailsSnap.docs.map((d) => ({
+      id: d.id,
+      data: serializeFirestoreValue(d.data()) as Record<string, unknown>,
+    })),
+  };
+}
+
+function sanitizeAddress(raw: unknown) {
+  const addr = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return {
+    city: String(addr.city || 'Улаанбаатар').trim().slice(0, 80) || 'Улаанбаатар',
+    district: String(addr.district || '-').trim().slice(0, 80) || '-',
+    khoroo: String(addr.khoroo || '-').trim().slice(0, 80) || '-',
+    building: String(addr.building || '-').trim().slice(0, 120) || '-',
+    apartment: String(addr.apartment || '-').trim().slice(0, 80) || '-',
+    extraNote: String(addr.extraNote || '').trim().slice(0, 300),
+  };
+}
+
+export async function importDatabaseBackup(
+  backup: DatabaseBackupPayload,
+  onProgress?: (statusText: string) => void
+): Promise<DatabaseImportSummary> {
+  const summary: DatabaseImportSummary = {
+    storeConfig: false,
+    products: 0,
+    pastWorks: 0,
+    bulkOrders: 0,
+    orders: 0,
+    admins: 0,
+    adminEmails: 0,
+    errors: [],
+  };
+
+  // 1. Store Config
+  if (backup.storeConfig && typeof backup.storeConfig === 'object') {
+    onProgress?.('Дэлгүүрийн тохиргоог хуулж байна...');
+    try {
+      const merged: StoreConfig = {
+        ...DEFAULT_STORE_CONFIG,
+        ...(backup.storeConfig as Partial<StoreConfig>),
+      };
+      await saveStoreConfig(merged);
+      summary.storeConfig = true;
+    } catch (err) {
+      summary.errors.push(`storeConfig/main: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // 2. Products
+  if (Array.isArray(backup.products)) {
+    for (let i = 0; i < backup.products.length; i++) {
+      const entry = backup.products[i];
+      const safeId = String(entry.id || `prod-${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+      if (!safeId) continue;
+      onProgress?.(`Загварууд хуулж байна (${i + 1}/${backup.products.length})...`);
+      try {
+        const existing = await getDoc(doc(db, 'products', safeId));
+        const raw = (entry.data || {}) as Partial<Product>;
+        await createOrUpdateProduct(
+          {
+            id: safeId,
+            sku: String(raw.sku || safeId),
+            name: String(raw.name || 'Загвар'),
+            category: String(raw.category || 'Бусад'),
+            price: Number(raw.price) || 0,
+            featured: Boolean(raw.featured),
+            displayOrder: Number(raw.displayOrder) || i,
+            active: raw.active !== false,
+            dropTag: raw.dropTag || '',
+            fabricSpec: String(raw.fabricSpec || ''),
+            description: String(raw.description || ''),
+            sizes: Array.isArray(raw.sizes) && raw.sizes.length ? raw.sizes : [NO_SIZE_KEY],
+            sizeStock: raw.sizeStock && typeof raw.sizeStock === 'object' ? raw.sizeStock : {},
+            totalStock: Number(raw.totalStock) || 0,
+            imageUrl: String(raw.imageUrl || ''),
+            galleryImages: Array.isArray(raw.galleryImages) ? raw.galleryImages : [],
+            customSizeChart: raw.customSizeChart ?? null,
+            minOrderQty: typeof raw.minOrderQty === 'number' && raw.minOrderQty >= 1 ? raw.minOrderQty : 1,
+            availableColors: Array.isArray(raw.availableColors) ? raw.availableColors : DEFAULT_GARMENT_COLORS,
+            customizationOptions: Array.isArray(raw.customizationOptions)
+              ? raw.customizationOptions
+              : DEFAULT_CUSTOMIZATION_OPTIONS,
+            priceTiers: Array.isArray(raw.priceTiers) ? raw.priceTiers : [],
+          },
+          !existing.exists()
+        );
+        summary.products += 1;
+      } catch (err) {
+        summary.errors.push(`products/${safeId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  // 3. Past Works
+  if (Array.isArray(backup.pastWorks)) {
+    for (let i = 0; i < backup.pastWorks.length; i++) {
+      const entry = backup.pastWorks[i];
+      const safeId = String(entry.id || `pw-${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+      if (!safeId) continue;
+      onProgress?.(`Бүтээсэн ажлууд хуулж байна (${i + 1}/${backup.pastWorks.length})...`);
+      try {
+        const existing = await getDoc(doc(db, 'pastWorks', safeId));
+        const raw = (entry.data || {}) as Partial<PastWork>;
+        await createOrUpdatePastWork(
+          {
+            id: safeId,
+            title: String(raw.title || 'Захиалгат бүтээл'),
+            clientName: String(raw.clientName || 'Байгууллага'),
+            occasion: raw.occasion || 'other',
+            garmentSummary: String(raw.garmentSummary || 'Бөөний хувцас'),
+            customizationMethod: String(raw.customizationMethod || 'Хатгамал & Хэвлэл'),
+            quantityProduced: Number(raw.quantityProduced) || 1,
+            yearLabel: String(raw.yearLabel || '2026'),
+            description: String(raw.description || ''),
+            imageUrl: String(raw.imageUrl || ''),
+            galleryImages: Array.isArray(raw.galleryImages) ? raw.galleryImages : [],
+            baseProductId: String(raw.baseProductId || ''),
+            featured: Boolean(raw.featured),
+            active: raw.active !== false,
+            displayOrder: Number(raw.displayOrder) || i,
+          },
+          !existing.exists()
+        );
+        summary.pastWorks += 1;
+      } catch (err) {
+        summary.errors.push(`pastWorks/${safeId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  // 4. Bulk Orders + Tracking Indexes
+  const validBulkStatuses: BulkOrderStatus[] = [
+    'quote_requested',
+    'design_approved',
+    'in_production',
+    'ready_for_delivery',
+    'cancelled',
+  ];
+  const validOccasions = ['graduation', 'corporate', 'club_team', 'event', 'hospitality', 'other'] as const;
+  const validPaymentModes = ['quote_first', 'corporate_invoice', 'deposit_transfer'] as const;
+
+  if (Array.isArray(backup.bulkOrders)) {
+    for (let i = 0; i < backup.bulkOrders.length; i++) {
+      const entry = backup.bulkOrders[i];
+      const safeId = String(entry.id || `blk-${Date.now()}-${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+      if (!safeId) continue;
+      onProgress?.(`Бөөний захиалгууд хуулж байна (${i + 1}/${backup.bulkOrders.length})...`);
+      try {
+        const raw = (entry.data || {}) as Partial<BulkOrder>;
+        const cleanOrderNumber =
+          String(raw.orderNumber || `ARV-${safeId.slice(-6).toUpperCase()}`)
+            .toUpperCase()
+            .replace(/[^A-Z0-9-]/g, '')
+            .slice(0, 40) || `ARV-${1000 + i}`;
+        const normalizedOrderNumber =
+          cleanOrderNumber.length >= 4 ? cleanOrderNumber : `ARV-${cleanOrderNumber}`;
+        const status: BulkOrderStatus = validBulkStatuses.includes(raw.status as BulkOrderStatus)
+          ? (raw.status as BulkOrderStatus)
+          : 'quote_requested';
+        const occasion = validOccasions.includes(raw.occasion as (typeof validOccasions)[number])
+          ? (raw.occasion as (typeof validOccasions)[number])
+          : 'other';
+        const paymentMode = validPaymentModes.includes(raw.paymentMode as (typeof validPaymentModes)[number])
+          ? (raw.paymentMode as (typeof validPaymentModes)[number])
+          : 'quote_first';
+        const rawPhone = String(raw.contactPhone || '').replace(/\D/g, '');
+        const contactPhone = rawPhone.length === 8 ? rawPhone : '00000000';
+        const items =
+          Array.isArray(raw.items) && raw.items.length > 0
+            ? raw.items.slice(0, 30)
+            : [
+                {
+                  productId: 'imported',
+                  sku: 'IMP',
+                  name: 'Захиалга',
+                  category: 'Бусад',
+                  color: '-',
+                  customization: '-',
+                  customNote: '',
+                  sizeBreakdown: { M: 1 },
+                  totalQty: 1,
+                  baseUnitPrice: 0,
+                  unitPrice: 0,
+                  lineTotal: 0,
+                },
+              ];
+
+        const bulkRef = doc(db, 'bulkOrders', safeId);
+        const trackingRef = doc(db, 'orderStatusIndex', normalizedOrderNumber);
+        const phoneRef = doc(db, 'phoneOrders', contactPhone, 'entries', safeId);
+        const existingBulk = await getDoc(bulkRef);
+
+        if (existingBulk.exists()) {
+          await updateBulkOrderStatus(
+            safeId,
+            status,
+            String(raw.adminNote || '').slice(0, 1000),
+            normalizedOrderNumber
+          );
+        } else {
+          const bulkPayload = {
+            orderNumber: normalizedOrderNumber,
+            userId: String(raw.userId || '').slice(0, 128),
+            status,
+            occasion,
+            organizationName: String(raw.organizationName || 'Захиалагч').trim().slice(0, 160) || 'Захиалагч',
+            contactName: String(raw.contactName || 'Захиалагч').trim().slice(0, 120) || 'Захиалагч',
+            contactEmail: String(raw.contactEmail || '').trim().slice(0, 160),
+            contactPhone,
+            targetDate: String(raw.targetDate || '').trim().slice(0, 40),
+            designNotes: String(raw.designNotes || '').trim().slice(0, 2000),
+            designLink: String(raw.designLink || '').trim().slice(0, 500),
+            address: sanitizeAddress(raw.address),
+            paymentMode,
+            senderBank: String(raw.senderBank || '').trim().slice(0, 120),
+            senderAccountName: String(raw.senderAccountName || '').trim().slice(0, 120),
+            transferMemo: String(raw.transferMemo || '').trim().slice(0, 200),
+            items,
+            totalPieces: Math.max(1, Math.min(100000, Math.round(Number(raw.totalPieces) || 1))),
+            volumeDiscountPercent: Math.max(0, Math.min(90, Number(raw.volumeDiscountPercent) || 0)),
+            subtotal: Math.max(0, Math.round(Number(raw.subtotal) || 0)),
+            discountAmount: Math.max(0, Math.round(Number(raw.discountAmount) || 0)),
+            promoCode: String(raw.promoCode || '').trim().slice(0, 60),
+            totalAmount: Math.max(0, Math.round(Number(raw.totalAmount) || 0)),
+            depositAmount: Math.max(0, Math.round(Number(raw.depositAmount) || 0)),
+            adminNote: String(raw.adminNote || '').slice(0, 1000),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+
+          const itemsSummary = items
+            .map((it) =>
+              `${it.name || 'Загвар'} (${it.color || '-'}) · ${formatSizeBreakdownText(
+                it.sizeBreakdown || {}
+              )} = ${it.totalQty || 1} ш`.slice(0, 240)
+            )
+            .slice(0, 30);
+
+          const trackingPayload = {
+            orderNumber: normalizedOrderNumber,
+            orderId: safeId,
+            status,
+            occasion,
+            organizationName: bulkPayload.organizationName,
+            totalPieces: bulkPayload.totalPieces,
+            totalAmount: bulkPayload.totalAmount,
+            targetDate: bulkPayload.targetDate,
+            itemsSummary,
+            adminNote: bulkPayload.adminNote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+
+          const [existingTrack, existingPhone] = await Promise.all([
+            getDoc(trackingRef),
+            getDoc(phoneRef),
+          ]);
+
+          const batch = writeBatch(db);
+          batch.set(bulkRef, bulkPayload);
+          if (!existingTrack.exists()) {
+            batch.set(trackingRef, trackingPayload);
+          }
+          if (!existingPhone.exists()) {
+            batch.set(phoneRef, { phoneKey: contactPhone, ...trackingPayload });
+          }
+          await batch.commit();
+        }
+        summary.bulkOrders += 1;
+      } catch (err) {
+        summary.errors.push(`bulkOrders/${safeId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  // 5. Legacy Orders
+  const validLegacyStatuses: OrderStatus[] = ['pending_verification', 'verified', 'shipped', 'cancelled'];
+  if (Array.isArray(backup.orders)) {
+    for (let i = 0; i < backup.orders.length; i++) {
+      const entry = backup.orders[i];
+      const safeId = String(entry.id || `ord-${Date.now()}-${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+      if (!safeId) continue;
+      onProgress?.(`Өмнөх захиалгууд хуулж байна (${i + 1}/${backup.orders.length})...`);
+      try {
+        const raw = (entry.data || {}) as Partial<Order>;
+        const orderRef = doc(db, 'orders', safeId);
+        const existingOrder = await getDoc(orderRef);
+        const status: OrderStatus = validLegacyStatuses.includes(raw.status as OrderStatus)
+          ? (raw.status as OrderStatus)
+          : 'pending_verification';
+
+        if (existingOrder.exists()) {
+          await updateDoc(orderRef, {
+            status,
+            stockDeducted: Boolean(raw.stockDeducted),
+            adminNote: String(raw.adminNote || '').slice(0, 1000),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          const cleanOrderNumber =
+            String(raw.orderNumber || `ORD-${1000 + i}`)
+              .toUpperCase()
+              .replace(/[^A-Z0-9-]/g, '')
+              .slice(0, 40) || `ORD-${1000 + i}`;
+          const normalizedOrderNumber =
+            cleanOrderNumber.length >= 4 ? cleanOrderNumber : `ORD-${cleanOrderNumber}`;
+          const rawPhone = String(raw.customerPhone || '').replace(/\D/g, '');
+          const customerPhone = rawPhone.length === 8 ? rawPhone : '00000000';
+          const items =
+            Array.isArray(raw.items) && raw.items.length > 0
+              ? raw.items.slice(0, 50)
+              : [
+                  {
+                    productId: 'imported',
+                    sku: 'IMP',
+                    name: 'Захиалга',
+                    category: 'Бусад',
+                    size: 'M',
+                    unitPrice: 0,
+                    quantity: 1,
+                  },
+                ];
+
+          await setDoc(orderRef, {
+            orderNumber: normalizedOrderNumber,
+            userId: String(raw.userId || '').slice(0, 128),
+            status,
+            stockDeducted: Boolean(raw.stockDeducted),
+            customerName: String(raw.customerName || 'Захиалагч').trim().slice(0, 120) || 'Захиалагч',
+            customerEmail: String(raw.customerEmail || 'n/a@local').trim().slice(0, 160) || 'n/a@local',
+            customerPhone,
+            address: sanitizeAddress(raw.address),
+            senderBank: String(raw.senderBank || '-').trim().slice(0, 120) || '-',
+            senderAccountName: String(raw.senderAccountName || '-').trim().slice(0, 120) || '-',
+            transferMemo: String(raw.transferMemo || normalizedOrderNumber).trim().slice(0, 200) || normalizedOrderNumber,
+            transferNote: String(raw.transferNote || '').trim().slice(0, 500),
+            items,
+            subtotal: Math.max(0, Math.round(Number(raw.subtotal) || 0)),
+            shippingFee: Math.max(0, Math.round(Number(raw.shippingFee) || 0)),
+            discountAmount: Math.max(0, Math.round(Number(raw.discountAmount) || 0)),
+            promoCode: String(raw.promoCode || '').trim().slice(0, 60),
+            totalAmount: Math.max(0, Math.round(Number(raw.totalAmount) || 0)),
+            adminNote: String(raw.adminNote || '').slice(0, 1000),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        summary.orders += 1;
+      } catch (err) {
+        summary.errors.push(`orders/${safeId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  // 6. Delegated Admin UIDs
+  if (Array.isArray(backup.admins)) {
+    for (const entry of backup.admins) {
+      const safeUid = String(entry.id || (entry.data?.uid as string) || '')
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 128);
+      const email = String(entry.data?.email || '').trim().slice(0, 160);
+      if (!safeUid || email.length < 3) continue;
+      const role = entry.data?.role === 'owner' ? 'owner' : 'admin';
+      const addedBy = String(entry.data?.addedBy || 'migration').slice(0, 160);
+      try {
+        const ref = doc(db, 'admins', safeUid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          await updateDoc(ref, { email, role, addedBy });
+        } else {
+          await setDoc(ref, {
+            uid: safeUid,
+            email,
+            role,
+            addedBy,
+            createdAt: serverTimestamp(),
+          });
+        }
+        summary.admins += 1;
+      } catch (err) {
+        summary.errors.push(`admins/${safeUid}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  // 7. Delegated Admin Emails
+  if (Array.isArray(backup.adminEmails)) {
+    for (const entry of backup.adminEmails) {
+      const cleanEmail = String(entry.data?.email || '').trim().toLowerCase().slice(0, 120);
+      if (cleanEmail.length < 3) continue;
+      const docId = emailToAdminDocId(cleanEmail);
+      const role = entry.data?.role === 'owner' ? 'owner' : 'admin';
+      const addedBy = String(entry.data?.addedBy || 'migration').slice(0, 160);
+      try {
+        const ref = doc(db, 'adminEmails', docId);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          await updateDoc(ref, { role, addedBy });
+        } else {
+          await setDoc(ref, {
+            email: cleanEmail,
+            role,
+            addedBy,
+            createdAt: serverTimestamp(),
+          });
+        }
+        summary.adminEmails += 1;
+      } catch (err) {
+        summary.errors.push(`adminEmails/${docId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  return summary;
 }

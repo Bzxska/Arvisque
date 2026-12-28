@@ -12,7 +12,6 @@ import {
   BOOTSTRAP_ADMIN_EMAILS,
   DEFAULT_BULK_TIERS,
   DEFAULT_STORE_CONFIG,
-  SAMPLE_PAST_WORKS,
 } from '../data/defaults';
 import {
   calculateBulkQuoteTotals,
@@ -70,6 +69,7 @@ interface StoreContextValue {
   storeConfig: StoreConfig;
   configLoading: boolean;
   isUsingPreviewCatalog: boolean;
+  brandName: string;
 
   // Customer Sizing State (synced across Sizing Page & Bulk Configurator Modal)
   customerHeight: number;
@@ -411,14 +411,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const isUsingPreviewCatalog = false;
-  const isUsingPreviewPastWorks = !pastWorksLoading && firestorePastWorks.length === 0;
+  const isUsingPreviewPastWorks = false;
 
   const products = useMemo<Product[]>(() => firestoreProducts, [firestoreProducts]);
 
-  const pastWorks = useMemo<PastWork[]>(() => {
-    if (firestorePastWorks.length > 0) return firestorePastWorks;
-    return SAMPLE_PAST_WORKS as PastWork[];
-  }, [firestorePastWorks]);
+  const pastWorks = useMemo<PastWork[]>(() => firestorePastWorks, [firestorePastWorks]);
 
   // Keep selectedProduct and selectedPastWork synced with live updates
   useEffect(() => {
@@ -836,6 +833,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const activeVisualStyles = visualEditMode ? draftVisualStyles : storeConfig.visualStyles;
   const activeCustomBlocks = visualEditMode ? draftCustomBlocks : storeConfig.customBlocks;
 
+  const brandName = useMemo(
+    () => (activeCopy.hero_title || '').trim() || 'Arvisque Clothing',
+    [activeCopy.hero_title]
+  );
+
+  useEffect(() => {
+    document.title = brandName;
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', brandName);
+    const desc = (activeCopy.hero_desc || '').trim();
+    if (desc) {
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) metaDesc.setAttribute('content', `${brandName} — ${desc}`);
+    }
+  }, [brandName, activeCopy.hero_desc]);
+
   const value: StoreContextValue = {
     view,
     navigate,
@@ -856,6 +869,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     storeConfig,
     configLoading,
     isUsingPreviewCatalog,
+    brandName,
     customerHeight,
     customerWeight,
     setCustomerHeight,

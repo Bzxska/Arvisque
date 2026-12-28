@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Database,
   Edit3,
   Plus,
   Save,
@@ -14,7 +13,6 @@ import { BULK_OCCASION_META } from '../../data/defaults';
 import {
   createOrUpdatePastWork,
   deletePastWorkById,
-  seedSamplePastWorks,
 } from '../../lib/firestoreService';
 import { compressImageFile } from '../../utils/imageProcessing';
 import type { BulkOccasion, PastWork, Product } from '../../types/store';
@@ -79,7 +77,6 @@ export function AdminPastWorksTab({
 }) {
   const [search, setSearch] = useState('');
   const [occasionFilter, setOccasionFilter] = useState<'all' | BulkOccasion>('all');
-  const [seeding, setSeeding] = useState(false);
   const [editingForm, setEditingForm] = useState<PastWorkFormState | null>(null);
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [saving, setSaving] = useState(false);
@@ -101,18 +98,6 @@ export function AdminPastWorksTab({
       })
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   }, [firestorePastWorks, search, occasionFilter]);
-
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      await seedSamplePastWorks();
-      showToast('Жишээ 5 бүтээсэн бүтээлийг Firestore-д амжилттай үүсгэлээ!');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Жишээ бүтээл үүсгэхэд алдаа гарлаа.');
-    } finally {
-      setSeeding(false);
-    }
-  };
 
   const openEditWork = (w: PastWork) => {
     setNewGalleryUrl('');
@@ -237,29 +222,6 @@ export function AdminPastWorksTab({
 
   return (
     <div className="space-y-5">
-      {/* Empty Database One-Click Seed */}
-      {firestorePastWorks.length === 0 && (
-        <div className="bg-[#111319]/90 border border-[#272A34] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-[#F3F4F6]">
-              Firestore бүтээсэн ажлуудын сан хоосон байна
-            </p>
-            <p className="text-xs text-[#A1A6B3]">
-              Одоогоор нүүр болон бүтээлүүдийн хуудсанд 5 жишээ төсөл автоматаар харагдаж байгаа бөгөөд та эдгээрийг өгөгдлийн санд хадгалж засаж эхэлж болно.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={seeding}
-            onClick={handleSeed}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] text-xs font-semibold whitespace-nowrap cursor-pointer shrink-0"
-          >
-            <Database className="w-4 h-4" />
-            <span>{seeding ? 'Үүсгэж байна...' : 'Жишээ 5 бүтээлийг хадгалах'}</span>
-          </button>
-        </div>
-      )}
-
       {/* Toolbar */}
       <div className="rounded-2xl bg-[#111319]/92 backdrop-blur-md border border-[#272A34] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-2">

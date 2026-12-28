@@ -394,13 +394,17 @@ service cloud.firestore {
 
       allow create: if isValidId(orderId)
         && isValidBulkOrder(incoming())
-        && incoming().status == 'quote_requested'
-        && incoming().adminNote == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          (request.auth == null && incoming().userId == '') ||
-          (isVerifiedUser() && incoming().userId == request.auth.uid)
+          isAdmin() || (
+            incoming().status == 'quote_requested'
+            && incoming().adminNote == ''
+            && (
+              (request.auth == null && incoming().userId == '') ||
+              (isVerifiedUser() && incoming().userId == request.auth.uid)
+            )
+          )
         );
 
       allow update: if isValidId(orderId)
@@ -428,11 +432,21 @@ service cloud.firestore {
 
       allow create: if isValidId(orderNumber)
         && isValidOrderTrackingSnapshot(incoming(), orderNumber)
-        && incoming().status == 'quote_requested'
-        && incoming().adminNote == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && existsAfter(/databases/$(database)/documents/bulkOrders/$(incoming().orderId));
+        && (
+          (
+            incoming().status == 'quote_requested'
+            && incoming().adminNote == ''
+            && existsAfter(/databases/$(database)/documents/bulkOrders/$(incoming().orderId))
+          ) || (
+            isAdmin()
+            && (
+              existsAfter(/databases/$(database)/documents/bulkOrders/$(incoming().orderId)) ||
+              exists(/databases/$(database)/documents/bulkOrders/$(incoming().orderId))
+            )
+          )
+        );
 
       allow update: if isValidId(orderNumber)
         && isValidOrderTrackingSnapshot(incoming(), orderNumber)
@@ -463,7 +477,10 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/bulkOrders/$(orderId))
           ) || (
             isAdmin()
-            && exists(/databases/$(database)/documents/bulkOrders/$(orderId))
+            && (
+              existsAfter(/databases/$(database)/documents/bulkOrders/$(orderId)) ||
+              exists(/databases/$(database)/documents/bulkOrders/$(orderId))
+            )
           )
         );
 
@@ -491,14 +508,18 @@ service cloud.firestore {
 
       allow create: if isValidId(orderId)
         && isValidOrder(incoming())
-        && incoming().status == 'pending_verification'
-        && incoming().stockDeducted == false
-        && incoming().adminNote == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          (request.auth == null && incoming().userId == '') ||
-          (isVerifiedUser() && incoming().userId == request.auth.uid)
+          isAdmin() || (
+            incoming().status == 'pending_verification'
+            && incoming().stockDeducted == false
+            && incoming().adminNote == ''
+            && (
+              (request.auth == null && incoming().userId == '') ||
+              (isVerifiedUser() && incoming().userId == request.auth.uid)
+            )
+          )
         );
 
       allow update: if isValidId(orderId)

@@ -214,7 +214,7 @@ export function HomePage() {
               className="font-mono text-[11px] sm:text-xs font-medium uppercase tracking-[0.26em] text-[#38BDF8] mb-2 sm:mb-2.5 text-center"
             />
 
-            {/* Sculptural Dual-Font Hero Wordmark ("ARVISQUE" Futuristic Space-Couture + "Mongolia" Flowing Calligraphy Script) */}
+            {/* Sculptural Dual-Font Hero Wordmark ("ARVISQUE" Futuristic Space-Couture + "Clothing" Flowing Calligraphy Script) */}
             <div className="w-full max-w-4xl mx-auto mb-1 sm:mb-2">
               <EditableText
                 copyKey="hero_title"

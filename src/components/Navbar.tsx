@@ -11,6 +11,7 @@ export function Navbar() {
     navigate,
     products,
     storeConfig,
+    brandName,
     bulkTotalPieces,
     setIsBagOpen,
     setIsTrackingOpen,
@@ -90,12 +91,12 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => !visualEditMode && go('home')}
-            aria-label="ARVISQUE лого — Нүүр хуудас"
+            aria-label={`${brandName} лого — Нүүр хуудас`}
             className="col-start-1 row-start-1 sm:row-span-2 justify-self-start self-center h-10 sm:h-20 w-auto flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8] rounded-xl"
           >
             <img
               src={BRAND_ASSETS.topLeftLogo}
-              alt="ARVISQUE эмблем"
+              alt={`${brandName} эмблем`}
               className="h-full w-auto object-contain select-none pointer-events-none"
             />
           </button>
@@ -104,12 +105,12 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => !visualEditMode && go('home')}
-            aria-label="ARVISQUE Нүүр хуудас"
+            aria-label={`${brandName} Нүүр хуудас`}
             className="col-start-2 row-start-1 justify-self-center flex items-center justify-center h-8 sm:h-11 w-auto whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8] rounded-lg"
           >
             <img
               src={BRAND_ASSETS.wordmark}
-              alt="ARVISQUE"
+              alt={brandName}
               referrerPolicy="no-referrer"
               className="h-full w-auto object-contain select-none"
             />
