@@ -25,10 +25,8 @@ import {
   saveStoreConfig,
   updateProductStockInline,
 } from '../../lib/firestoreService';
-import {
-  compressImageFile,
-  removeImageBackgroundClientSide,
-} from '../../utils/imageProcessing';
+import { uploadImageAsset } from '../../lib/storageService';
+import { removeImageBackgroundClientSide } from '../../utils/imageProcessing';
 import {
   computeBulkUnitPrice,
   computeTotalStock,
@@ -306,21 +304,28 @@ export function AdminInventoryTab({
     target: 'primary' | 'gallery'
   ) => {
     if (!editingForm) return;
+    if (target === 'gallery' && editingForm.galleryImages.length >= 4) {
+      showToast('Нэмэлт зураг хамгийн ихдээ 4 ширхэг байна.');
+      return;
+    }
+    showToast('Зургийг шахаж, Firebase Storage руу хуулж байна...');
     try {
-      const compressed = await compressImageFile(file);
-      if (target === 'primary') {
-        setEditingForm({ ...editingForm, imageUrl: compressed });
-      } else {
-        if (editingForm.galleryImages.length >= 4) {
-          showToast('Нэмэлт зураг хамгийн ихдээ 4 ширхэг байна.');
-          return;
+      const { url, storedIn, warning } = await uploadImageAsset(file, 'products', 960);
+      setEditingForm((prev) => {
+        if (!prev) return prev;
+        if (target === 'primary') {
+          return { ...prev, imageUrl: url };
         }
-        setEditingForm({
-          ...editingForm,
-          galleryImages: [...editingForm.galleryImages, compressed],
-        });
-      }
-      showToast('Зургийг оновчтой хэмжээгээр шахаж орууллаа.');
+        return {
+          ...prev,
+          galleryImages: [...prev.galleryImages, url].slice(0, 4),
+        };
+      });
+      showToast(
+        storedIn === 'inline' && warning
+          ? warning
+          : 'Зураг амжилттай байршиж, холбоос шинэчлэгдлээ.'
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Зураг оруулахад алдаа гарлаа.');
     }
@@ -337,14 +342,17 @@ export function AdminInventoryTab({
     setProcessingBgTarget(key);
     try {
       const transparentPng = await removeImageBackgroundClientSide(src);
+      const { url } = await uploadImageAsset(transparentPng, 'products', 960);
       setPreviousImagesUndo((prev) => ({ ...prev, [key]: src }));
-      if (target === 'primary') {
-        setEditingForm({ ...editingForm, imageUrl: transparentPng });
-      } else {
-        const nextGallery = [...editingForm.galleryImages];
-        nextGallery[target] = transparentPng;
-        setEditingForm({ ...editingForm, galleryImages: nextGallery });
-      }
+      setEditingForm((prev) => {
+        if (!prev) return prev;
+        if (target === 'primary') {
+          return { ...prev, imageUrl: url };
+        }
+        const nextGallery = [...prev.galleryImages];
+        nextGallery[target] = url;
+        return { ...prev, galleryImages: nextGallery };
+      });
       showToast('Дэвсгэрийг арилгалаа. Хэрэв буцаах бол "Буцаах" товчийг дарна уу.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Дэвсгэр арилгахад алдаа гарлаа.');
@@ -372,20 +380,31 @@ export function AdminInventoryTab({
     });
   };
 
-  const handleApplyBgStudioCutout = (cutoutDataUrl: string) => {
+  const handleApplyBgStudioCutout = async (cutoutDataUrl: string) => {
     if (!editingForm || !bgStudioTarget) return;
+    const targetInfo = bgStudioTarget;
     const key =
-      bgStudioTarget.target === 'primary' ? 'primary' : `gallery-${bgStudioTarget.target}`;
-    setPreviousImagesUndo((prev) => ({ ...prev, [key]: bgStudioTarget.src }));
-    if (bgStudioTarget.target === 'primary') {
-      setEditingForm({ ...editingForm, imageUrl: cutoutDataUrl });
-    } else {
-      const nextGallery = [...editingForm.galleryImages];
-      nextGallery[bgStudioTarget.target] = cutoutDataUrl;
-      setEditingForm({ ...editingForm, galleryImages: nextGallery });
-    }
+      targetInfo.target === 'primary' ? 'primary' : `gallery-${targetInfo.target}`;
     setBgStudioTarget(null);
-    showToast('Дэвсгэрийг арилгаж хадгаллаа. Хэрэв буцаах бол "Буцаах" товчийг дарна уу.');
+    setProcessingBgTarget(key);
+    try {
+      const { url } = await uploadImageAsset(cutoutDataUrl, 'products', 960);
+      setPreviousImagesUndo((prev) => ({ ...prev, [key]: targetInfo.src }));
+      setEditingForm((prev) => {
+        if (!prev) return prev;
+        if (targetInfo.target === 'primary') {
+          return { ...prev, imageUrl: url };
+        }
+        const nextGallery = [...prev.galleryImages];
+        nextGallery[targetInfo.target] = url;
+        return { ...prev, galleryImages: nextGallery };
+      });
+      showToast('Дэвсгэрийг арилгаж хадгаллаа. Хэрэв буцаах бол "Буцаах" товчийг дарна уу.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Зураг хадгалахад алдаа гарлаа.');
+    } finally {
+      setProcessingBgTarget(null);
+    }
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {

@@ -1,18 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  aggregateCustomerHistory,
-  applyStockDeltaToProduct,
   buildBulkOrdersCsv,
-  buildOrdersCsv,
   buildTransferMemo,
-  calculateBagTotals,
   calculateBulkQuoteTotals,
-  computeAnalytics,
   computeBulkAnalytics,
   computeEffectiveProductUnitPrice,
   computeSnapAlignment,
-  computeStockTransition,
   consumeSingleDeletedText,
   distributeGroupSizes,
   emailToAdminDocId,
@@ -24,12 +18,13 @@ import {
   isNoSizeProduct,
   isValidEmail,
   isValidMongolianPhone,
+  isValidSizeSheetId,
   NO_SIZE_KEY,
   recommendSizeForGarment,
   recordSingleDeletedText,
-  replaceLegacyBrandText,
   resolveProductPriceTiers,
   sanitizePhoneInput,
+  summarizeSizeSheetEntries,
   validateAndCalculatePromo,
 } from './storeLogic';
 import {
@@ -37,10 +32,35 @@ import {
   DEFAULT_BULK_TIERS,
   DEFAULT_SIZE_CHARTS,
   DEFAULT_STORE_CONFIG,
-  SAMPLE_PRODUCTS,
 } from '../data/defaults';
 import { MONGOLIA_LOCATIONS, MONGOLIAN_BANKS } from '../data/mongoliaLocations';
-import type { BulkOrder, BulkQuoteItem, Order, Product } from '../types/store';
+import type { BulkOrder, BulkQuoteItem, Product } from '../types/store';
+
+const TEST_HOODIE: Product = {
+  id: 'arv-heavy-hoodie',
+  sku: 'ARV-HD-480',
+  name: 'Eclipse Heavy Hoodie',
+  category: 'Малгайтай цамц',
+  price: 115000,
+  featured: true,
+  displayOrder: 1,
+  active: true,
+  fabricSpec: '480 GSM French Terry',
+  description: 'Бүх төрлийн бөөний захиалгын суурь загвар.',
+  sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL'],
+  sizeStock: { XS: 10, S: 20, M: 30, L: 30, XL: 20, '2XL': 10 },
+  totalStock: 120,
+  imageUrl: '',
+  galleryImages: [],
+  customSizeChart: {
+    mode: 'tops',
+    rows: [
+      { size: 'S', minHeight: 160, maxHeight: 170, minWeight: 50, maxWeight: 62, chest: 58 },
+      { size: 'M', minHeight: 170, maxHeight: 178, minWeight: 63, maxWeight: 74, chest: 61 },
+      { size: 'L', minHeight: 178, maxHeight: 185, minWeight: 75, maxWeight: 86, chest: 64 },
+    ],
+  },
+};
 
 test('phone sanitization strips non-digits and caps at 8 digits', () => {
   assert.equal(sanitizePhoneInput('+976 8811-409099'), '97688114');
@@ -81,165 +101,31 @@ test('promo validation enforces active status, min subtotal, percent and fixed c
   assert.equal(badCode.valid, false);
 });
 
-test('bag totals apply flat shipping below threshold and free shipping at/above threshold', () => {
-  const item = {
-    productId: 'p1',
-    sku: 'VX-1',
-    name: 'Tee',
-    category: 'Футболк',
-    size: 'M',
-    unitPrice: 85000,
-    quantity: 1,
-    imageUrl: '',
-  };
-  const below = calculateBagTotals([item], 5000, 180000, null);
-  assert.equal(below.subtotal, 85000);
-  assert.equal(below.shippingFee, 5000);
-  assert.equal(below.total, 90000);
-
-  const customPromo = {
-    id: 'p-10',
-    code: 'TEST10',
-    type: 'percent' as const,
-    value: 10,
-    minSubtotal: 100000,
-    active: true,
-  };
-  const above = calculateBagTotals([{ ...item, quantity: 3 }], 5000, 180000, customPromo);
-  assert.equal(above.subtotal, 255000);
-  assert.equal(above.shippingFee, 0);
-  assert.equal(above.discountAmount, 25500);
-  assert.equal(above.total, 229500);
-});
-
 test('sizing recommendation prioritizes custom size chart and detects out-of-range', () => {
-  const hoodie = SAMPLE_PRODUCTS[0] as Product;
-  const rec = recommendSizeForGarment(173, 68, hoodie, DEFAULT_SIZE_CHARTS);
+  const rec = recommendSizeForGarment(173, 68, TEST_HOODIE, DEFAULT_SIZE_CHARTS);
   assert.equal(rec.isCustomChart, true);
   assert.equal(rec.recommendedSize, 'M');
   assert.equal(rec.outOfRange, false);
   assert.equal(rec.matchedRow?.chest, 61);
 
-  const oob = recommendSizeForGarment(220, 145, hoodie, DEFAULT_SIZE_CHARTS);
+  const oob = recommendSizeForGarment(220, 145, TEST_HOODIE, DEFAULT_SIZE_CHARTS);
   assert.equal(oob.outOfRange, true);
   assert.equal(oob.recommendedSize, null);
-});
-
-test('transactional stock state machine prevents duplicate deductions and restores properly', () => {
-  // pending -> verified: deducts
-  const t1 = computeStockTransition('verified', false);
-  assert.deepEqual(t1, { action: 'deduct', nextStockDeducted: true });
-
-  // verified -> shipped: already deducted -> none!
-  const t2 = computeStockTransition('shipped', true);
-  assert.deepEqual(t2, { action: 'none', nextStockDeducted: true });
-
-  // shipped -> cancelled: restores!
-  const t3 = computeStockTransition('cancelled', true);
-  assert.deepEqual(t3, { action: 'restore', nextStockDeducted: false });
-
-  // cancelled -> pending: already restored -> none!
-  const t4 = computeStockTransition('pending_verification', false);
-  assert.deepEqual(t4, { action: 'none', nextStockDeducted: false });
-
-  const afterDeduct = applyStockDeltaToProduct(['S', 'M'], { S: 4, M: 8 }, [{ size: 'M', quantity: 3 }], 'deduct');
-  assert.equal(afterDeduct.nextSizeStock.M, 5);
-  assert.equal(afterDeduct.nextTotalStock, 9);
-
-  const afterRestore = applyStockDeltaToProduct(['S', 'M'], afterDeduct.nextSizeStock, [{ size: 'M', quantity: 3 }], 'restore');
-  assert.equal(afterRestore.nextSizeStock.M, 8);
-  assert.equal(afterRestore.nextTotalStock, 12);
-});
-
-test('analytics computes revenue, historical categories, and customer history accurately', () => {
-  const now = Date.now();
-  const sampleOrders: Order[] = [
-    {
-      id: 'o1',
-      orderNumber: 'VX-261119-AAA1',
-      userId: '',
-      status: 'verified',
-      stockDeducted: true,
-      customerName: 'Бат',
-      customerEmail: 'bat@example.com',
-      customerPhone: '88112233',
-      address: { city: 'Улаанбаатар хот', district: 'Хан-Уул дүүрэг', khoroo: '1-р хороо', building: '12', apartment: '45', extraNote: '' },
-      senderBank: 'Хаан банк',
-      senderAccountName: 'Бат',
-      transferMemo: 'Бат 88112233',
-      transferNote: '',
-      items: [{ productId: 'old-id', sku: 'OLD-1', name: 'Архив Цамц', category: 'Устгасан ангилал', size: 'L', unitPrice: 120000, quantity: 2 }],
-      subtotal: 240000,
-      shippingFee: 0,
-      discountAmount: 0,
-      promoCode: '',
-      totalAmount: 240000,
-      adminNote: '',
-      createdAtMs: now - 1000 * 60 * 60,
-    },
-    {
-      id: 'o2',
-      orderNumber: 'VX-261119-AAA2',
-      userId: '',
-      status: 'pending_verification',
-      stockDeducted: false,
-      customerName: 'Бат',
-      customerEmail: 'bat@example.com',
-      customerPhone: '88112233',
-      address: { city: 'Улаанбаатар хот', district: 'Хан-Уул дүүрэг', khoroo: '1-р хороо', building: '12', apartment: '45', extraNote: '' },
-      senderBank: 'Голомт банк',
-      senderAccountName: 'Бат',
-      transferMemo: 'Бат 88112233',
-      transferNote: '',
-      items: [{ productId: 'vx-tee-grid', sku: 'VX-TE-003', name: 'Axis Tee', category: 'Футболк', size: 'M', unitPrice: 85000, quantity: 1 }],
-      subtotal: 85000,
-      shippingFee: 5000,
-      discountAmount: 0,
-      promoCode: '',
-      totalAmount: 90000,
-      adminNote: '',
-      createdAtMs: now - 1000 * 60 * 30,
-    },
-  ];
-
-  const analytics = computeAnalytics(sampleOrders, SAMPLE_PRODUCTS as Product[], 30, now);
-  assert.equal(analytics.grossRevenue, 330000);
-  assert.equal(analytics.verifiedRevenue, 240000);
-  assert.equal(analytics.pendingRevenue, 90000);
-  assert.ok(analytics.categoryBreakdown.some((c) => c.category === 'Устгасан ангилал'));
-
-  const history = aggregateCustomerHistory(sampleOrders, '8811-2233', 'other@x.com');
-  assert.equal(history.totalOrders, 2);
-  assert.equal(history.verifiedLifetimeSpend, 240000);
-
-  const csv = buildOrdersCsv(sampleOrders);
-  assert.ok(csv.includes('VX-261119-AAA1'));
 });
 
 test('visual editor snap alignment guides and single just-deleted text memory work accurately', () => {
   const baseRect = { left: 100, right: 200, top: 100, bottom: 140, centerX: 150, centerY: 120 };
   const snap = computeSnapAlignment(547, 3, baseRect, 700, [], true, 6);
-  // 150 + 547 = 697, within 6px of pageCenterX=700 -> snaps dx to 550!
-  // 120 + 3 = 123, within 6px of origin centerY=120 -> snaps dy to 0!
   assert.equal(snap.snappedDx, 550);
   assert.equal(snap.snappedDy, 0);
   assert.equal(snap.guides.length, 2);
 
-  // Single undo slot overwrites previous and clears on restore
   const mem1 = recordSingleDeletedText({ kind: 'copy', key: 'hero_title', text: 'A' });
   const mem2 = recordSingleDeletedText({ kind: 'copy', key: 'hero_subtitle', text: 'B' });
   assert.notEqual(mem1.key, mem2.key);
   const { restored, nextMemory } = consumeSingleDeletedText(mem2);
   assert.equal(restored?.text, 'B');
   assert.equal(nextMemory, null);
-});
-
-test('replaceLegacyBrandText normalizes all Vesquex variants while preserving casing', () => {
-  assert.equal(replaceLegacyBrandText('VESQUEX-ийн цуглуулга'), 'ARVISQUE-ийн цуглуулга');
-  assert.equal(replaceLegacyBrandText('hello@vesquex.mn'), 'hello@arvisque.mn');
-  assert.equal(replaceLegacyBrandText('Vesquex Studio'), 'Arvisque Studio');
-  assert.equal(replaceLegacyBrandText('ВЕСКҮЭКС СТУДИО ХХК'), 'ARVISQUE СТУДИО ХХК');
-  assert.equal(replaceLegacyBrandText('VESQUEX10'), 'ARVISQUE10');
 });
 
 test('emailToAdminDocId and non-apparel / no-size product helpers behave accurately', () => {
@@ -253,7 +139,7 @@ test('emailToAdminDocId and non-apparel / no-size product helpers behave accurat
   assert.equal(isNoSizeKey('M'), false);
 
   const earphones: Product = {
-    ...(SAMPLE_PRODUCTS[0] as Product),
+    ...TEST_HOODIE,
     id: 'arvisque-earphones',
     category: 'Чихэвч',
     sizes: [NO_SIZE_KEY],
@@ -265,7 +151,7 @@ test('emailToAdminDocId and non-apparel / no-size product helpers behave accurat
   assert.equal(isApparelMeasurementEligible(earphones), false);
 
   const sneakers: Product = {
-    ...(SAMPLE_PRODUCTS[0] as Product),
+    ...TEST_HOODIE,
     id: 'arvisque-shoes',
     category: 'Гутал',
     sizes: ['40', '41', '42'],
@@ -276,7 +162,7 @@ test('emailToAdminDocId and non-apparel / no-size product helpers behave accurat
   assert.equal(isNoSizeProduct(sneakers), false);
   assert.equal(isApparelMeasurementEligible(sneakers), false);
 
-  assert.equal(isApparelMeasurementEligible(SAMPLE_PRODUCTS[0] as Product), true);
+  assert.equal(isApparelMeasurementEligible(TEST_HOODIE), true);
 });
 
 test('BOOTSTRAP_ADMIN_EMAILS authorizes baasankhuu.ma@gmail.com and baasankhuu1470@gmail.com', () => {
@@ -421,6 +307,24 @@ test('per-product priceTiers resolve exact per-quantity prices and fall back to 
   assert.equal(totals.depositAmount, 4250000);
 });
 
+test('collaborative size sheet ID validation and entry summarization work accurately', () => {
+  assert.equal(isValidSizeSheetId('SZ-ABC123'), true);
+  assert.equal(isValidSizeSheetId('SZ_987654'), true);
+  assert.equal(isValidSizeSheetId('short'), false);
+  assert.equal(isValidSizeSheetId('bad/id?'), false);
 
+  const res = summarizeSizeSheetEntries(
+    [
+      { size: 'M', quantity: 2 },
+      { size: 'M', quantity: 1 },
+      { size: 'L', quantity: 3 },
+      { size: 'XS', quantity: 0 },
+      { size: '', quantity: 5 },
+    ],
+    ['S', 'M', 'L', 'XL']
+  );
 
-
+  assert.deepEqual(res.sizeBreakdown, { S: 0, M: 3, L: 3, XL: 0 });
+  assert.equal(res.totalQty, 6);
+  assert.equal(res.entryCount, 3);
+});

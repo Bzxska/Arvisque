@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ClipboardPlus, MessageCircle, Minus, Plus, Ruler, X } from 'lucide-react';
+import { ClipboardPlus, MessageCircle, Minus, Plus, Ruler, Users, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { DEFAULT_BULK_TIERS, DEFAULT_GARMENT_COLORS } from '../data/defaults';
 import {
@@ -23,6 +23,7 @@ export function ProductDetailModal() {
     bulkTotalPieces,
     addBulkQuoteItem,
     setIsBagOpen,
+    openSizeSheet,
     navigate,
   } = useStore();
 
@@ -478,15 +479,31 @@ export function ProductDetailModal() {
 
               {feedback && <p className="text-xs text-amber-400">{feedback}</p>}
 
-              <button
-                type="button"
-                disabled={batchQty <= 0}
-                onClick={handleAddBatch}
-                className="w-full rounded-full inline-flex items-center justify-center gap-2 py-3.5 px-6 bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-              >
-                <ClipboardPlus className="w-4 h-4" />
-                <span>Захиалгын жагсаалтад нэмэх ({batchQty} ш)</span>
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  disabled={batchQty <= 0}
+                  onClick={handleAddBatch}
+                  className="w-full rounded-full inline-flex items-center justify-center gap-2 py-3.5 px-6 bg-[#F3F4F6] hover:bg-white disabled:bg-[#272A34] disabled:text-[#A1A6B3] disabled:cursor-not-allowed text-[#090A0E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <ClipboardPlus className="w-4 h-4" />
+                  <span>Захиалгын жагсаалтад нэмэх ({batchQty} ш)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chosenProd = selectedProduct;
+                    const chosenCol = selectedColor;
+                    setSelectedProduct(null);
+                    openSizeSheet({ product: chosenProd, color: chosenCol });
+                  }}
+                  className="w-full rounded-full inline-flex items-center justify-center gap-2 py-2.5 px-5 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-[#D4D7DF] hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Анги, багаас хэмжээ цуглуулах линк үүсгэх</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

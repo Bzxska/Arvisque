@@ -161,7 +161,8 @@ service cloud.firestore {
           'designNotes', 'designLink', 'address', 'paymentMode', 'senderBank',
           'senderAccountName', 'transferMemo', 'items', 'totalPieces',
           'volumeDiscountPercent', 'subtotal', 'discountAmount', 'promoCode',
-          'totalAmount', 'depositAmount', 'adminNote', 'createdAt', 'updatedAt'
+          'totalAmount', 'depositAmount', 'adminNote', 'progressImages',
+          'createdAt', 'updatedAt'
         ])
         && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[A-Z0-9\\-]+$')
         && data.userId is string && data.userId.size() <= 128
@@ -189,6 +190,7 @@ service cloud.firestore {
         && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 5000000000
         && data.depositAmount is number && data.depositAmount >= 0 && data.depositAmount <= 5000000000
         && data.adminNote is string && data.adminNote.size() <= 1000
+        && (!('progressImages' in data) || (data.progressImages is list && data.progressImages.size() <= 6 && (data.progressImages.size() == 0 || (data.progressImages[0] is string && data.progressImages[0].size() <= 600000))))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -202,7 +204,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'orderNumber', 'orderId', 'status', 'occasion', 'organizationName',
           'totalPieces', 'totalAmount', 'targetDate', 'itemsSummary',
-          'adminNote', 'createdAt', 'updatedAt'
+          'adminNote', 'progressImages', 'createdAt', 'updatedAt'
         ])
         && data.orderNumber is string && data.orderNumber == docOrderNumber
         && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[A-Z0-9\\-]+$')
@@ -216,6 +218,7 @@ service cloud.firestore {
         && data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 30
         && data.itemsSummary[0] is string && data.itemsSummary[0].size() <= 240
         && data.adminNote is string && data.adminNote.size() <= 1000
+        && (!('progressImages' in data) || (data.progressImages is list && data.progressImages.size() <= 6 && (data.progressImages.size() == 0 || (data.progressImages[0] is string && data.progressImages[0].size() <= 600000))))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -229,7 +232,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'phoneKey', 'orderNumber', 'orderId', 'status', 'occasion',
           'organizationName', 'totalPieces', 'totalAmount', 'targetDate',
-          'itemsSummary', 'adminNote', 'createdAt', 'updatedAt'
+          'itemsSummary', 'adminNote', 'progressImages', 'createdAt', 'updatedAt'
         ])
         && data.phoneKey is string && data.phoneKey == phoneDigits && isValidPhoneDigits(data.phoneKey)
         && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[A-Z0-9\\-]+$')
@@ -243,6 +246,7 @@ service cloud.firestore {
         && data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 30
         && data.itemsSummary[0] is string && data.itemsSummary[0].size() <= 240
         && data.adminNote is string && data.adminNote.size() <= 1000
+        && (!('progressImages' in data) || (data.progressImages is list && data.progressImages.size() <= 6 && (data.progressImages.size() == 0 || (data.progressImages[0] is string && data.progressImages[0].size() <= 600000))))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -301,6 +305,7 @@ service cloud.firestore {
           'contactEmail', 'categories', 'promoCodes', 'sizeCharts',
           'copy', 'visualStyles', 'customBlocks',
           'bulkDiscountTiers', 'depositPercent', 'defaultMoq', 'leadTimeText',
+          'logoUrl', 'wordmarkUrl', 'faviconUrl',
           'updatedAt'
         ])
         && data.bankName is string && data.bankName.size() <= 120
@@ -326,7 +331,50 @@ service cloud.firestore {
         && (!('depositPercent' in data) || (data.depositPercent is number && data.depositPercent >= 0 && data.depositPercent <= 100))
         && (!('defaultMoq' in data) || (data.defaultMoq is number && data.defaultMoq >= 1 && data.defaultMoq <= 1000))
         && (!('leadTimeText' in data) || (data.leadTimeText is string && data.leadTimeText.size() <= 120))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 600000))
+        && (!('wordmarkUrl' in data) || (data.wordmarkUrl is string && data.wordmarkUrl.size() <= 600000))
+        && (!('faviconUrl' in data) || (data.faviconUrl is string && data.faviconUrl.size() <= 600000))
         && data.updatedAt is timestamp;
+    }
+
+    function isValidSizeSheet(data) {
+      return data.keys().hasAll([
+          'title', 'productId', 'productSku', 'productName', 'category',
+          'imageUrl', 'baseUnitPrice', 'priceTiers', 'color', 'customization',
+          'sizes', 'active', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'productId', 'productSku', 'productName', 'category',
+          'imageUrl', 'baseUnitPrice', 'priceTiers', 'color', 'customization',
+          'sizes', 'active', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128
+        && data.productSku is string && data.productSku.size() >= 1 && data.productSku.size() <= 64
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.imageUrl is string && data.imageUrl.size() <= 600000
+        && data.baseUnitPrice is number && data.baseUnitPrice >= 0 && data.baseUnitPrice <= 100000000
+        && data.priceTiers is list && data.priceTiers.size() <= 10 && (data.priceTiers.size() == 0 || data.priceTiers[0] is map)
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 60
+        && data.customization is string && data.customization.size() >= 1 && data.customization.size() <= 80
+        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 12
+        && data.sizes[0] is string && data.sizes[0].size() >= 1 && data.sizes[0].size() <= 24
+        && data.active is bool
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSizeSheetEntry(data, parentSheetId) {
+      return data.keys().hasAll(['sheetId', 'memberName', 'size', 'quantity', 'note', 'createdAt'])
+        && data.keys().hasOnly(['sheetId', 'memberName', 'size', 'quantity', 'note', 'createdAt'])
+        && data.sheetId is string && data.sheetId == parentSheetId && isValidId(data.sheetId)
+        && data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80
+        && data.size is string && data.size.size() >= 1 && data.size.size() <= 24
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 500
+        && data.note is string && data.note.size() <= 120
+        && data.createdAt is timestamp;
     }
 
     function isValidAdmin(data, docUid) {
@@ -420,7 +468,7 @@ service cloud.firestore {
         && incoming().totalAmount == existing().totalAmount
         && incoming().depositAmount == existing().depositAmount
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'progressImages', 'updatedAt']);
 
       allow delete: if isValidId(orderId) && isAdmin();
     }
@@ -455,7 +503,7 @@ service cloud.firestore {
         && incoming().orderNumber == existing().orderNumber
         && incoming().orderId == existing().orderId
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'progressImages', 'updatedAt']);
 
       allow delete: if isValidId(orderNumber) && isAdmin();
     }
@@ -493,9 +541,55 @@ service cloud.firestore {
         && incoming().orderId == existing().orderId
         && incoming().orderNumber == existing().orderNumber
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'progressImages', 'updatedAt']);
 
       allow delete: if isValidPhoneDigits(phoneDigits) && isValidId(orderId) && isAdmin();
+    }
+
+    // --- Collection: sizeSheets (Shareable collaborative group size collection) ---
+    match /sizeSheets/{sheetId} {
+      allow get: if isValidId(sheetId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(sheetId)
+        && isValidSizeSheet(incoming())
+        && incoming().active == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (request.auth == null && incoming().ownerUid == '') ||
+          (isVerifiedUser() && incoming().ownerUid == request.auth.uid)
+        );
+
+      allow update: if isValidId(sheetId)
+        && isValidSizeSheet(incoming())
+        && (isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid))
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']);
+
+      allow delete: if isValidId(sheetId) && isAdmin();
+
+      match /entries/{entryId} {
+        allow get: if isValidId(sheetId) && isValidId(entryId);
+        allow list: if isValidId(sheetId) && existing().sheetId == sheetId;
+
+        allow create: if isValidId(sheetId)
+          && isValidId(entryId)
+          && isValidSizeSheetEntry(incoming(), sheetId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/sizeSheets/$(sheetId)).data.active == true;
+
+        allow update: if false;
+
+        allow delete: if isValidId(sheetId)
+          && isValidId(entryId)
+          && (
+            isAdmin() ||
+            (isVerifiedUser() && get(/databases/$(database)/documents/sizeSheets/$(sheetId)).data.ownerUid == request.auth.uid)
+          );
+      }
     }
 
     // --- Collection: orders (Legacy Retail Records) ---

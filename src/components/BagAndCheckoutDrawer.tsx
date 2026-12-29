@@ -11,6 +11,7 @@ import {
   Plus,
   Tag,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
@@ -79,6 +80,7 @@ export function BagAndCheckoutDrawer() {
     user,
     recordSessionBulkOrder,
     openTrackingWithPhone,
+    openSizeSheet,
     showToast,
   } = useStore();
 
@@ -359,6 +361,17 @@ export function BagAndCheckoutDrawer() {
                   <p className="text-sm text-[#A1A6B3] max-w-xs mx-auto">
                     Суурь загваруудаас сонгоод өнгө, хатгамал болон хэмжээний задаргаагаа нэмээрэй.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBagOpen(false);
+                      openSizeSheet();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 bg-[#111319] border border-[#272A34] hover:border-[#38BDF8] text-xs font-medium text-[#F3F4F6] transition-colors cursor-pointer"
+                  >
+                    <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <span>Анги, багаас хэмжээ цуглуулах линк</span>
+                  </button>
                 </div>
               ) : (
                 <>
@@ -489,6 +502,22 @@ export function BagAndCheckoutDrawer() {
                       );
                     })}
                   </div>
+
+                  {/* Collaborative Size Sheet Shortcut */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBagOpen(false);
+                      openSizeSheet();
+                    }}
+                    className="w-full rounded-2xl bg-[#111319] border border-[#272A34] hover:border-[#38BDF8]/70 px-4 py-3 flex items-center justify-between gap-3 text-xs text-[#D4D7DF] hover:text-white transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                      <span>Анги, багаас хэмжээ цуглуулах линк үүсгэх / нээх</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-[#38BDF8]">Нээх →</span>
+                  </button>
 
                   {/* Partner / Promo Code */}
                   <div className="pt-4 border-t border-[#272A34] space-y-2.5">

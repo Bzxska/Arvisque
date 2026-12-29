@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Camera,
   Check,
   Copy,
   Download,
@@ -9,12 +10,15 @@ import {
   Save,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   deleteBulkOrderById,
   updateBulkOrderAdminNote,
+  updateBulkOrderProgressImages,
   updateBulkOrderStatus,
 } from '../../lib/firestoreService';
+import { uploadImageAsset } from '../../lib/storageService';
 import {
   buildBulkOrdersCsv,
   extractOrderTimestampMs,
@@ -65,6 +69,8 @@ export function AdminOrdersTab({
   );
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [busyAction, setBusyAction] = useState(false);
+  const [uploadingProgress, setUploadingProgress] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -168,6 +174,49 @@ export function AdminOrdersTab({
       showToast('Бөөний захиалгыг устгалаа.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Устгахад алдаа гарлаа.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleUploadProgressPhotos = async (files: FileList | null) => {
+    if (!files || !selectedOrder) return;
+    const current = Array.isArray(selectedOrder.progressImages) ? selectedOrder.progressImages : [];
+    const remainingSlots = Math.max(0, 6 - current.length);
+    if (remainingSlots <= 0) {
+      showToast('Хамгийн ихдээ 6 явцын зураг оруулах боломжтой.');
+      return;
+    }
+    const chosen = Array.from(files).slice(0, remainingSlots);
+    if (chosen.length === 0) return;
+
+    setUploadingProgress(true);
+    try {
+      const uploaded: string[] = [];
+      for (const file of chosen) {
+        const { url } = await uploadImageAsset(file, 'progress', 960);
+        uploaded.push(url);
+      }
+      const nextList = [...current, ...uploaded].slice(0, 6);
+      await updateBulkOrderProgressImages(selectedOrder.id, nextList, selectedOrder.orderNumber);
+      showToast(`Үйлдвэрлэлийн ${uploaded.length} зураг нэмэгдлээ.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Явцын зураг байршуулахад алдаа гарлаа.');
+    } finally {
+      setUploadingProgress(false);
+    }
+  };
+
+  const handleRemoveProgressPhoto = async (indexToRemove: number) => {
+    if (!selectedOrder) return;
+    const current = Array.isArray(selectedOrder.progressImages) ? selectedOrder.progressImages : [];
+    const nextList = current.filter((_, i) => i !== indexToRemove);
+    setBusyAction(true);
+    try {
+      await updateBulkOrderProgressImages(selectedOrder.id, nextList, selectedOrder.orderNumber);
+      showToast('Явцын зургийг устгалаа.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Зураг устгахад алдаа гарлаа.');
     } finally {
       setBusyAction(false);
     }
@@ -695,6 +744,72 @@ export function AdminOrdersTab({
                 </div>
               </div>
 
+              {/* Production Progress Photos */}
+              <div className="space-y-2.5 pt-2 border-t border-[#272A34]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-medium text-[#F3F4F6]">
+                      Үйлдвэрлэлийн явцын зураг ({(selectedOrder.progressImages || []).length}/6)
+                    </p>
+                    <p className="text-[11px] text-[#A1A6B3]">
+                      Энд нэмсэн зураг хэрэглэгчийн &ldquo;Захиалга хянах&rdquo; цонхонд шууд харагдана.
+                    </p>
+                  </div>
+                  {(selectedOrder.progressImages || []).length < 6 && (
+                    <label className="rounded-lg inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] text-xs text-[#F3F4F6] cursor-pointer">
+                      <Camera className="w-3.5 h-3.5 text-[#38BDF8]" />
+                      <span>{uploadingProgress ? 'Байршуулж байна...' : 'Явцын зураг нэмэх'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={uploadingProgress || busyAction}
+                        onChange={(e) => {
+                          const fl = e.target.files;
+                          e.target.value = '';
+                          void handleUploadProgressPhotos(fl);
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {(selectedOrder.progressImages || []).length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    {(selectedOrder.progressImages || []).map((imgSrc, idx) => (
+                      <div
+                        key={`${imgSrc.slice(0, 24)}-${idx}`}
+                        className="relative group aspect-square rounded-xl overflow-hidden bg-[#090A0E] border border-[#272A34]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setPreviewPhoto(imgSrc)}
+                          className="w-full h-full cursor-pointer"
+                          aria-label={`Явцын зураг ${idx + 1} томруулж харах`}
+                        >
+                          <img
+                            src={imgSrc}
+                            alt={`Явцын зураг ${idx + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => void handleRemoveProgressPhoto(idx)}
+                          aria-label="Зураг устгах"
+                          className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/75 text-red-300 hover:text-white flex items-center justify-center opacity-85 hover:opacity-100 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Delete with Confirmation */}
               <div className="pt-4 border-t border-[#272A34] flex items-center justify-end gap-2">
                 {confirmDeleteId === selectedOrder.id ? (
@@ -738,7 +853,12 @@ export function AdminOrdersTab({
       {selectedOrder && (
         <div className="hidden print-only p-8 bg-white text-black space-y-6">
           <div className="flex items-center justify-between border-b-2 border-black pb-4">
-            <img src={BRAND_ASSETS.wordmark} alt="ARVISQUE" className="h-9 w-auto invert" />
+            <img
+              src={(storeConfig.wordmarkUrl || '').trim() || BRAND_ASSETS.wordmark}
+              alt="ARVISQUE"
+              referrerPolicy="no-referrer"
+              className="h-9 w-auto invert"
+            />
             <div className="text-right">
               <p className="text-xs uppercase font-mono">
                 Үйлдвэрлэлийн хуудас / Production Spec Sheet
@@ -815,6 +935,32 @@ export function AdminOrdersTab({
               'mn-MN'
             )}
           </p>
+        </div>
+      )}
+
+      {previewPhoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewPhoto(null)}
+          className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 no-print"
+        >
+          <div className="relative max-w-3xl max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPreviewPhoto(null)}
+              aria-label="Хаах"
+              className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-[#111319] border border-[#272A34] text-white flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={previewPhoto}
+              alt="Үйлдвэрлэлийн явц"
+              referrerPolicy="no-referrer"
+              className="max-h-[85vh] max-w-full rounded-2xl border border-[#272A34] object-contain"
+            />
+          </div>
         </div>
       )}
     </div>

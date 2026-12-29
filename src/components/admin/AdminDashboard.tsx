@@ -73,6 +73,8 @@ export function AdminDashboard() {
     switchAccount,
     signOutUser,
     navigate,
+    adminTabPreset,
+    clearAdminTabPreset,
     enterVisualEditMode,
     products,
     firestoreProducts,
@@ -98,6 +100,15 @@ export function AdminDashboard() {
   const [focusedOrderId, setFocusedOrderId] = useState<string | null>(null);
   const [ordersFilterPreset, setOrdersFilterPreset] = useState<'all' | BulkOrderStatus>('all');
   const [inventorySearchPreset, setInventorySearchPreset] = useState<string>('');
+
+  useEffect(() => {
+    if (!adminTabPreset) return;
+    const valid: AdminTab[] = ['analytics', 'orders', 'inventory', 'works', 'content', 'settings', 'access'];
+    if (valid.includes(adminTabPreset as AdminTab)) {
+      setActiveTab(adminTabPreset as AdminTab);
+    }
+    clearAdminTabPreset();
+  }, [adminTabPreset, clearAdminTabPreset]);
 
   useEffect(() => {
     if (!authReady || !isAdmin) {
@@ -745,6 +756,7 @@ export function AdminDashboard() {
                 admins={admins}
                 adminEmails={adminEmails}
                 currentUserEmail={user.email || ''}
+                currentUserUid={user.uid}
                 onSwitchAccount={switchAccount}
                 showToast={showToast}
               />

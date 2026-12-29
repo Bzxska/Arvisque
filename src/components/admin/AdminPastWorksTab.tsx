@@ -14,7 +14,7 @@ import {
   createOrUpdatePastWork,
   deletePastWorkById,
 } from '../../lib/firestoreService';
-import { compressImageFile } from '../../utils/imageProcessing';
+import { uploadImageAsset } from '../../lib/storageService';
 import type { BulkOccasion, PastWork, Product } from '../../types/store';
 
 interface PastWorkFormState {
@@ -123,21 +123,28 @@ export function AdminPastWorksTab({
 
   const handleUploadImage = async (file: File, target: 'primary' | 'gallery') => {
     if (!editingForm) return;
+    if (target === 'gallery' && editingForm.galleryImages.length >= 4) {
+      showToast('Нэмэлт зураг хамгийн ихдээ 4 ширхэг байна.');
+      return;
+    }
+    showToast('Зургийг шахаж, Firebase Storage руу хуулж байна...');
     try {
-      const compressed = await compressImageFile(file);
-      if (target === 'primary') {
-        setEditingForm({ ...editingForm, imageUrl: compressed });
-      } else {
-        if (editingForm.galleryImages.length >= 4) {
-          showToast('Нэмэлт зураг хамгийн ихдээ 4 ширхэг байна.');
-          return;
+      const { url, storedIn, warning } = await uploadImageAsset(file, 'past-works', 960);
+      setEditingForm((prev) => {
+        if (!prev) return prev;
+        if (target === 'primary') {
+          return { ...prev, imageUrl: url };
         }
-        setEditingForm({
-          ...editingForm,
-          galleryImages: [...editingForm.galleryImages, compressed],
-        });
-      }
-      showToast('Зургийг шахаж орууллаа.');
+        return {
+          ...prev,
+          galleryImages: [...prev.galleryImages, url].slice(0, 4),
+        };
+      });
+      showToast(
+        storedIn === 'inline' && warning
+          ? warning
+          : 'Зургийг амжилттай байршуулж холбоосыг хадгаллаа.'
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Зураг оруулахад алдаа гарлаа.');
     }

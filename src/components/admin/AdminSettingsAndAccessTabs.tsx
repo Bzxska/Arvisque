@@ -1,19 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Database,
   Download,
+  ImagePlus,
   LogIn,
   Mail,
   Plus,
+  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
   Upload,
   UserPlus,
 } from 'lucide-react';
-import { BOOTSTRAP_ADMIN_EMAILS, DEFAULT_BULK_TIERS, OWNER_EMAIL } from '../../data/defaults';
+import {
+  BOOTSTRAP_ADMIN_EMAILS,
+  BRAND_ASSETS,
+  DEFAULT_BULK_TIERS,
+  OWNER_EMAIL,
+} from '../../data/defaults';
 import { activeFirebaseProject } from '../../lib/firebase';
+import { uploadImageAsset } from '../../lib/storageService';
 import {
   addAdminEmail,
   addDelegatedAdmin,
@@ -50,9 +59,13 @@ export function AdminSettingsTab({
     depositPercent: storeConfig.depositPercent ?? 50,
     defaultMoq: storeConfig.defaultMoq ?? 1,
     leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
+    logoUrl: storeConfig.logoUrl || '',
+    wordmarkUrl: storeConfig.wordmarkUrl || '',
+    faviconUrl: storeConfig.faviconUrl || '',
   });
   const [saving, setSaving] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<'pricing' | 'promos' | 'migration'>('pricing');
+  const [uploadingBrandField, setUploadingBrandField] = useState<'logoUrl' | 'wordmarkUrl' | 'faviconUrl' | null>(null);
+  const [settingsSection, setSettingsSection] = useState<'pricing' | 'branding' | 'promos' | 'migration'>('pricing');
   const [exportingDb, setExportingDb] = useState(false);
   const [importingDb, setImportingDb] = useState(false);
   const [migrationStatus, setMigrationStatus] = useState('');
@@ -75,6 +88,9 @@ export function AdminSettingsTab({
       depositPercent: storeConfig.depositPercent ?? 50,
       defaultMoq: storeConfig.defaultMoq ?? 1,
       leadTimeText: storeConfig.leadTimeText || '7–14 ажлын өдөр',
+      logoUrl: storeConfig.logoUrl || '',
+      wordmarkUrl: storeConfig.wordmarkUrl || '',
+      faviconUrl: storeConfig.faviconUrl || '',
     });
   }, [storeConfig]);
 
@@ -261,11 +277,37 @@ export function AdminSettingsTab({
     }
   };
 
+  const handleUploadBrandAsset = async (
+    field: 'logoUrl' | 'wordmarkUrl' | 'faviconUrl',
+    file: File | undefined
+  ) => {
+    if (!file) return;
+    setUploadingBrandField(field);
+    try {
+      const maxDim = field === 'faviconUrl' ? 256 : field === 'logoUrl' ? 640 : 800;
+      const { url: uploadedUrl, storedIn, warning } = await uploadImageAsset(
+        file,
+        'branding',
+        maxDim
+      );
+      setDraft((prev) => ({ ...prev, [field]: uploadedUrl }));
+      showToast(
+        storedIn === 'inline' && warning
+          ? warning
+          : 'Брэндийн зургийг байршууллаа. Хадгалах товчоор баталгаажуулна уу.'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Зураг байршуулахад алдаа гарлаа.');
+    } finally {
+      setUploadingBrandField(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Sub-Section Switcher */}
       <div className="rounded-2xl bg-[#111319]/92 border border-[#272A34] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center rounded-xl bg-[#090A0E] border border-[#272A34] p-1">
+        <div className="inline-flex flex-wrap items-center rounded-xl bg-[#090A0E] border border-[#272A34] p-1 gap-1">
           <button
             type="button"
             onClick={() => setSettingsSection('pricing')}
@@ -276,6 +318,17 @@ export function AdminSettingsTab({
             }`}
           >
             Бөөний үнэ & Данс
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsSection('branding')}
+            className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              settingsSection === 'branding'
+                ? 'bg-[#2E90FA] text-white font-semibold'
+                : 'text-[#A1A6B3] hover:text-[#F3F4F6]'
+            }`}
+          >
+            Лого & Брэнд зураг
           </button>
           <button
             type="button"
@@ -510,6 +563,128 @@ export function AdminSettingsTab({
       </form>
       )}
 
+      {/* Branding Logo, Wordmark & Favicon Settings */}
+      {settingsSection === 'branding' && (
+        <form
+          onSubmit={handleSave}
+          className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-6 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#272A34] pb-4">
+            <div>
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#F3F4F6]">
+                Лого, Бичвэр болон Хөтчийн дүрс (Favicon)
+              </h2>
+              <p className="text-[#A1A6B3] mt-0.5">
+                Энд оруулсан зураг толгой хэсэг, хөл хэсэг, хэвлэмэл нэхэмжлэх болон хөтчийн таб дээр шууд шинэчлэгдэнэ.
+              </p>
+            </div>
+            <button
+              type="submit"
+              disabled={saving || uploadingBrandField !== null}
+              className="rounded-lg inline-flex items-center gap-1.5 px-5 py-2 bg-[#F3F4F6] hover:bg-white disabled:opacity-50 text-[#090A0E] font-semibold cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? 'Хадгалж байна...' : 'Өөрчлөлтийг хадгалах'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {(
+              [
+                {
+                  field: 'logoUrl' as const,
+                  title: 'Толгойн эмблем лого',
+                  hint: 'Зүүн дээд буланд харагдах үндсэн дүрс лого (PNG тунгалаг дэвсгэртэй байвал тохиромжтой).',
+                  fallback: BRAND_ASSETS.topLeftLogo,
+                },
+                {
+                  field: 'wordmarkUrl' as const,
+                  title: 'Брэнд бичвэр (Wordmark)',
+                  hint: 'Гол хэсэг, хөл хэсэг болон хэвлэмэл хуудсанд харагдах Arvisque бичигтэй лого.',
+                  fallback: BRAND_ASSETS.wordmark,
+                },
+                {
+                  field: 'faviconUrl' as const,
+                  title: 'Хөтчийн таб дүрс (Favicon)',
+                  hint: 'Хөтчийн таб дээр гарах жижиг дөрвөлжин лого (PNG/ICO).',
+                  fallback: '/favicon-32x32.png',
+                },
+              ] as const
+            ).map(({ field, title, hint, fallback }) => {
+              const currentVal = (draft[field] || '').trim();
+              const previewSrc = currentVal || fallback;
+              const isBusy = uploadingBrandField === field;
+              return (
+                <div
+                  key={field}
+                  className="rounded-xl bg-[#090A0E] border border-[#272A34] p-4 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-[#F3F4F6] text-sm">{title}</p>
+                        <p className="text-[11px] text-[#A1A6B3] mt-0.5 leading-relaxed">{hint}</p>
+                      </div>
+                    </div>
+
+                    <div className="h-24 rounded-xl bg-[#111319] border border-[#272A34] flex items-center justify-center p-3 overflow-hidden">
+                      <img
+                        src={previewSrc}
+                        alt={title}
+                        referrerPolicy="no-referrer"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-[#A1A6B3] mb-1">
+                        Зургийн холбоос (HTTPS URL)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft[field] || ''}
+                        onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
+                        placeholder="Хоосон бол үндсэн лого ашиглана"
+                        className="w-full rounded-lg bg-[#111319] border border-[#272A34] px-3 py-2 font-mono text-[11px] text-[#F3F4F6] focus:outline-none focus:border-[#2E90FA]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label className="flex-1 rounded-lg inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#2E90FA] hover:bg-[#38BDF8] text-white font-semibold cursor-pointer">
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>{isBusy ? 'Байршуулж байна...' : 'Файл оруулах'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isBusy}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          void handleUploadBrandAsset(field, file);
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    {currentVal && (
+                      <button
+                        type="button"
+                        onClick={() => setDraft({ ...draft, [field]: '' })}
+                        title="Анхдагч лого руу буцаах"
+                        className="rounded-lg inline-flex items-center gap-1 px-3 py-2 border border-[#272A34] bg-[#111319] hover:border-[#38BDF8] text-[#A1A6B3] hover:text-[#F3F4F6] cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Анхдагч</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </form>
+      )}
+
       {/* Partner / School Promo Codes Manager */}
       {settingsSection === 'promos' && (
       <section className="rounded-2xl bg-[#111319]/92 border border-[#272A34] p-5 sm:p-6 space-y-5 text-xs">
@@ -739,12 +914,14 @@ export function AdminAccessTab({
   admins,
   adminEmails,
   currentUserEmail,
+  currentUserUid,
   onSwitchAccount,
   showToast,
 }: {
   admins: AdminUser[];
   adminEmails: AdminEmailInvite[];
   currentUserEmail: string;
+  currentUserUid: string;
   onSwitchAccount: () => Promise<void>;
   showToast: (msg: string) => void;
 }) {
@@ -753,6 +930,8 @@ export function AdminAccessTab({
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'admin' | 'owner'>('admin');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmRemoveKey, setConfirmRemoveKey] = useState<string | null>(null);
+  const [removingKey, setRemovingKey] = useState<string | null>(null);
 
   const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -761,9 +940,25 @@ export function AdminAccessTab({
       showToast('Хүчинтэй Google и-мэйл хаяг оруулна уу.');
       return;
     }
-    if (grantMode === 'uid' && !uid.trim()) {
+    const cleanUid = uid.trim();
+    if (grantMode === 'uid' && !cleanUid) {
       showToast('Firebase UID дугаар оруулна уу.');
       return;
+    }
+
+    if (grantMode === 'email') {
+      const inBootstrap = BOOTSTRAP_ADMIN_EMAILS.some((b) => b.toLowerCase() === cleanEmail);
+      const inInvites = adminEmails.some((a) => a.email.trim().toLowerCase() === cleanEmail);
+      if (inBootstrap || inInvites) {
+        showToast(`${cleanEmail} аль хэдийн админ жагсаалтад бүртгэлтэй байна.`);
+        return;
+      }
+    } else {
+      const existingUid = admins.some((a) => a.uid === cleanUid);
+      if (existingUid) {
+        showToast('Энэ UID аль хэдийн админ жагсаалтад бүртгэлтэй байна.');
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -774,7 +969,7 @@ export function AdminAccessTab({
         setRole('admin');
         showToast(`${cleanEmail} бүртгэлд админ эрх олголоо.`);
       } else {
-        await addDelegatedAdmin(uid.trim(), cleanEmail, role, currentUserEmail);
+        await addDelegatedAdmin(cleanUid, cleanEmail, role, currentUserEmail);
         setUid('');
         setEmail('');
         setRole('admin');
@@ -788,20 +983,30 @@ export function AdminAccessTab({
   };
 
   const handleRemoveEmail = async (emailDocId: string) => {
+    const key = `email:${emailDocId}`;
+    setRemovingKey(key);
     try {
       await removeAdminEmail(emailDocId);
+      setConfirmRemoveKey(null);
       showToast('И-мэйл админ эрхийг цуцаллаа.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Устгахад алдаа гарлаа.');
+    } finally {
+      setRemovingKey(null);
     }
   };
 
   const handleRemoveUid = async (targetUid: string) => {
+    const key = `uid:${targetUid}`;
+    setRemovingKey(key);
     try {
       await removeDelegatedAdmin(targetUid);
+      setConfirmRemoveKey(null);
       showToast('UID админ эрхийг цуцаллаа.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Устгахад алдаа гарлаа.');
+    } finally {
+      setRemovingKey(null);
     }
   };
 
@@ -946,33 +1151,72 @@ export function AdminAccessTab({
                 Нэмэлт и-мэйл бүртгэл одоогоор алга байна.
               </p>
             ) : (
-              adminEmails.map((adm) => (
-                <div
-                  key={adm.id}
-                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Mail className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-                    <div>
-                      <p className="text-[#F3F4F6] font-medium">{adm.email}</p>
-                      <p className="font-mono text-[11px] text-[#A1A6B3]">
-                        Нэмсэн: {adm.addedBy}
-                      </p>
+              adminEmails.map((adm) => {
+                const key = `email:${adm.id}`;
+                const isSelf = adm.email.trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
+                const isOwnerRole = adm.role === 'owner';
+                const confirming = confirmRemoveKey === key;
+                return (
+                  <div
+                    key={adm.id}
+                    className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Mail className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                      <div>
+                        <p className="text-[#F3F4F6] font-medium">
+                          {adm.email}
+                          {isSelf && (
+                            <span className="ml-2 text-[10px] font-mono text-[#38BDF8]">(Таны хаяг)</span>
+                          )}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#A1A6B3]">
+                          Нэмсэн: {adm.addedBy}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono uppercase text-[#38BDF8]">{adm.role}</span>
+                      {confirming ? (
+                        <div className="flex flex-wrap items-center gap-2 bg-red-950/35 border border-red-500/35 rounded-lg px-2.5 py-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                          <span className="text-[11px] text-red-200">
+                            {isSelf
+                              ? 'Өөрийн эрхийг хасвал хандалт алдагдана!'
+                              : isOwnerRole
+                              ? 'Owner эрхтэй админыг хасах уу?'
+                              : 'Эрхийг хасах уу?'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={removingKey === key}
+                            onClick={() => void handleRemoveEmail(adm.id)}
+                            className="rounded px-2 py-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            Тийм, хасах
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveKey(null)}
+                            className="rounded px-2 py-1 border border-[#272A34] text-[#A1A6B3] hover:text-[#F3F4F6] text-[11px] cursor-pointer"
+                          >
+                            Болих
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveKey(key)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 border border-red-500/30 text-red-400 hover:bg-red-950/40 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Хасах</span>
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono uppercase text-[#38BDF8]">{adm.role}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveEmail(adm.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-red-500/30 text-red-400 hover:bg-red-950/40 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Хасах</span>
-                    </button>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -983,30 +1227,71 @@ export function AdminAccessTab({
               UID-ээр эрх олгогдсон бүртгэлүүд ({admins.length})
             </p>
             <div className="divide-y divide-[#272A34] border border-[#272A34]">
-              {admins.map((adm) => (
-                <div
-                  key={adm.uid}
-                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div>
-                    <p className="text-[#F3F4F6] font-medium">{adm.email}</p>
-                    <p className="font-mono text-[11px] text-[#A1A6B3]">
-                      UID: {adm.uid} · Нэмсэн: {adm.addedBy}
-                    </p>
+              {admins.map((adm) => {
+                const key = `uid:${adm.uid}`;
+                const isSelf =
+                  (Boolean(currentUserUid) && adm.uid === currentUserUid) ||
+                  adm.email.trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
+                const isOwnerRole = adm.role === 'owner';
+                const confirming = confirmRemoveKey === key;
+                return (
+                  <div
+                    key={adm.uid}
+                    className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-[#F3F4F6] font-medium">
+                        {adm.email}
+                        {isSelf && (
+                          <span className="ml-2 text-[10px] font-mono text-[#38BDF8]">(Таны хаяг)</span>
+                        )}
+                      </p>
+                      <p className="font-mono text-[11px] text-[#A1A6B3]">
+                        UID: {adm.uid} · Нэмсэн: {adm.addedBy}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono uppercase text-[#A1A6B3]">{adm.role}</span>
+                      {confirming ? (
+                        <div className="flex flex-wrap items-center gap-2 bg-red-950/35 border border-red-500/35 rounded-lg px-2.5 py-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                          <span className="text-[11px] text-red-200">
+                            {isSelf
+                              ? 'Өөрийн UID эрхийг хасвал хандалт алдагдана!'
+                              : isOwnerRole
+                              ? 'Owner эрхтэй админыг хасах уу?'
+                              : 'UID эрхийг хасах уу?'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={removingKey === key}
+                            onClick={() => void handleRemoveUid(adm.uid)}
+                            className="rounded px-2 py-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            Тийм, хасах
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveKey(null)}
+                            className="rounded px-2 py-1 border border-[#272A34] text-[#A1A6B3] hover:text-[#F3F4F6] text-[11px] cursor-pointer"
+                          >
+                            Болих
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveKey(key)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 border border-red-500/30 text-red-400 hover:bg-red-950/40 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Хасах</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono uppercase text-[#A1A6B3]">{adm.role}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveUid(adm.uid)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-red-500/30 text-red-400 hover:bg-red-950/40 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Хасах</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

@@ -21,7 +21,7 @@ export function StoreFooter() {
             <Y2KStarGlyph size={11} color="#38BDF8" />
             <div className="h-9 sm:h-10 w-auto flex items-center justify-center">
               <img
-                src={BRAND_ASSETS.wordmark}
+                src={(storeConfig.wordmarkUrl || '').trim() || BRAND_ASSETS.wordmark}
                 alt={brandName}
                 referrerPolicy="no-referrer"
                 className="h-full w-auto object-contain select-none"

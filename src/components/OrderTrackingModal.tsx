@@ -73,6 +73,7 @@ export function OrderTrackingModal() {
 
   const [queryFilter, setQueryFilter] = useState('');
   const [accountOrders, setAccountOrders] = useState<BulkOrder[]>([]);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isTrackingOpen || !trackingLookupSeed) return;
@@ -317,6 +318,32 @@ export function OrderTrackingModal() {
                         </div>
                       )}
 
+                      {Array.isArray(item.progressImages) && item.progressImages.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-mono text-[#38BDF8]">
+                            Үйлдвэрлэлийн явцын зураг ({item.progressImages.length})
+                          </p>
+                          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                            {item.progressImages.map((src, pIdx) => (
+                              <button
+                                key={`${src.slice(0, 20)}-${pIdx}`}
+                                type="button"
+                                onClick={() => setLightboxSrc(src)}
+                                className="aspect-square rounded-xl overflow-hidden bg-[#090A0E] border border-[#272A34] hover:border-[#38BDF8] transition-colors cursor-pointer"
+                                aria-label={`Явцын зураг ${pIdx + 1} томруулж харах`}
+                              >
+                                <img
+                                  src={src}
+                                  alt={`Явцын зураг ${pIdx + 1}`}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       {storeConfig.instagramUrl && (
                         <div className="pt-1">
                           <a
@@ -447,6 +474,32 @@ export function OrderTrackingModal() {
                           <span className="text-[#F3F4F6]">{order.adminNote}</span>
                         </div>
                       )}
+
+                      {Array.isArray(order.progressImages) && order.progressImages.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-mono text-[#38BDF8]">
+                            Үйлдвэрлэлийн явцын зураг ({order.progressImages.length})
+                          </p>
+                          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                            {order.progressImages.map((src, pIdx) => (
+                              <button
+                                key={`${src.slice(0, 20)}-${pIdx}`}
+                                type="button"
+                                onClick={() => setLightboxSrc(src)}
+                                className="aspect-square rounded-xl overflow-hidden bg-[#111319] border border-[#272A34] hover:border-[#38BDF8] transition-colors cursor-pointer"
+                                aria-label={`Явцын зураг ${pIdx + 1} томруулж харах`}
+                              >
+                                <img
+                                  src={src}
+                                  alt={`Явцын зураг ${pIdx + 1}`}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -455,6 +508,35 @@ export function OrderTrackingModal() {
           </div>
         </div>
       </div>
+
+      {lightboxSrc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxSrc(null);
+          }}
+          className="fixed inset-0 z-[70] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="relative max-w-3xl max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setLightboxSrc(null)}
+              aria-label="Зураг хаах"
+              className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-[#111319] border border-[#272A34] text-white flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={lightboxSrc}
+              alt="Үйлдвэрлэлийн явцын томруулсан зураг"
+              referrerPolicy="no-referrer"
+              className="max-h-[85vh] max-w-full rounded-2xl border border-[#272A34] object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

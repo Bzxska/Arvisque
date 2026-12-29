@@ -71,6 +71,84 @@ export async function compressImageFile(
   });
 }
 
+function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((b) => resolve(b), mime, quality);
+  });
+}
+
+export async function compressImageToBlob(
+  file: File,
+  maxDimension = 1280,
+  quality = 0.85
+): Promise<{ blob: Blob; contentType: string; ext: string }> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Зураг уншихад алдаа гарлаа.'));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onerror = () => reject(new Error('Зургийн формат дэмжигдэхгүй байна.'));
+    el.onload = () => resolve(el);
+    el.src = dataUrl;
+  });
+
+  const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+  const width = Math.max(1, Math.round(img.width * scale));
+  const height = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas context олдсонгүй.');
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const isAlphaFormat = file.type === 'image/png' || file.type === 'image/webp';
+  if (isAlphaFormat) {
+    const webpBlob = await canvasToBlob(canvas, 'image/webp', 0.9);
+    if (webpBlob && webpBlob.type === 'image/webp') {
+      return { blob: webpBlob, contentType: 'image/webp', ext: 'webp' };
+    }
+    const pngBlob = await canvasToBlob(canvas, 'image/png');
+    if (pngBlob) {
+      return { blob: pngBlob, contentType: 'image/png', ext: 'png' };
+    }
+  }
+
+  const jpgBlob = await canvasToBlob(canvas, 'image/jpeg', quality);
+  if (jpgBlob) {
+    return { blob: jpgBlob, contentType: 'image/jpeg', ext: 'jpg' };
+  }
+
+  return { blob: file, contentType: file.type || 'image/jpeg', ext: 'jpg' };
+}
+
+export function dataUrlToBlob(
+  dataUrl: string
+): { blob: Blob; contentType: string; ext: string } | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  const contentType = match[1] || 'image/png';
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const ext = contentType.includes('webp')
+    ? 'webp'
+    : contentType.includes('jpeg') || contentType.includes('jpg')
+    ? 'jpg'
+    : 'png';
+  return {
+    blob: new Blob([bytes], { type: contentType }),
+    contentType,
+    ext,
+  };
+}
+
 export interface BgRemovalOptions {
   tolerance: number; // 8..130
   feather: number; // 0..40
@@ -78,35 +156,71 @@ export interface BgRemovalOptions {
   samplePoints?: { x: number; y: number }[]; // pixel coordinates in source canvas
 }
 
-export function loadImageOntoCanvas(
+function drawLoadedImageToCanvas(img: HTMLImageElement, maxDim: number) {
+  const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Canvas context олдсонгүй.');
+  ctx.drawImage(img, 0, 0, w, h);
+  const originalData = ctx.getImageData(0, 0, w, h);
+  return { canvas, originalData };
+}
+
+export async function loadImageOntoCanvas(
   imageSrc: string,
   maxDim = 760
 ): Promise<{ canvas: HTMLCanvasElement; originalData: ImageData }> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onerror = () =>
-      reject(
-        new Error('Зургийг ачаалж чадсангүй (CORS эсвэл буруу линк). Зургаа файл хэлбэрээр хуулж оруулна уу.')
-      );
-    img.onload = () => {
-      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) {
-        reject(new Error('Canvas context олдсонгүй.'));
-        return;
+  try {
+    return await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onerror = () =>
+        reject(new Error('Зургийг ачаалж чадсангүй.'));
+      img.onload = () => {
+        try {
+          resolve(drawLoadedImageToCanvas(img, maxDim));
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.src = imageSrc;
+    });
+  } catch {
+    if (/^https?:\/\//i.test(imageSrc)) {
+      try {
+        const res = await fetch(imageSrc, { mode: 'cors' });
+        if (res.ok) {
+          const blob = await res.blob();
+          const objUrl = URL.createObjectURL(blob);
+          try {
+            return await new Promise((resolve, reject) => {
+              const img = new Image();
+              img.onerror = () => reject(new Error('Зургийг уншиж чадсангүй.'));
+              img.onload = () => {
+                try {
+                  resolve(drawLoadedImageToCanvas(img, maxDim));
+                } catch (err) {
+                  reject(err);
+                }
+              };
+              img.src = objUrl;
+            });
+          } finally {
+            URL.revokeObjectURL(objUrl);
+          }
+        }
+      } catch {
+        // fall through to clear user error below
       }
-      ctx.drawImage(img, 0, 0, w, h);
-      const originalData = ctx.getImageData(0, 0, w, h);
-      resolve({ canvas, originalData });
-    };
-    img.src = imageSrc;
-  });
+    }
+    throw new Error(
+      'Зургийг ачаалж чадсангүй (CORS эсвэл буруу линк). Зургаа файл хэлбэрээр хуулж оруулна уу.'
+    );
+  }
 }
 
 /**

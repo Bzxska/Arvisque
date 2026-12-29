@@ -8,7 +8,6 @@ import {
   onSnapshot,
   orderBy,
   query,
-  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -24,12 +23,11 @@ import {
   DEFAULT_STORE_CONFIG,
 } from '../data/defaults';
 import {
-  applyStockDeltaToProduct,
-  computeStockTransition,
   computeTotalStock,
   emailToAdminDocId,
   extractOrderTimestampMs,
   formatSizeBreakdownText,
+  isValidSizeSheetId,
   NO_SIZE_KEY,
 } from '../utils/storeLogic';
 import type {
@@ -42,6 +40,8 @@ import type {
   OrderTrackingSnapshot,
   PastWork,
   Product,
+  SizeSheet,
+  SizeSheetEntry,
   StoreConfig,
 } from '../types/store';
 
@@ -132,6 +132,9 @@ export function subscribeStoreConfig(
               ? raw.defaultMoq
               : DEFAULT_STORE_CONFIG.defaultMoq,
           leadTimeText: raw.leadTimeText ?? DEFAULT_STORE_CONFIG.leadTimeText,
+          logoUrl: typeof raw.logoUrl === 'string' ? raw.logoUrl : '',
+          wordmarkUrl: typeof raw.wordmarkUrl === 'string' ? raw.wordmarkUrl : '',
+          faviconUrl: typeof raw.faviconUrl === 'string' ? raw.faviconUrl : '',
         });
       } else {
         onData(DEFAULT_STORE_CONFIG);
@@ -170,6 +173,9 @@ export async function saveStoreConfig(config: StoreConfig): Promise<void> {
     depositPercent: Math.max(0, Math.min(100, Number(config.depositPercent ?? 50))),
     defaultMoq: Math.max(1, Math.min(1000, Number(config.defaultMoq ?? 1))),
     leadTimeText: String(config.leadTimeText || '7–14 ажлын өдөр').slice(0, 120),
+    logoUrl: String(config.logoUrl || '').trim().slice(0, 600000),
+    wordmarkUrl: String(config.wordmarkUrl || '').trim().slice(0, 600000),
+    faviconUrl: String(config.faviconUrl || '').trim().slice(0, 600000),
     updatedAt: serverTimestamp(),
   };
   try {
@@ -405,6 +411,7 @@ export async function submitBulkOrder(
     totalAmount: Math.max(0, Math.round(orderData.totalAmount)),
     depositAmount: Math.max(0, Math.round(orderData.depositAmount)),
     adminNote: '',
+    progressImages: [] as string[],
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -428,6 +435,7 @@ export async function submitBulkOrder(
       )
       .slice(0, 30),
     adminNote: '',
+    progressImages: [] as string[],
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -592,6 +600,7 @@ export async function updateBulkOrderStatus(
             )
             .slice(0, 30),
           adminNote: adminNote !== undefined ? adminNote.slice(0, 1000) : orderData.adminNote || '',
+          progressImages: Array.isArray(orderData.progressImages) ? orderData.progressImages.slice(0, 6) : [],
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -638,6 +647,46 @@ export async function updateBulkOrderAdminNote(
   }
 }
 
+export async function updateBulkOrderProgressImages(
+  orderId: string,
+  progressImages: string[],
+  orderNumber?: string
+): Promise<void> {
+  const cleanImages = progressImages
+    .map((u) => String(u || '').trim().slice(0, 600000))
+    .filter(Boolean)
+    .slice(0, 6);
+  const ref = doc(db, 'bulkOrders', orderId);
+  try {
+    const patch = {
+      progressImages: cleanImages,
+      updatedAt: serverTimestamp(),
+    };
+    await updateDoc(ref, patch);
+
+    const snap = await getDoc(ref);
+    const orderData = snap.exists() ? (snap.data() as BulkOrder) : null;
+    const code = orderNumber || (orderData ? String(orderData.orderNumber || '') : '');
+    if (code) {
+      const idxRef = doc(db, 'orderStatusIndex', code);
+      const idxSnap = await getDoc(idxRef);
+      if (idxSnap.exists()) {
+        await updateDoc(idxRef, patch);
+      }
+    }
+    const phoneDigits = orderData ? String(orderData.contactPhone || '').replace(/\D/g, '') : '';
+    if (phoneDigits.length === 8) {
+      const phoneRef = doc(db, 'phoneOrders', phoneDigits, 'entries', orderId);
+      const phoneSnap = await getDoc(phoneRef);
+      if (phoneSnap.exists()) {
+        await updateDoc(phoneRef, patch);
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `bulkOrders/${orderId}`);
+  }
+}
+
 export async function deleteBulkOrderById(orderId: string, orderNumber?: string): Promise<void> {
   try {
     const ref = doc(db, 'bulkOrders', orderId);
@@ -657,76 +706,116 @@ export async function deleteBulkOrderById(orderId: string, orderNumber?: string)
   }
 }
 
-// --- Legacy Retail Orders Service (kept for compatibility) ---
+// --- Collaborative Group Size Sheets (/sizeSheets) ---
 
-export async function submitBankTransferOrder(
-  orderData: Omit<Order, 'id' | 'status' | 'stockDeducted' | 'adminNote' | 'createdAt' | 'updatedAt' | 'createdAtMs'>
-): Promise<Order> {
-  const orderId = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const ref = doc(db, 'orders', orderId);
+function generateSizeSheetCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let rand = '';
+  for (let i = 0; i < 6; i++) {
+    rand += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `SZ-${rand}`;
+}
+
+export async function createSizeSheet(input: {
+  title: string;
+  productId: string;
+  productSku: string;
+  productName: string;
+  category: string;
+  imageUrl: string;
+  baseUnitPrice: number;
+  priceTiers?: Product['priceTiers'];
+  color: string;
+  customization: string;
+  sizes: string[];
+  ownerUid?: string;
+}): Promise<SizeSheet> {
+  const sheetId = generateSizeSheetCode();
+  const cleanSizes = (input.sizes || [])
+    .map((s) => String(s).trim().slice(0, 24))
+    .filter(Boolean)
+    .slice(0, 12);
+  const resolvedSizes = cleanSizes.length ? cleanSizes : ['S', 'M', 'L', 'XL'];
+
   const payload = {
-    orderNumber: orderData.orderNumber.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40),
-    userId: orderData.userId || '',
-    status: 'pending_verification' as const,
-    stockDeducted: false,
-    customerName: orderData.customerName.trim().slice(0, 120),
-    customerEmail: orderData.customerEmail.trim().slice(0, 160),
-    customerPhone: orderData.customerPhone.replace(/\D/g, '').slice(0, 8),
-    address: {
-      city: orderData.address.city.slice(0, 80),
-      district: orderData.address.district.slice(0, 80),
-      khoroo: orderData.address.khoroo.slice(0, 80),
-      building: orderData.address.building.trim().slice(0, 120),
-      apartment: orderData.address.apartment.trim().slice(0, 80),
-      extraNote: (orderData.address.extraNote || '').trim().slice(0, 300),
-    },
-    senderBank: orderData.senderBank.trim().slice(0, 120),
-    senderAccountName: orderData.senderAccountName.trim().slice(0, 120),
-    transferMemo: orderData.transferMemo.trim().slice(0, 200),
-    transferNote: (orderData.transferNote || '').trim().slice(0, 500),
-    items: orderData.items.slice(0, 50),
-    subtotal: Math.max(0, Math.round(orderData.subtotal)),
-    shippingFee: Math.max(0, Math.round(orderData.shippingFee)),
-    discountAmount: Math.max(0, Math.round(orderData.discountAmount)),
-    promoCode: (orderData.promoCode || '').trim().slice(0, 60),
-    totalAmount: Math.max(0, Math.round(orderData.totalAmount)),
-    adminNote: '',
+    title: String(input.title || 'Ангийн хэмжээ цуглуулах хуудас').trim().slice(0, 140),
+    productId: String(input.productId || 'custom').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || 'custom',
+    productSku: String(input.productSku || 'ARV').trim().slice(0, 64) || 'ARV',
+    productName: String(input.productName || 'Загвар').trim().slice(0, 160) || 'Загвар',
+    category: String(input.category || 'Бусад').trim().slice(0, 80) || 'Бусад',
+    imageUrl: String(input.imageUrl || '').trim().slice(0, 600000),
+    baseUnitPrice: Math.max(0, Math.round(Number(input.baseUnitPrice) || 0)),
+    priceTiers: Array.isArray(input.priceTiers)
+      ? input.priceTiers
+          .map((t) => ({
+            minQty: Math.max(1, Math.floor(Number(t.minQty) || 1)),
+            unitPrice: Math.max(0, Math.round(Number(t.unitPrice) || 0)),
+            label: String(t.label || `${t.minQty}+ ш`).trim().slice(0, 40),
+          }))
+          .slice(0, 10)
+      : [],
+    color: String(input.color || 'Үндсэн өнгө').trim().slice(0, 60) || 'Үндсэн өнгө',
+    customization: String(input.customization || 'Чатаар тохирно').trim().slice(0, 80) || 'Чатаар тохирно',
+    sizes: resolvedSizes,
+    active: true,
+    ownerUid: String(input.ownerUid || '').trim().slice(0, 128),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
   try {
-    await setDoc(ref, payload);
+    await setDoc(doc(db, 'sizeSheets', sheetId), payload);
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
+    handleFirestoreError(error, OperationType.CREATE, `sizeSheets/${sheetId}`);
   }
 
   return {
-    ...payload,
-    id: orderId,
-    createdAtMs: Date.now(),
+    id: sheetId,
+    title: payload.title,
+    productId: payload.productId,
+    productSku: payload.productSku,
+    productName: payload.productName,
+    category: payload.category,
+    imageUrl: payload.imageUrl,
+    baseUnitPrice: payload.baseUnitPrice,
+    priceTiers: payload.priceTiers,
+    color: payload.color,
+    customization: payload.customization,
+    sizes: payload.sizes,
+    active: true,
+    ownerUid: payload.ownerUid,
   };
 }
 
-export function subscribeAllOrdersAdmin(
-  onData: (orders: Order[]) => void,
+export function subscribeSizeSheet(
+  sheetId: string,
+  onData: (sheet: SizeSheet | null) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(100));
+  const cleanId = sheetId.trim();
+  if (!isValidSizeSheetId(cleanId)) {
+    onData(null);
+    return () => {};
+  }
   return onSnapshot(
-    q,
+    doc(db, 'sizeSheets', cleanId),
     (snap) => {
-      const list: Order[] = snap.docs.map((d) => {
-        const raw = d.data() as Omit<Order, 'id'>;
-        const order: Order = { ...raw, id: d.id };
-        order.createdAtMs = extractOrderTimestampMs(order);
-        return order;
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      const raw = snap.data() as Omit<SizeSheet, 'id'>;
+      onData({
+        ...raw,
+        id: snap.id,
+        sizes: Array.isArray(raw.sizes) ? raw.sizes : ['S', 'M', 'L', 'XL'],
+        priceTiers: Array.isArray(raw.priceTiers) ? raw.priceTiers : [],
       });
-      onData(list);
     },
     (error) => {
       try {
-        handleFirestoreError(error, OperationType.LIST, 'orders');
+        handleFirestoreError(error, OperationType.GET, `sizeSheets/${cleanId}`);
       } catch (wrapped) {
         onError?.(wrapped as Error);
       }
@@ -734,112 +823,93 @@ export function subscribeAllOrdersAdmin(
   );
 }
 
-export async function fetchUserOrders(uid: string): Promise<Order[]> {
-  const q = query(collection(db, 'orders'), where('userId', '==', uid), limit(100));
-  try {
-    const snap = await getDocs(q);
-    const list: Order[] = snap.docs.map((d) => {
-      const raw = d.data() as Omit<Order, 'id'>;
-      const order: Order = { ...raw, id: d.id };
-      order.createdAtMs = extractOrderTimestampMs(order);
-      return order;
-    });
-    return list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, `orders?userId=${uid}`);
+export function subscribeSizeSheetEntries(
+  sheetId: string,
+  onData: (entries: SizeSheetEntry[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const cleanId = sheetId.trim();
+  if (!isValidSizeSheetId(cleanId)) {
+    onData([]);
+    return () => {};
   }
-}
-
-export async function updateOrderStatusTransactional(
-  orderId: string,
-  nextStatus: OrderStatus,
-  adminNote?: string
-): Promise<void> {
-  const orderRef = doc(db, 'orders', orderId);
-  try {
-    await runTransaction(db, async (tx) => {
-      const orderSnap = await tx.get(orderRef);
-      if (!orderSnap.exists()) {
-        throw new Error('Захиалга олдсонгүй.');
-      }
-      const order = orderSnap.data() as Omit<Order, 'id'>;
-      const { action, nextStockDeducted } = computeStockTransition(
-        nextStatus,
-        Boolean(order.stockDeducted)
-      );
-
-      if (action !== 'none') {
-        const byProduct = new Map<string, { size: string; quantity: number }[]>();
-        for (const item of order.items) {
-          if (!item.productId) continue;
-          const arr = byProduct.get(item.productId) || [];
-          arr.push({ size: item.size, quantity: item.quantity });
-          byProduct.set(item.productId, arr);
-        }
-
-        const productReads: Array<{
-          ref: ReturnType<typeof doc>;
-          data: Product | null;
-          items: { size: string; quantity: number }[];
-        }> = [];
-
-        for (const [productId, items] of byProduct.entries()) {
-          const pRef = doc(db, 'products', productId);
-          const pSnap = await tx.get(pRef);
-          productReads.push({
-            ref: pRef,
-            data: pSnap.exists() ? ({ ...(pSnap.data() as Omit<Product, 'id'>), id: pSnap.id }) : null,
-            items,
-          });
-        }
-
-        for (const entry of productReads) {
-          if (!entry.data) continue;
-          const { nextSizeStock, nextTotalStock } = applyStockDeltaToProduct(
-            entry.data.sizes || [],
-            entry.data.sizeStock || {},
-            entry.items,
-            action
-          );
-          tx.update(entry.ref, {
-            sizeStock: nextSizeStock,
-            totalStock: nextTotalStock,
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-
-      tx.update(orderRef, {
-        status: nextStatus,
-        stockDeducted: nextStockDeducted,
-        adminNote: adminNote !== undefined ? adminNote.slice(0, 1000) : order.adminNote || '',
-        updatedAt: serverTimestamp(),
+  const q = query(
+    collection(db, 'sizeSheets', cleanId, 'entries'),
+    where('sheetId', '==', cleanId),
+    limit(200)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: SizeSheetEntry[] = snap.docs.map((d) => {
+        const raw = d.data() as Omit<SizeSheetEntry, 'id'>;
+        return {
+          ...raw,
+          id: d.id,
+        };
       });
-    });
+      list.sort(
+        (a, b) =>
+          extractOrderTimestampMs({ createdAt: b.createdAt }) -
+          extractOrderTimestampMs({ createdAt: a.createdAt })
+      );
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, `sizeSheets/${cleanId}/entries`);
+      } catch (wrapped) {
+        onError?.(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function submitSizeSheetEntry(
+  sheetId: string,
+  entry: { memberName: string; size: string; quantity: number; note?: string }
+): Promise<void> {
+  const cleanId = sheetId.trim();
+  if (!isValidSizeSheetId(cleanId)) {
+    throw new Error('Хүснэгтийн код буруу байна.');
+  }
+  const entryId = `ent-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const payload = {
+    sheetId: cleanId,
+    memberName: entry.memberName.trim().slice(0, 80),
+    size: entry.size.trim().slice(0, 24),
+    quantity: Math.max(1, Math.min(500, Math.round(Number(entry.quantity) || 1))),
+    note: (entry.note || '').trim().slice(0, 120),
+    createdAt: serverTimestamp(),
+  };
+  try {
+    await setDoc(doc(db, 'sizeSheets', cleanId, 'entries', entryId), payload);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+    handleFirestoreError(error, OperationType.CREATE, `sizeSheets/${cleanId}/entries/${entryId}`);
   }
 }
 
-export async function updateOrderAdminNote(orderId: string, adminNote: string): Promise<void> {
-  const orderRef = doc(db, 'orders', orderId);
+export async function deleteSizeSheetEntry(sheetId: string, entryId: string): Promise<void> {
+  const cleanId = sheetId.trim();
   try {
-    await updateDoc(orderRef, {
-      adminNote: adminNote.slice(0, 1000),
+    await deleteDoc(doc(db, 'sizeSheets', cleanId, 'entries', entryId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `sizeSheets/${cleanId}/entries/${entryId}`);
+  }
+}
+
+export async function setSizeSheetActive(sheetId: string, active: boolean): Promise<void> {
+  const cleanId = sheetId.trim();
+  try {
+    await updateDoc(doc(db, 'sizeSheets', cleanId), {
+      active,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+    handleFirestoreError(error, OperationType.UPDATE, `sizeSheets/${cleanId}`);
   }
 }
 
-export async function deleteOrderById(orderId: string): Promise<void> {
-  try {
-    await deleteDoc(doc(db, 'orders', orderId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `orders/${orderId}`);
-  }
-}
 
 // --- Admin Access Control ---
 
@@ -912,17 +982,28 @@ export async function addDelegatedAdmin(
   addedBy: string
 ): Promise<void> {
   const cleanUid = uid.trim();
+  const cleanEmail = email.trim().slice(0, 160);
+  const cleanAddedBy = addedBy.slice(0, 160);
   const ref = doc(db, 'admins', cleanUid);
   try {
-    await setDoc(ref, {
-      uid: cleanUid,
-      email: email.trim().slice(0, 160),
-      role,
-      addedBy: addedBy.slice(0, 160),
-      createdAt: serverTimestamp(),
-    });
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        email: cleanEmail,
+        role,
+        addedBy: cleanAddedBy,
+      });
+    } else {
+      await setDoc(ref, {
+        uid: cleanUid,
+        email: cleanEmail,
+        role,
+        addedBy: cleanAddedBy,
+        createdAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `admins/${cleanUid}`);
+    handleFirestoreError(error, OperationType.WRITE, `admins/${cleanUid}`);
   }
 }
 
@@ -932,17 +1013,26 @@ export async function addAdminEmail(
   addedBy: string
 ): Promise<void> {
   const cleanEmail = email.trim().toLowerCase().slice(0, 120);
+  const cleanAddedBy = addedBy.slice(0, 160);
   const docId = emailToAdminDocId(cleanEmail);
   const ref = doc(db, 'adminEmails', docId);
   try {
-    await setDoc(ref, {
-      email: cleanEmail,
-      role,
-      addedBy: addedBy.slice(0, 160),
-      createdAt: serverTimestamp(),
-    });
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        role,
+        addedBy: cleanAddedBy,
+      });
+    } else {
+      await setDoc(ref, {
+        email: cleanEmail,
+        role,
+        addedBy: cleanAddedBy,
+        createdAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `adminEmails/${docId}`);
+    handleFirestoreError(error, OperationType.WRITE, `adminEmails/${docId}`);
   }
 }
 
@@ -1288,6 +1378,9 @@ export async function importDatabaseBackup(
             totalAmount: Math.max(0, Math.round(Number(raw.totalAmount) || 0)),
             depositAmount: Math.max(0, Math.round(Number(raw.depositAmount) || 0)),
             adminNote: String(raw.adminNote || '').slice(0, 1000),
+            progressImages: Array.isArray(raw.progressImages)
+              ? raw.progressImages.map((u) => String(u || '').slice(0, 600000)).filter(Boolean).slice(0, 6)
+              : [],
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };
@@ -1311,6 +1404,7 @@ export async function importDatabaseBackup(
             targetDate: bulkPayload.targetDate,
             itemsSummary,
             adminNote: bulkPayload.adminNote,
+            progressImages: bulkPayload.progressImages,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };

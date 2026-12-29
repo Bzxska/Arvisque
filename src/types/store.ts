@@ -203,6 +203,7 @@ export interface BulkOrder {
   totalAmount: number;
   depositAmount: number;
   adminNote: string;
+  progressImages?: string[];
   createdAt?: unknown;
   updatedAt?: unknown;
   createdAtMs?: number;
@@ -220,9 +221,39 @@ export interface OrderTrackingSnapshot {
   targetDate: string;
   itemsSummary: string[];
   adminNote: string;
+  progressImages?: string[];
   createdAt?: unknown;
   updatedAt?: unknown;
   updatedAtMs?: number;
+}
+
+export interface SizeSheet {
+  id: string;
+  productId: string;
+  productSku: string;
+  productName: string;
+  category: string;
+  imageUrl: string;
+  baseUnitPrice: number;
+  priceTiers?: ProductPriceTier[];
+  title: string;
+  color: string;
+  customization: string;
+  sizes: string[];
+  active: boolean;
+  ownerUid: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SizeSheetEntry {
+  id: string;
+  sheetId: string;
+  memberName: string;
+  size: string;
+  quantity: number;
+  note: string;
+  createdAt?: unknown;
 }
 
 export interface PromoCode {
@@ -286,6 +317,9 @@ export interface StoreConfig {
   instagramUrl: string;
   contactPhone: string;
   contactEmail: string;
+  logoUrl?: string;
+  wordmarkUrl?: string;
+  faviconUrl?: string;
   categories: string[];
   promoCodes: PromoCode[];
   sizeCharts: Record<SizeChartMode, SizeChartRow[]>;

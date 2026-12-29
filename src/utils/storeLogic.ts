@@ -4,16 +4,13 @@ import type {
   BulkOrderStatus,
   BulkPriceTier,
   BulkQuoteItem,
-  CartItem,
   LastDeletedTextMemory,
-  Order,
-  OrderItemSnapshot,
-  OrderStatus,
   Product,
   ProductPriceTier,
   PromoCode,
   SizeChartMode,
   SizeChartRow,
+  SizeSheetEntry,
 } from '../types/store';
 import { DEFAULT_BULK_TIERS } from '../data/defaults';
 
@@ -409,54 +406,6 @@ export function validateAndCalculatePromo(
   };
 }
 
-export interface BagTotals {
-  subtotal: number;
-  shippingFee: number;
-  discountAmount: number;
-  total: number;
-  remainingForFreeShipping: number;
-}
-
-export function calculateBagTotals(
-  items: CartItem[],
-  flatShippingFee: number,
-  freeShippingThreshold: number,
-  appliedPromo: PromoCode | null
-): BagTotals {
-  const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  if (items.length === 0 || subtotal <= 0) {
-    return {
-      subtotal: 0,
-      shippingFee: 0,
-      discountAmount: 0,
-      total: 0,
-      remainingForFreeShipping: freeShippingThreshold,
-    };
-  }
-
-  let discountAmount = 0;
-  if (appliedPromo && appliedPromo.active) {
-    if (!appliedPromo.minSubtotal || subtotal >= appliedPromo.minSubtotal) {
-      const raw =
-        appliedPromo.type === 'percent'
-          ? Math.round((subtotal * Math.min(100, Math.max(0, appliedPromo.value))) / 100)
-          : Math.round(Math.max(0, appliedPromo.value));
-      discountAmount = Math.min(subtotal, raw);
-    }
-  }
-
-  const shippingFee = subtotal >= freeShippingThreshold ? 0 : Math.max(0, flatShippingFee);
-  const total = Math.max(0, subtotal - discountAmount + shippingFee);
-  const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
-
-  return {
-    subtotal,
-    shippingFee,
-    discountAmount,
-    total,
-    remainingForFreeShipping,
-  };
-}
 
 export function inferCategoryChartMode(category: string): SizeChartMode {
   const c = category.toLowerCase();
@@ -616,36 +565,6 @@ export function computeTotalStock(sizes: string[], sizeStock: Record<string, num
   return sizes.reduce((sum, s) => sum + Math.max(0, Math.floor(Number(sizeStock[s] ?? 0))), 0);
 }
 
-export function computeStockTransition(
-  nextStatus: OrderStatus,
-  currentlyStockDeducted: boolean
-): { action: 'deduct' | 'restore' | 'none'; nextStockDeducted: boolean } {
-  const shouldBeDeducted = nextStatus === 'verified' || nextStatus === 'shipped';
-  if (shouldBeDeducted && !currentlyStockDeducted) {
-    return { action: 'deduct', nextStockDeducted: true };
-  }
-  if (!shouldBeDeducted && currentlyStockDeducted) {
-    return { action: 'restore', nextStockDeducted: false };
-  }
-  return { action: 'none', nextStockDeducted: currentlyStockDeducted };
-}
-
-export function applyStockDeltaToProduct(
-  sizes: string[],
-  currentSizeStock: Record<string, number>,
-  orderItemsForProduct: Pick<OrderItemSnapshot, 'size' | 'quantity'>[],
-  direction: 'deduct' | 'restore'
-): { nextSizeStock: Record<string, number>; nextTotalStock: number } {
-  const nextSizeStock: Record<string, number> = { ...currentSizeStock };
-  for (const item of orderItemsForProduct) {
-    const prev = Math.max(0, Math.floor(Number(nextSizeStock[item.size] ?? 0)));
-    const delta = Math.max(0, Math.floor(Number(item.quantity)));
-    nextSizeStock[item.size] = direction === 'deduct' ? Math.max(0, prev - delta) : prev + delta;
-  }
-  const allKeys = Array.from(new Set([...sizes, ...Object.keys(nextSizeStock)]));
-  const nextTotalStock = computeTotalStock(allKeys, nextSizeStock);
-  return { nextSizeStock, nextTotalStock };
-}
 
 export function extractOrderTimestampMs(order: { createdAtMs?: number; createdAt?: unknown }): number {
   if (typeof order.createdAtMs === 'number' && Number.isFinite(order.createdAtMs)) {
@@ -853,199 +772,6 @@ export function computeBulkAnalytics(
   };
 }
 
-// Keep legacy computeAnalytics for existing unit tests compatibility
-export interface AnalyticsSummary {
-  grossRevenue: number;
-  verifiedRevenue: number;
-  pendingRevenue: number;
-  averageOrderValue: number;
-  totalOrders: number;
-  statusCounts: Record<OrderStatus, number>;
-  deltas: {
-    grossRevenuePct: number | null;
-    verifiedRevenuePct: number | null;
-    ordersPct: number | null;
-    aovPct: number | null;
-  };
-  revenueTrend: { date: string; gross: number; verified: number; orders: number }[];
-  categoryBreakdown: { category: string; revenue: number; units: number }[];
-  sizeDemand: { size: string; soldUnits: number; currentStock: number }[];
-  topProducts: { productId: string; name: string; sku: string; units: number; revenue: number }[];
-  lowStockProducts: Product[];
-  outOfStockProducts: Product[];
-}
-
-export function computeAnalytics(
-  orders: Order[],
-  products: Product[],
-  rangeDays: number | 'all',
-  nowMs = Date.now()
-): AnalyticsSummary {
-  const dayMs = 24 * 60 * 60 * 1000;
-  let currentOrders = orders;
-  let previousOrders: Order[] = [];
-
-  if (rangeDays !== 'all') {
-    const startMs = nowMs - rangeDays * dayMs;
-    const prevStartMs = startMs - rangeDays * dayMs;
-    currentOrders = orders.filter((o) => extractOrderTimestampMs(o) >= startMs);
-    previousOrders = orders.filter((o) => {
-      const t = extractOrderTimestampMs(o);
-      return t >= prevStartMs && t < startMs;
-    });
-  }
-
-  const statusCounts: Record<OrderStatus, number> = {
-    pending_verification: 0,
-    verified: 0,
-    shipped: 0,
-    cancelled: 0,
-  };
-
-  let grossRevenue = 0;
-  let verifiedRevenue = 0;
-  let pendingRevenue = 0;
-
-  const trendMap = new Map<string, { gross: number; verified: number; orders: number }>();
-  const categoryMap = new Map<string, { revenue: number; units: number }>();
-  const sizeSoldMap = new Map<string, number>();
-  const productMap = new Map<string, { productId: string; name: string; sku: string; units: number; revenue: number }>();
-
-  for (const order of currentOrders) {
-    statusCounts[order.status] = (statusCounts[order.status] || 0) + 1;
-    const isCancelled = order.status === 'cancelled';
-    const isVerified = order.status === 'verified' || order.status === 'shipped';
-    const isPending = order.status === 'pending_verification';
-
-    if (!isCancelled) grossRevenue += order.totalAmount;
-    if (isVerified) verifiedRevenue += order.totalAmount;
-    if (isPending) pendingRevenue += order.totalAmount;
-
-    const ms = extractOrderTimestampMs(order) || nowMs;
-    const d = new Date(ms);
-    const dateKey = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
-    const existingTrend = trendMap.get(dateKey) || { gross: 0, verified: 0, orders: 0 };
-    if (!isCancelled) existingTrend.gross += order.totalAmount;
-    if (isVerified) existingTrend.verified += order.totalAmount;
-    existingTrend.orders += 1;
-    trendMap.set(dateKey, existingTrend);
-
-    if (!isCancelled) {
-      for (const item of order.items) {
-        const lineRev = item.unitPrice * item.quantity;
-        const cat = item.category || 'Бусад';
-        const catEntry = categoryMap.get(cat) || { revenue: 0, units: 0 };
-        catEntry.revenue += lineRev;
-        catEntry.units += item.quantity;
-        categoryMap.set(cat, catEntry);
-        sizeSoldMap.set(item.size, (sizeSoldMap.get(item.size) || 0) + item.quantity);
-
-        const pKey = item.productId || item.sku || item.name;
-        const pEntry = productMap.get(pKey) || {
-          productId: item.productId,
-          name: item.name,
-          sku: item.sku,
-          units: 0,
-          revenue: 0,
-        };
-        pEntry.units += item.quantity;
-        pEntry.revenue += lineRev;
-        productMap.set(pKey, pEntry);
-      }
-    }
-  }
-
-  const nonCancelledCount = currentOrders.length - statusCounts.cancelled;
-  const averageOrderValue = nonCancelledCount > 0 ? Math.round(grossRevenue / nonCancelledCount) : 0;
-
-  let prevGross = 0;
-  let prevVerified = 0;
-  let prevNonCancelled = 0;
-  for (const o of previousOrders) {
-    if (o.status !== 'cancelled') {
-      prevGross += o.totalAmount;
-      prevNonCancelled += 1;
-    }
-    if (o.status === 'verified' || o.status === 'shipped') prevVerified += o.totalAmount;
-  }
-  const prevAov = prevNonCancelled > 0 ? Math.round(prevGross / prevNonCancelled) : 0;
-
-  const sizeStockMap = new Map<string, number>();
-  for (const p of products) {
-    for (const [size, qty] of Object.entries(p.sizeStock || {})) {
-      sizeStockMap.set(size, (sizeStockMap.get(size) || 0) + Math.max(0, qty));
-    }
-  }
-  const allSizes = Array.from(new Set([...sizeSoldMap.keys(), ...sizeStockMap.keys()]));
-  const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', 'OS'];
-  allSizes.sort((a, b) => {
-    const ia = sizeOrder.indexOf(a);
-    const ib = sizeOrder.indexOf(b);
-    if (ia === -1 && ib === -1) return a.localeCompare(b);
-    if (ia === -1) return 1;
-    if (ib === -1) return -1;
-    return ia - ib;
-  });
-
-  return {
-    grossRevenue,
-    verifiedRevenue,
-    pendingRevenue,
-    averageOrderValue,
-    totalOrders: currentOrders.length,
-    statusCounts,
-    deltas: {
-      grossRevenuePct: rangeDays === 'all' ? null : pctChange(grossRevenue, prevGross),
-      verifiedRevenuePct: rangeDays === 'all' ? null : pctChange(verifiedRevenue, prevVerified),
-      ordersPct: rangeDays === 'all' ? null : pctChange(currentOrders.length, previousOrders.length),
-      aovPct: rangeDays === 'all' ? null : pctChange(averageOrderValue, prevAov),
-    },
-    revenueTrend: Array.from(trendMap.entries())
-      .map(([date, val]) => ({ date, ...val }))
-      .sort((a, b) => a.date.localeCompare(b.date)),
-    categoryBreakdown: Array.from(categoryMap.entries())
-      .map(([category, val]) => ({ category, ...val }))
-      .sort((a, b) => b.revenue - a.revenue),
-    sizeDemand: allSizes.map((size) => ({
-      size: isNoSizeKey(size) ? 'Хэмжээгүй' : size,
-      soldUnits: sizeSoldMap.get(size) || 0,
-      currentStock: sizeStockMap.get(size) || 0,
-    })),
-    topProducts: Array.from(productMap.values())
-      .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 8),
-    lowStockProducts: products.filter((p) => p.active && p.totalStock > 0 && p.totalStock <= 5),
-    outOfStockProducts: products.filter((p) => p.active && p.totalStock <= 0),
-  };
-}
-
-export interface CustomerOrderHistorySummary {
-  totalOrders: number;
-  verifiedLifetimeSpend: number;
-  orders: Order[];
-}
-
-export function aggregateCustomerHistory(
-  allOrders: Order[],
-  customerPhone: string,
-  customerEmail: string
-): CustomerOrderHistorySummary {
-  const normPhone = sanitizePhoneInput(customerPhone);
-  const normEmail = customerEmail.trim().toLowerCase();
-  const matched = allOrders.filter((o) => {
-    const pMatch = normPhone && sanitizePhoneInput(o.customerPhone) === normPhone;
-    const eMatch = normEmail && o.customerEmail.trim().toLowerCase() === normEmail;
-    return Boolean(pMatch || eMatch);
-  });
-  const verifiedLifetimeSpend = matched
-    .filter((o) => o.status === 'verified' || o.status === 'shipped')
-    .reduce((sum, o) => sum + o.totalAmount, 0);
-  return {
-    totalOrders: matched.length,
-    verifiedLifetimeSpend,
-    orders: matched,
-  };
-}
 
 export interface RectBox {
   left: number;
@@ -1213,66 +939,6 @@ export function buildBulkOrdersCsv(orders: BulkOrder[]): string {
   return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\n');
 }
 
-export function buildOrdersCsv(orders: Order[]): string {
-  const headers = [
-    'Захиалгын дугаар',
-    'Төлөв',
-    'Огноо',
-    'Хэрэглэгч',
-    'Утас',
-    'И-мэйл',
-    'Хот/Аймаг',
-    'Дүүрэг/Сум',
-    'Хороо/Баг',
-    'Байр',
-    'Тоот',
-    'Банк',
-    'Данс эзэмшигч',
-    'Гүйлгээний утга',
-    'Бараа',
-    'Промо код',
-    'Хөнгөлөлт',
-    'Хүргэлт',
-    'Нийт дүн',
-    'Админ тэмдэглэл',
-  ];
-  const rows = orders.map((o) => {
-    const dateStr = new Date(extractOrderTimestampMs(o) || Date.now()).toISOString();
-    const itemsStr = o.items
-      .map((i) =>
-        isNoSizeKey(i.size)
-          ? `${i.name} x${i.quantity}`
-          : `${i.name} (${i.size}) x${i.quantity}`
-      )
-      .join('; ');
-    return [
-      o.orderNumber,
-      o.status,
-      dateStr,
-      o.customerName,
-      o.customerPhone,
-      o.customerEmail,
-      o.address.city,
-      o.address.district,
-      o.address.khoroo,
-      o.address.building,
-      o.address.apartment,
-      o.senderBank,
-      o.senderAccountName,
-      o.transferMemo,
-      itemsStr,
-      o.promoCode || '',
-      o.discountAmount,
-      o.shippingFee,
-      o.totalAmount,
-      o.adminNote || '',
-    ]
-      .map(escapeCsvCell)
-      .join(',');
-  });
-  return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\n');
-}
-
 export function emailToAdminDocId(email: string): string {
   return email
     .trim()
@@ -1289,14 +955,32 @@ export function isAuthorizedBootstrapEmail(
   return allowlist.some((item) => item.trim().toLowerCase() === clean);
 }
 
-export function replaceLegacyBrandText(value: string): string {
-  if (!value) return value;
-  return value
-    .replace(/ВЕСКҮЭКС/gi, 'ARVISQUE')
-    .replace(/vesquex/gi, (match) => {
-      if (match === match.toUpperCase()) return 'ARVISQUE';
-      if (match === match.toLowerCase()) return 'arvisque';
-      if (match[0] === match[0].toUpperCase()) return 'Arvisque';
-      return 'arvisque';
-    });
+export function isValidSizeSheetId(id: string): boolean {
+  return /^[A-Za-z0-9_-]{6,48}$/.test(id.trim());
 }
+
+export function summarizeSizeSheetEntries(
+  entries: Pick<SizeSheetEntry, 'size' | 'quantity'>[],
+  allowedSizes: string[] = []
+): {
+  sizeBreakdown: Record<string, number>;
+  totalQty: number;
+  entryCount: number;
+} {
+  const sizeBreakdown: Record<string, number> = {};
+  for (const s of allowedSizes) {
+    if (s) sizeBreakdown[s] = 0;
+  }
+  let totalQty = 0;
+  let entryCount = 0;
+  for (const e of entries) {
+    const sz = (e.size || '').trim();
+    const qty = Math.max(0, Math.min(500, Math.floor(Number(e.quantity) || 0)));
+    if (!sz || qty <= 0) continue;
+    sizeBreakdown[sz] = (sizeBreakdown[sz] || 0) + qty;
+    totalQty += qty;
+    entryCount += 1;
+  }
+  return { sizeBreakdown, totalQty, entryCount };
+}
+

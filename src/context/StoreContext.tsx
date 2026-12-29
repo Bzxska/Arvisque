@@ -17,6 +17,7 @@ import {
   calculateBulkQuoteTotals,
   consumeSingleDeletedText,
   isAuthorizedBootstrapEmail,
+  isValidSizeSheetId,
   recordSingleDeletedText,
   sumSizeBreakdown,
   validateAndCalculatePromo,
@@ -48,6 +49,9 @@ interface StoreContextValue {
   // Navigation
   view: StorefrontView;
   navigate: (next: StorefrontView) => void;
+  adminTabPreset: string | null;
+  openAdminTab: (tab: 'analytics' | 'orders' | 'inventory' | 'works' | 'content' | 'settings' | 'access') => void;
+  clearAdminTabPreset: () => void;
 
   // Auth & Admin
   user: User | null;
@@ -106,6 +110,11 @@ interface StoreContextValue {
   trackingLookupSeed: string | null;
   clearTrackingLookupSeed: () => void;
   openTrackingWithPhone: (phone: string) => void;
+  sizeSheetOpen: boolean;
+  activeSizeSheetId: string | null;
+  sizeSheetPreset: { product?: Product; color?: string } | null;
+  openSizeSheet: (opts?: { sheetId?: string; product?: Product; color?: string }) => void;
+  closeSizeSheet: () => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 
@@ -170,6 +179,7 @@ function viewToPath(v: StorefrontView): string {
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [view, setView] = useState<StorefrontView>(() => parsePathToView(window.location.pathname));
+  const [adminTabPreset, setAdminTabPreset] = useState<string | null>(null);
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -246,6 +256,71 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setTrackingLookupSeed(digits || null);
     setIsTrackingOpen(true);
   }, []);
+
+  const [sizeSheetOpen, setSizeSheetOpen] = useState(false);
+  const [activeSizeSheetId, setActiveSizeSheetId] = useState<string | null>(() => {
+    try {
+      const sheetParam = new URLSearchParams(window.location.search).get('sheet');
+      return sheetParam && isValidSizeSheetId(sheetParam) ? sheetParam.trim() : null;
+    } catch {
+      return null;
+    }
+  });
+  const [sizeSheetPreset, setSizeSheetPreset] = useState<{
+    product?: Product;
+    color?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      const sheetParam = new URLSearchParams(window.location.search).get('sheet');
+      if (sheetParam && isValidSizeSheetId(sheetParam)) {
+        setActiveSizeSheetId(sheetParam.trim());
+        setSizeSheetOpen(true);
+      }
+    } catch {
+      // ignore URL search read errors
+    }
+  }, []);
+
+  const syncSheetQueryParam = useCallback((sheetId: string | null) => {
+    try {
+      const url = new URL(window.location.href);
+      if (sheetId) {
+        url.searchParams.set('sheet', sheetId);
+      } else {
+        url.searchParams.delete('sheet');
+      }
+      window.history.replaceState(window.history.state, '', url.pathname + url.search);
+    } catch {
+      // ignore history errors in sandboxed iframes
+    }
+  }, []);
+
+  const openSizeSheet = useCallback(
+    (opts?: { sheetId?: string; product?: Product; color?: string }) => {
+      if (opts?.sheetId && isValidSizeSheetId(opts.sheetId)) {
+        const cleanId = opts.sheetId.trim();
+        setActiveSizeSheetId(cleanId);
+        setSizeSheetPreset(null);
+        syncSheetQueryParam(cleanId);
+      } else {
+        setActiveSizeSheetId(null);
+        setSizeSheetPreset(opts ? { product: opts.product, color: opts.color } : null);
+        syncSheetQueryParam(null);
+      }
+      setSizeSheetOpen(true);
+    },
+    [syncSheetQueryParam]
+  );
+
+  const closeSizeSheet = useCallback(() => {
+    setSizeSheetOpen(false);
+    setActiveSizeSheetId(null);
+    setSizeSheetPreset(null);
+    syncSheetQueryParam(null);
+  }, [syncSheetQueryParam]);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -281,8 +356,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setView(next);
     const targetPath = viewToPath(next);
     try {
+      const search = window.location.search || '';
       if (window.location.pathname !== targetPath) {
-        window.history.pushState({ view: next }, '', targetPath);
+        window.history.pushState({ view: next }, '', `${targetPath}${search}`);
       }
     } catch {
       // Ignore history restrictions in sandboxed iframes
@@ -290,9 +366,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const openAdminTab = useCallback(
+    (tab: 'analytics' | 'orders' | 'inventory' | 'works' | 'content' | 'settings' | 'access') => {
+      setAdminTabPreset(tab);
+      navigate('admin');
+    },
+    [navigate]
+  );
+
+  const clearAdminTabPreset = useCallback(() => {
+    setAdminTabPreset(null);
+  }, []);
+
   useEffect(() => {
     const onPopState = () => {
       setView(parsePathToView(window.location.pathname));
+      try {
+        const sheetParam = new URLSearchParams(window.location.search).get('sheet');
+        if (sheetParam && isValidSizeSheetId(sheetParam)) {
+          setActiveSizeSheetId(sheetParam.trim());
+          setSizeSheetOpen(true);
+        }
+      } catch {
+        // ignore
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -849,9 +946,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [brandName, activeCopy.hero_desc]);
 
+  useEffect(() => {
+    const customFavicon = (storeConfig.faviconUrl || '').trim();
+    const links = document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+    );
+    links.forEach((link) => {
+      if (!link.dataset.defaultHref) {
+        link.dataset.defaultHref = link.getAttribute('href') || '';
+      }
+      if (customFavicon) {
+        link.setAttribute('href', customFavicon);
+      } else if (link.dataset.defaultHref) {
+        link.setAttribute('href', link.dataset.defaultHref);
+      }
+    });
+  }, [storeConfig.faviconUrl]);
+
   const value: StoreContextValue = {
     view,
     navigate,
+    adminTabPreset,
+    openAdminTab,
+    clearAdminTabPreset,
     user,
     authReady,
     isAdmin,
@@ -900,6 +1017,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     trackingLookupSeed,
     clearTrackingLookupSeed,
     openTrackingWithPhone,
+    sizeSheetOpen,
+    activeSizeSheetId,
+    sizeSheetPreset,
+    openSizeSheet,
+    closeSizeSheet,
     toastMessage,
     showToast,
     sessionBulkOrders,

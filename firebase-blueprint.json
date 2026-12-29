@@ -86,6 +86,7 @@
         "totalAmount": { "type": "number" },
         "depositAmount": { "type": "number" },
         "adminNote": { "type": "string", "maxLength": 1000 },
+        "progressImages": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -140,6 +141,7 @@
         "targetDate": { "type": "string", "maxLength": 40 },
         "itemsSummary": { "type": "array" },
         "adminNote": { "type": "string", "maxLength": 1000 },
+        "progressImages": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -180,6 +182,7 @@
         "targetDate": { "type": "string", "maxLength": 40 },
         "itemsSummary": { "type": "array" },
         "adminNote": { "type": "string", "maxLength": 1000 },
+        "progressImages": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -278,6 +281,9 @@
         "depositPercent": { "type": "number" },
         "defaultMoq": { "type": "number" },
         "leadTimeText": { "type": "string", "maxLength": 120 },
+        "logoUrl": { "type": "string", "maxLength": 600000 },
+        "wordmarkUrl": { "type": "string", "maxLength": 600000 },
+        "faviconUrl": { "type": "string", "maxLength": 600000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -366,6 +372,59 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SizeSheet": {
+      "title": "SizeSheet",
+      "description": "Shareable collaborative size-collection sheet enabling group members to submit their garment sizes via link.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productSku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "imageUrl": { "type": "string", "maxLength": 600000 },
+        "baseUnitPrice": { "type": "number" },
+        "priceTiers": { "type": "array" },
+        "color": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "customization": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sizes": { "type": "array" },
+        "active": { "type": "boolean" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "productId",
+        "productSku",
+        "productName",
+        "category",
+        "imageUrl",
+        "baseUnitPrice",
+        "priceTiers",
+        "color",
+        "customization",
+        "sizes",
+        "active",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SizeSheetEntry": {
+      "title": "SizeSheetEntry",
+      "description": "Individual member garment size submission inside a collaborative SizeSheet.",
+      "type": "object",
+      "properties": {
+        "sheetId": { "type": "string", "minLength": 6, "maxLength": 48 },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "size": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "quantity": { "type": "number" },
+        "note": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sheetId", "memberName", "size", "quantity", "note", "createdAt"]
     }
   },
   "firestore": {
@@ -388,6 +447,14 @@
     "/phoneOrders/{phoneDigits}/entries/{orderId}": {
       "schema": { "$ref": "#/entities/PhoneOrderTrackingEntry" },
       "description": "Phone-partitioned order tracking entries allowing customers to view their own orders by exact 8-digit phone number without exposing cross-customer lists or full address PII."
+    },
+    "/sizeSheets/{sheetId}": {
+      "schema": { "$ref": "#/entities/SizeSheet" },
+      "description": "Shareable collaborative size collection sheets keyed by SZ-XXXXXX code (list restricted to admins, direct get allowed)."
+    },
+    "/sizeSheets/{sheetId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/SizeSheetEntry" },
+      "description": "Collaborative size entries partitioned by sheetId."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },

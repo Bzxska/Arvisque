@@ -10,6 +10,7 @@ import { ProductDetailModal } from './components/ProductDetailModal';
 import { PastWorkDetailModal } from './components/PastWorkDetailModal';
 import { BagAndCheckoutDrawer } from './components/BagAndCheckoutDrawer';
 import { OrderTrackingModal } from './components/OrderTrackingModal';
+import { GroupSizeSheetModal } from './components/GroupSizeSheetModal';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { LiveVisualEditorOverlay } from './components/LiveVisualEditorOverlay';
 import { StoreFooter } from './components/StoreFooter';
@@ -24,7 +25,7 @@ function StoreShell() {
         visualEditMode ? 'pt-[49px]' : ''
       }`}
     >
-      <SpaceY2KBackdrop subtle={view === 'admin'} />
+      <SpaceY2KBackdrop />
       <LiveVisualEditorOverlay />
       <Navbar />
 
@@ -42,6 +43,7 @@ function StoreShell() {
       <PastWorkDetailModal />
       <BagAndCheckoutDrawer />
       <OrderTrackingModal />
+      <GroupSizeSheetModal />
 
       {toastMessage && (
         <div
